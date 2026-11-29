@@ -63,17 +63,22 @@
         @endforeach
     </div>
 
-    @if ($c['lines'])
+    @if ($c['lines'] || $canEdit)
         <div class="table-wrap">
             <table class="data">
                 <thead>
                 <tr>
                     <th scope="col">In the file</th><th scope="col">Product</th><th scope="col" class="r">Units</th><th scope="col" class="r">Bonus</th>
-                    <th scope="col" class="r">Value Rs</th><th scope="col" class="r">Sales tax</th><th scope="col" class="r">WHT</th>
+                    <th scope="col" class="r">Value Rs</th>
+                    @if ($canEdit)
+                        <th scope="col" class="sticky-end"><span class="sr-only">Save or remove</span></th>
+                    @else
+                        <th scope="col" class="r">Sales tax</th><th scope="col" class="r">WHT</th>
+                    @endif
                 </tr>
                 </thead>
                 <tbody>
-                @foreach ($c['lines'] as $l)
+                @foreach ($c['lines'] as $i => $l)
                     <tr @if (! $l['product']) class="bg-bad-soft" @endif>
                         <td>
                             <span class="font-mono text-[12.5px]">{{ $l['code_in_file'] ? $l['code_in_file'].' · ' : '' }}{{ $l['name_in_file'] }}</span>
@@ -86,20 +91,32 @@
                                 <span class="mt-1 block rounded-md bg-sunk px-2 py-1 font-mono text-[11.5px] text-muted" title="The line as printed in the PDF">Page {{ $l['source_page'] }}: {{ $l['source_text'] }}</span>
                             @endif
                         </td>
-                        <td class="font-semibold">{{ $l['product'] ?? 'Not linked' }}</td>
-                        <td class="r">{{ fmt_num($l['units']) }}</td>
-                        <td class="r">{{ fmt_num($l['bonus']) }}@if ($l['bonus_estimated'] ?? false)<span class="ml-1 text-[11px] font-bold text-muted" title="Share of the bonus on the Sales & Stock report: an estimate">est.</span>@endif</td>
-                        <td class="r">{{ fmt_num($l['value']) }}</td>
-                        <td class="r">{{ $l['sales_tax_rate'] !== null ? fmt_pct($l['sales_tax_rate']).' · '.fmt_num($l['sales_tax']) : '–' }}</td>
-                        <td class="r">{{ $l['withholding_tax_rate'] !== null ? fmt_pct($l['withholding_tax_rate']).' · '.fmt_num($l['withholding_tax']) : '–' }}</td>
+                        @if ($canEdit)
+                            {{-- Correct the line right here: each row saves on its own --}}
+                            @include('imports::_line-row', ['l' => $l, 'label' => 'line '.($i + 1).' of '.$c['name']])
+                        @else
+                            <td class="font-semibold">{{ $l['product'] ?? 'Not linked' }}</td>
+                            <td class="r">{{ fmt_num($l['units']) }}</td>
+                            <td class="r">{{ fmt_num($l['bonus']) }}@if ($l['bonus_estimated'] ?? false)<span class="ml-1 text-[11px] font-bold text-muted" title="Share of the bonus on the Sales & Stock report: an estimate">est.</span>@endif</td>
+                            <td class="r">{{ fmt_num($l['value']) }}</td>
+                            <td class="r">{{ $l['sales_tax_rate'] !== null ? fmt_pct($l['sales_tax_rate']).' · '.fmt_num($l['sales_tax']) : '–' }}</td>
+                            <td class="r">{{ $l['withholding_tax_rate'] !== null ? fmt_pct($l['withholding_tax_rate']).' · '.fmt_num($l['withholding_tax']) : '–' }}</td>
+                        @endif
                     </tr>
                 @endforeach
+                @if ($canEdit)
+                    @include('imports::_new-line-row', ['customerIndex' => $c['index'], 'lead' => 'Add a line the machine missed'])
+                @endif
                 </tbody>
                 <tfoot>
                 <tr>
                     <td>Customer total</td><td></td>
                     <td class="r">{{ fmt_num($c['units']) }}</td><td class="r">{{ fmt_num($c['bonus']) }}</td><td class="r">{{ fmt_num($c['value']) }}</td>
-                    <td class="r">{{ fmt_num($c['sales_tax']) }}</td><td class="r">{{ fmt_num($c['withholding_tax']) }}</td>
+                    @if ($canEdit)
+                        <td class="sticky-end"></td>
+                    @else
+                        <td class="r">{{ fmt_num($c['sales_tax']) }}</td><td class="r">{{ fmt_num($c['withholding_tax']) }}</td>
+                    @endif
                 </tr>
                 @if ($c['file_units'] !== null)
                     <tr>
@@ -110,7 +127,7 @@
                         <td class="r">{{ fmt_num($c['file_units']) }}</td>
                         <td class="r">{{ $c['file_bonus'] !== null ? fmt_num($c['file_bonus']) : '–' }}</td>
                         <td class="r">{{ $c['file_value'] !== null ? fmt_num($c['file_value']) : '–' }}</td>
-                        <td></td><td></td>
+                        @if ($canEdit)<td class="sticky-end"></td>@else<td></td><td></td>@endif
                     </tr>
                 @endif
                 </tfoot>
@@ -120,42 +137,12 @@
         <x-empty>Listed in the file with no product lines.</x-empty>
     @endif
 
-    {{-- Correcting what was read: one form per line (Save), a separate one to remove it, and one to add a missed line. --}}
     @if ($canEdit)
-        <details @if (! $c['lines'] || $c['total_ok'] === false) open @endif>
-            <summary class="cursor-pointer text-[13px] font-semibold text-muted">Correct the lines</summary>
-            <div class="mt-3 flex flex-col gap-3">
-                <p class="m-0 text-[13px] text-muted">
-                    Fix a figure the machine misread, then save that line. Value left empty is worked out from the month’s trade price.
-                    @unless ($bonusEditable) Bonus comes from the distributor’s bonus setting, not from these lines. @endunless
-                    After each change the lines are checked against the file’s grand total again.
-                </p>
-                @foreach ($c['lines'] as $i => $l)
-                    @php($f = 'line'.$l['id'])
-                    <div class="flex flex-col gap-2 rounded-2xl bg-sunk p-3">
-                        <span class="text-[12px] font-bold text-muted">Line {{ $i + 1 }} · {{ $l['name_in_file'] }}{{ $l['source_page'] ? ' · page '.$l['source_page'] : '' }}</span>
-                        <form method="post" action="{{ route('imports.line.update', [$import, $l['id']]) }}" class="grid items-end gap-3 sm:grid-cols-4">
-                            @csrf @method('put')
-                            @include('imports::_line-fields', ['f' => $f, 'line' => $l])
-                            <div class="col-span-full flex gap-2"><button class="btn btn-primary">Save</button><button type="button" class="btn" data-drawer-close>Cancel</button></div>
-                        </form>
-                        <form method="post" action="{{ route('imports.line.destroy', [$import, $l['id']]) }}" data-ajax data-confirm="Remove this line ({{ $l['product'] ?? $l['name_in_file'] }}, {{ fmt_num($l['units']) }} units) from {{ $c['name'] }}? It stays in the PDF and the activity log, so it can be added back.">
-                            @csrf @method('delete')
-                            <button class="btn btn-sm">Remove</button>
-                        </form>
-                    </div>
-                @endforeach
-
-                <div class="flex flex-col gap-2 rounded-2xl border border-dashed border-line p-3">
-                    <span class="text-[12px] font-bold text-muted">Add a line the machine missed</span>
-                    <form method="post" action="{{ route('imports.line.store', [$import, $c['index']]) }}" class="grid items-end gap-3 sm:grid-cols-4">
-                        @csrf
-                        @include('imports::_line-fields', ['f' => 'new-line', 'line' => null])
-                        <div class="col-span-full"><button class="btn btn-primary">Add line</button></div>
-                    </form>
-                </div>
-            </div>
-        </details>
+        <p class="m-0 text-[12px] text-muted">
+            Correct a misread figure in its row and press Save; value left empty is worked out from the month’s trade price.
+            @unless ($bonusEditable) Bonus comes from the distributor’s bonus setting, not from these lines. @endunless
+            After each change the lines are checked against the file’s grand total again.
+        </p>
     @endif
 
     {{-- The PDF itself, at this customer's page, to check the figures against --}}

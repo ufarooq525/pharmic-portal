@@ -22,6 +22,8 @@ class ProductPageController
             'productsPage' => Paginate::collection($list, 25),
             'canEdit' => $request->user()->can('products.rates'),
             'editing' => $request->integer('edit') ?: null,
+            // Prices and taxes editable in the rows, saved as the rate from the 1st of the month shown.
+            'editRows' => $request->user()->can('products.rates') && $request->boolean('edit_rows'),
         ]);
     }
 

@@ -5,8 +5,16 @@
     @include('sales::_inventory-header', ['tab' => 'products', 'sub' => 'The products you stock, with their prices, sales tax, withholding tax and incentive. A change is saved with the date it starts, so earlier months keep their own figures.'])
 
     <section class="card flex flex-col gap-4" aria-labelledby="p-h">
-        <h2 id="p-h" class="card-title card-title-icon"><span class="card-icon" style="--tone: var(--sky-c3)"><x-icon name="pill" /></span>Products, prices and taxes for {{ $period->format('F Y') }}</h2>
-        <p class="m-0 text-[13px] text-muted">Each product carries its own prices, sales tax rate and withholding tax rate. A change is saved with the date it starts, so earlier months keep their own rates.</p>
+        <div class="flex flex-wrap items-center justify-between gap-3">
+            <h2 id="p-h" class="card-title card-title-icon"><span class="card-icon" style="--tone: var(--sky-c3)"><x-icon name="pill" /></span>Products, prices and taxes for {{ $period->format('F Y') }}</h2>
+            @if ($canEdit)
+                <a href="{{ request()->fullUrlWithQuery(['edit_rows' => $editRows ? null : 1, 'edit' => null]) }}" class="btn btn-sm">{{ $editRows ? 'Done editing' : 'Edit in table' }}</a>
+            @endif
+        </div>
+        <p class="m-0 text-[13px] text-muted">
+            Each product carries its own prices, sales tax rate and withholding tax rate. A change is saved with the date it starts, so earlier months keep their own rates.
+            @if ($editRows) A row saved here applies from the date in its “From” column ({{ $period->startOfMonth()->format('j M Y') }}, or the day a rate starting later this month begins); to start a rate on another day, use the pencil. @endif
+        </p>
         <div class="table-wrap">
             <table class="data">
                 <thead>
@@ -21,7 +29,27 @@
                     @php($rate = $product->rateOn($asOf))
                     <tr>
                         <td class="font-bold">{{ $product->name }}</td>
-                        @if ($rate)
+                        @if ($editRows)
+                            {{-- The row's figures saved as the month's rate --}}
+                            @php($f = 'rate-'.$product->id)
+                            {{-- Saved on the shown rate's own start when it begins within this month, so the days before it keep theirs --}}
+                            @php($from = $rate && $rate->effective_from->gte($period->startOfMonth()) ? $rate->effective_from : $period->startOfMonth())
+                            @foreach ([['exfp_price', 'Ex-FP', '0.01', 'w-24'], ['trade_price', 'Trade price', '0.01', 'w-24'], ['cost_price', 'Cost', '0.01', 'w-24'],
+                                      ['sales_tax_rate', 'Sales tax %', '0.01', 'w-20'], ['withholding_tax_rate', 'WHT %', '0.01', 'w-20'], ['incentive_rate', 'Incentive %', '0.01', 'w-20']] as [$name, $label, $step, $width])
+                                <td class="r">
+                                    <label for="{{ $f }}-{{ $name }}" class="sr-only">{{ $label }} of {{ $product->name }}</label>
+                                    <input id="{{ $f }}-{{ $name }}" name="{{ $name }}" form="{{ $f }}" type="number" step="{{ $step }}" min="0" @if (str_ends_with($name, '_rate')) max="100" @endif value="{{ $rate?->{$name} }}" required class="field num min-h-9 py-1 text-right text-[13px] {{ $width }}">
+                                </td>
+                            @endforeach
+                            <td class="r whitespace-nowrap">
+                                <label for="{{ $f }}-bonus_buy" class="sr-only">Bonus scheme: buy, for {{ $product->name }}</label>
+                                <input id="{{ $f }}-bonus_buy" name="bonus_buy" form="{{ $f }}" type="number" step="1" min="0" value="{{ $rate?->bonus_buy ?? 0 }}" required class="field num min-h-9 w-14 py-1 text-right text-[13px]">
+                                <span class="text-muted">+</span>
+                                <label for="{{ $f }}-bonus_free" class="sr-only">Bonus scheme: free, for {{ $product->name }}</label>
+                                <input id="{{ $f }}-bonus_free" name="bonus_free" form="{{ $f }}" type="number" step="1" min="0" value="{{ $rate?->bonus_free ?? 0 }}" required class="field num min-h-9 w-14 py-1 text-right text-[13px]">
+                            </td>
+                            <td class="whitespace-nowrap text-[12px] text-muted">{{ $rate && $rate->effective_from->equalTo($from) ? 'from' : 'on save: from' }} {{ $from->format('j M Y') }}</td>
+                        @elseif ($rate)
                             <td class="r">{{ fmt_num($rate->exfp_price, 2) }}</td>
                             <td class="r">{{ fmt_num($rate->trade_price, 2) }}</td>
                             <td class="r">{{ fmt_num($rate->cost_price, 2) }}</td>
@@ -34,7 +62,15 @@
                             <td colspan="8"><x-chip tone="bad">No rate set for this month</x-chip></td>
                         @endif
                         <td class="text-[12px] text-muted">{{ $product->aliases->map(fn ($a) => $a->name_in_file)->unique()->take(4)->join(' · ') ?: '–' }}</td>
-                        @if ($canEdit)
+                        @if ($editRows)
+                            <td class="whitespace-nowrap text-right">
+                                <form id="{{ $f }}" method="post" action="{{ route('products.rates', ['product' => $product, 'period' => $period->format('Y-m')]) }}" data-ajax class="inline">
+                                    @csrf
+                                    <input type="hidden" name="effective_from" value="{{ $from->toDateString() }}">
+                                    <button class="btn btn-sm" aria-label="Save rates for {{ $product->name }}">Save</button>
+                                </form>
+                            </td>
+                        @elseif ($canEdit)
                             <td class="text-right"><a href="{{ request()->fullUrlWithQuery(['edit' => $product->id]) }}#rate-form" data-drawer="#rate-form" data-drawer-title="Rates for {{ $product->name }}" class="icon-btn" aria-label="Edit rates and taxes for {{ $product->name }}" title="Edit rates and taxes" data-row-target><x-icon name="pencil" /></a></td>
                         @endif
                     </tr>

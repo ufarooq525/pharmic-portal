@@ -23,6 +23,7 @@ Route::middleware('auth')->prefix('imports')->name('imports.')->controller(Impor
         // Correcting what was read, before confirming.
         Route::put('{import}/customers/{index}', 'updateCustomer')->whereNumber('index')->name('customer.update');
         Route::post('{import}/customers/{index}/lines', 'addLine')->whereNumber('index')->name('line.store');
+        Route::post('{import}/lines', 'addLineToCustomer')->name('line.store.any');
         Route::put('{import}/lines/{row}', 'updateLine')->name('line.update');
         Route::delete('{import}/lines/{row}', 'removeLine')->name('line.destroy');
         Route::delete('{import}', 'discard')->name('discard');

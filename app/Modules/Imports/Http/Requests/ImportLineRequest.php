@@ -18,6 +18,8 @@ class ImportLineRequest extends FormRequest
     public function rules(): array
     {
         return [
+            // The All lines tab picks the customer; the customer's own view has it in the address.
+            'customer' => [$this->route('index') === null && $this->isMethod('post') ? 'required' : 'prohibited', 'integer', 'min:0'],
             'product_id' => ['required', 'exists:products,id'],
             'units' => ['required', 'numeric', 'between:-999999,999999'],
             'bonus' => ['nullable', 'numeric', 'between:-999999,999999'],

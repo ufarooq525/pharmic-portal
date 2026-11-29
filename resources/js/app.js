@@ -469,6 +469,8 @@ function openDrawer(section, title) {
     copy.querySelectorAll('[id]').forEach((el) => { el.id = 'dw-' + el.id; });
     copy.querySelectorAll('label[for]').forEach((el) => { el.htmlFor = 'dw-' + el.htmlFor; });
     copy.querySelectorAll('[list]').forEach((el) => el.setAttribute('list', 'dw-' + el.getAttribute('list')));
+    // Fields in a table row belong to the row's form through form="…": keep them pointing at the renamed form.
+    copy.querySelectorAll('[form]').forEach((el) => el.setAttribute('form', 'dw-' + el.getAttribute('form')));
     const heading = copy.querySelector('h2, .card-title');
     showDrawer(title || heading?.textContent.trim() || '');
     heading?.remove();

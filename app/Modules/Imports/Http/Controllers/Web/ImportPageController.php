@@ -99,15 +99,24 @@ class ImportPageController
         $data = $review->build($import);
         $attentionOnly = $request->query('show') === 'attention';
         $user = $request->user();
+        $customers = $attentionOnly ? array_values(array_filter($data['customers'], fn ($c) => $c['attention'])) : $data['customers'];
+        // Every line of the file, each with its customer, for the All lines view (the same filter applies).
+        $lines = collect($customers)->flatMap(fn ($c) => array_map(fn ($l) => $l + ['customer' => $c], $c['lines']))->values()->all();
+        $canMap = $user->can('imports.upload') && ! $import->isConfirmed();
 
         return view('imports::review', $data + [
             'import' => $import,
             'period' => CarbonImmutable::parse($import->period),
             'attentionOnly' => $attentionOnly,
-            // 50 customers a page: a file can list hundreds. The checks and totals above still cover the whole file.
-            'shown' => \App\Support\Paginate::collection($attentionOnly ? array_values(array_filter($data['customers'], fn ($c) => $c['attention'])) : $data['customers'], 50, 'customers_page', 'customers'),
+            'view' => $request->query('view') === 'lines' ? 'lines' : 'customers',
+            // Customer details editable in the table's rows (the pencil still opens them one at a time).
+            'editRows' => $canMap && $request->boolean('edit'),
+            'lineCount' => array_sum(array_map(fn ($c) => count($c['lines']), $data['customers'])),
+            // 50 customers (or lines) a page: a file can list hundreds. The checks and totals above still cover the whole file.
+            'shown' => \App\Support\Paginate::collection($customers, 50, 'customers_page', 'customers'),
+            'shownLines' => \App\Support\Paginate::collection($lines, 50, 'lines_page', 'customers'),
             'products' => $products->active(['id', 'name']),
-            'canMap' => $user->can('imports.upload') && ! $import->isConfirmed(),
+            'canMap' => $canMap,
             'canConfirm' => $user->can('imports.confirm') && $import->status === ImportStatus::NeedsReview && $data['unmapped'] === [],
             'canReverse' => $user->can('imports.revert') && $import->isConfirmed(),
             'canDiscard' => $user->can('imports.upload') && ! $import->isConfirmed(),
@@ -163,6 +172,12 @@ class ImportPageController
         }
 
         return back()->with('status', 'Line added. '.$this->totalsNote($import));
+    }
+
+    /** Adds a missed line from the All lines tab, where the customer is picked in the row. */
+    public function addLineToCustomer(ImportLineRequest $request, Import $import, AddImportLine $add): RedirectResponse
+    {
+        return $this->addLine($request, $import, (int) $request->validated('customer'), $add);
     }
 
     /** Removes a line that is not really in the file. */

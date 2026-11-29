@@ -4,9 +4,14 @@ namespace App\Modules\Sales\Http\Controllers\Web;
 
 use App\Modules\Catalog\Models\Product;
 use App\Modules\Catalog\Repositories\ProductRepository;
+use App\Modules\Sales\Actions\CorrectProduct;
+use App\Modules\Sales\Enums\StockMovementType;
+use App\Modules\Sales\Http\Requests\CorrectProductRequest;
+use App\Modules\Sales\Models\StockMovement;
 use App\Modules\Sales\Repositories\InventoryRepository;
 use App\Modules\Sales\Repositories\StockReceiptRepository;
 use App\Support\Period;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
@@ -15,15 +20,29 @@ class InventoryController
     public function index(Request $request, InventoryRepository $inventory, ProductRepository $products): View
     {
         $period = Period::fromRequest($request);
+        $canReceive = $request->user()->can('stock.receive');
+        $canEditRates = $request->user()->can('products.rates');
 
         return view('sales::inventory', [
             'period' => $period,
             'rows' => $inventory->stockFor($period),
             'products' => $products->active(['id', 'name', 'code']),
-            'canReceive' => $request->user()->can('stock.receive'),
+            'canReceive' => $canReceive,
             'canRevert' => $request->user()->can('stock.revert'),
-            'canEditRates' => $request->user()->can('products.rates'),
+            'canEditRates' => $canEditRates,
+            // Name and code (rates permission) and starting stock (stock permission) editable in the rows.
+            'editRows' => ($canReceive || $canEditRates) && $request->boolean('edit'),
+            // keyBy keeps the last of each product: newest first, so that is its first opening entry (the one Save changes).
+            'starting' => StockMovement::where('type', StockMovementType::Opening)->orderByDesc('id')->get(['product_id', 'units', 'moved_on'])->keyBy('product_id'),
         ]);
+    }
+
+    /** Saves one product's row: name, code, starting stock (each only with its permission). */
+    public function correct(CorrectProductRequest $request, Product $product, CorrectProduct $correct): RedirectResponse
+    {
+        $correct->handle($product, $request->validated(), Period::fromRequest($request));
+
+        return back()->with('status', "{$product->fresh()->name} saved. Every month’s balance is worked out from the starting stock again.");
     }
 
     /** Inventory → Stock receipts tab. */

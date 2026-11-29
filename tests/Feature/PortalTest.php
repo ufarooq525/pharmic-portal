@@ -412,7 +412,7 @@ class PortalTest extends TestCase
 
         $this->get("/imports/{$import->id}")->assertOk()->assertSee(route('imports.customer', [$import, 0]), false);
         $this->get("/imports/{$import->id}/customers/0")->assertOk()
-            ->assertSee('ZAMAN MEDICAL STORE')->assertSee('GYNOFOL TAB')->assertSee('EQUAT FLORA')->assertSee('Not linked')
+            ->assertSee('ZAMAN MEDICAL STORE')->assertSee('GYNOFOL TAB')->assertSee('EQUAT FLORA')->assertSee('Product not linked yet')
             ->assertSee(route('imports.view', $import), false);
         $this->get("/imports/{$import->id}/customers/9")->assertNotFound();
 

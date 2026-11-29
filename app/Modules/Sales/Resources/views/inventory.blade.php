@@ -17,15 +17,26 @@
     <section class="card flex flex-col gap-4" aria-labelledby="inv-h">
         <div class="flex flex-wrap items-center justify-between gap-3">
             <h2 id="inv-h" class="card-title card-title-icon"><span class="card-icon" style="--tone: var(--sky-c5)"><x-icon name="warehouse" /></span>Stock by product</h2>
-            @if ($canReceive)
-                <a href="#receive" data-drawer="#receive" data-drawer-title="Add stock" class="btn btn-primary btn-sm"><x-icon name="plus" :size="16" /> Add stock</a>
-            @endif
+            <div class="flex flex-wrap items-center gap-2">
+                @if ($canReceive || $canEditRates)
+                    <a href="{{ request()->fullUrlWithQuery(['edit' => $editRows ? null : 1]) }}" class="btn btn-sm">{{ $editRows ? 'Done editing' : 'Edit in table' }}</a>
+                @endif
+                @if ($canReceive)
+                    <a href="#receive" data-drawer="#receive" data-drawer-title="Add stock" class="btn btn-primary btn-sm"><x-icon name="plus" :size="16" /> Add stock</a>
+                @endif
+            </div>
         </div>
+        @if ($editRows)
+            <p class="m-0 text-[13px] text-muted">
+                Correct a row and press its Save.
+                @if ($canReceive) Starting stock is the stock you started with{{ ($first = $starting->min('moved_on')) ? ' on '.$first->format('j M Y') : '' }}; every month’s opening and closing is worked out from it. To add stock that arrived later, use Add stock. @endif
+            </p>
+        @endif
         <div class="table-wrap">
             <table class="data">
                 <thead>
                 <tr>
-                    <th scope="col">Product</th><th scope="col" class="r">Opening</th><th scope="col" class="r">Received</th><th scope="col" class="r" title="Units sold before returns">Sold (gross)</th><th scope="col" class="r">Bonus</th>
+                    <th scope="col">Product</th><th scope="col" class="r">{{ $editRows && $canReceive ? 'Starting stock' : 'Opening' }}</th><th scope="col" class="r">Received</th><th scope="col" class="r" title="Units sold before returns">Sold (gross)</th><th scope="col" class="r">Bonus</th>
                     <th scope="col" class="r">Returns</th><th scope="col" class="r">Closing</th><th scope="col" class="r">Value at cost</th><th scope="col" class="r">Value at Ex-FP</th>
                     <th scope="col" class="r">Sales tax</th><th scope="col" class="r">WHT</th><th scope="col" class="r">Lasts</th><th scope="col">Stock</th>
                     <th scope="col" class="sticky-end"><span class="sr-only">Actions</span></th>
@@ -34,8 +45,27 @@
                 <tbody>
                 @foreach ($stockPage as $r)
                     <tr>
-                        <td class="font-bold">{{ $r['name'] }}</td>
-                        <td class="r">{{ fmt_num($r['opening']) }}</td>
+                        @php($f = 'product-'.$r['id'])
+                        @if ($editRows && $canEditRates)
+                            <td class="min-w-[220px]">
+                                <div class="flex gap-1.5">
+                                    <label for="{{ $f }}-name" class="sr-only">Name of {{ $r['name'] }}</label>
+                                    <input id="{{ $f }}-name" name="name" form="{{ $f }}" type="text" value="{{ $r['name'] }}" required maxlength="255" class="field min-h-9 min-w-40 flex-1 py-1 text-[13px]">
+                                    <label for="{{ $f }}-code" class="sr-only">Code of {{ $r['name'] }}</label>
+                                    <input id="{{ $f }}-code" name="code" form="{{ $f }}" type="text" value="{{ $r['code'] }}" required maxlength="10" class="field min-h-9 w-20 py-1 text-[13px]">
+                                </div>
+                            </td>
+                        @else
+                            <td class="font-bold">{{ $r['name'] }}</td>
+                        @endif
+                        @if ($editRows && $canReceive)
+                            <td class="r">
+                                <label for="{{ $f }}-opening" class="sr-only">Starting stock of {{ $r['name'] }}</label>
+                                <input id="{{ $f }}-opening" name="opening" form="{{ $f }}" type="number" step="0.01" min="0" value="{{ (float) ($starting[$r['id']]->units ?? 0) }}" required class="field num min-h-9 w-24 py-1 text-right text-[13px]">
+                            </td>
+                        @else
+                            <td class="r">{{ fmt_num($r['opening']) }}</td>
+                        @endif
                         <td class="r">{{ fmt_num($r['purchases']) }}</td>
                         <td class="r">{{ fmt_num($r['sold']) }}</td>
                         <td class="r">{{ fmt_num($r['bonus']) }}</td>
@@ -51,6 +81,12 @@
                         <td><x-chip :tone="$levels[$r['level']][1]">{{ $levels[$r['level']][0] }}</x-chip></td>
                         <td class="sticky-end whitespace-nowrap text-right">
                             {{-- Row click opens the stock card; the pencil opens the rate form. Both in the drawer. --}}
+                            @if ($editRows)
+                                <form id="{{ $f }}" method="post" action="{{ route('inventory.products.update', [$r['id']] + $q) }}" data-ajax class="inline">
+                                    @csrf @method('put')
+                                    <button class="btn btn-sm" aria-label="Save {{ $r['name'] }}">Save</button>
+                                </form>
+                            @endif
                             <a href="{{ route('inventory.card', [$r['id']] + $q) }}" data-drawer="#stock-card" data-drawer-title="Stock card · {{ $r['name'] }}" class="icon-btn" aria-label="Stock card for {{ $r['name'] }}" title="Stock card" data-row-target><x-icon name="eye" /></a>
                             @if ($canEditRates)
                                 <a href="{{ route('products.index', $q + ['edit' => $r['id']]) }}#rate-form" data-drawer="#rate-form" data-drawer-title="Rates for {{ $r['name'] }}" class="icon-btn" aria-label="Edit rates and taxes for {{ $r['name'] }}" title="Edit rates and taxes"><x-icon name="pencil" /></a>
