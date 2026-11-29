@@ -19,6 +19,11 @@ class StockReportPdfTest extends TestCase
             'Hamdan, Oct 2026' => ['Hamdan ent.Mardan/CLOSING SSR (2).PDF', 'HAMDAN ENTERPRISES', '2026-10-01', 17, 304, 80],
             'Monal, Jul 2026' => ['Monal ent. Batkhela/PHARMIC LH CLOSING SSR.PDF', 'MONAL ENTERPRISES', '2026-07-01', 17, 231, 63],
             'Umar Drug, Aug 2026' => ['Umer ent.Pesshawar/umar aug stats.PDF', 'UMAR DRUG AGENCIES PESHAWAR', '2026-08-01', 16, 566, 167],
+            // Friends prints a "Stock and Sales Statement (T.P)" whose grand total is in rupees only.
+            'Friends, Aug 2026' => ['Friends ent.Bunir/PHARMAC LH.pdf', 'FRIENDS ENTERPRISES', '2026-08-01', 12, 96, 28],
+            'Friends, 1-30 Aug 2026' => ['Friends ent.Bunir/PHARMIC LH SSR (1).pdf', 'FRIENDS ENTERPRISES', '2026-08-01', 12, 86, 25],
+            'Friends, 1-21 Oct 2026' => ['Friends ent.Bunir/PHARMIC LH SSR (2).pdf', 'FRIENDS ENTERPRISES', '2026-10-01', 12, 74, 17],
+            'Friends, 1-4 Jun 2026' => ['Friends ent.Bunir/PHARMIC LH SSR.pdf', 'FRIENDS ENTERPRISES', '2026-06-01', 11, 55, 15],
         ];
     }
 
@@ -39,8 +44,10 @@ class StockReportPdfTest extends TestCase
         $this->assertSame([], $report['unread']);
         $this->assertEqualsWithDelta($netUnits, $sums['net_units'], 0.01);
         $this->assertEqualsWithDelta($netBonus, $sums['net_bonus'], 0.01);
-        foreach (StockReportParser::CHECKED as $key) {
-            $this->assertEqualsWithDelta($report['printed'][$key], $sums[$key], 0.01, $key);
+        // Whatever the grand total prints (units for SoftTouch, rupees for Friends) equals the rows read.
+        $this->assertNotEmpty($report['printed']);
+        foreach (StockReportParser::sums($report['items'], array_keys($report['printed'])) as $key => $sum) {
+            $this->assertEqualsWithDelta($report['printed'][$key], $sum, 0.01, $key);
         }
     }
 }

@@ -24,6 +24,25 @@
         <span class="{{ $c['reps'] ? '' : 'font-semibold text-warn' }}">Medical rep: {{ $c['reps'] ?: 'not assigned' }}</span>
     </div>
 
+    {{-- The same rep control as the Customers page; a customer joins the register when its first file is confirmed. --}}
+    @if ($reps && $c['customer_id'])
+        <form method="post" action="{{ route('customers.reps', $c['customer_id']) }}" class="flex flex-wrap items-center gap-1.5">
+            @csrf @method('put')
+            @foreach ([1, 2] as $slot)
+                <label for="drawer-rep{{ $slot }}" class="sr-only">{{ $slot === 1 ? 'Medical rep' : 'Second rep (50/50)' }} for {{ $c['name'] }}</label>
+                <select id="drawer-rep{{ $slot }}" name="rep_{{ $slot }}" class="field min-h-9 w-auto max-w-48 py-1 text-[13px] {{ $slot === 1 && ! $c['rep_ids'] ? 'border-warn' : '' }}">
+                    <option value="">{{ $slot === 1 ? 'No rep' : '+ second rep' }}</option>
+                    @foreach ($reps as $r)
+                        <option value="{{ $r->id }}" @selected(($c['rep_ids'][$slot - 1] ?? null) === $r->id)>{{ $r->name }} · {{ $r->territory->name }}</option>
+                    @endforeach
+                </select>
+            @endforeach
+            <button class="btn btn-sm">Save</button>
+        </form>
+    @elseif (! $c['customer_id'] && ! $c['reps'])
+        <p class="m-0 text-[13px] text-muted">A medical rep can be assigned once this file is confirmed: the customer is added to the register then (here or on the Customers page).</p>
+    @endif
+
     <div class="grid grid-cols-2 gap-2.5 sm:grid-cols-5">
         @foreach ([['Units', $c['units']], ['Bonus', $c['bonus']], ['Value, Rs', $c['value']], ['Sales tax', $c['sales_tax']], ['WHT', $c['withholding_tax']]] as [$label, $value])
             <div class="flex flex-col gap-0.5 rounded-2xl bg-sunk px-3.5 py-2.5">
@@ -98,7 +117,18 @@
             </span>
             @endif
         </div>
-        @if ($hasFile)
+        @if ($hasFile && $bands)
+            {{-- Just this customer's part of the page (on a product grid, the column headings first). --}}
+            <div class="flex flex-col overflow-x-auto rounded-2xl border border-line bg-surface p-2">
+                @for ($b = 0; $b < $bands; $b++)
+                    <img src="{{ route('imports.customer.image', [$import, $c['index'], $b]) }}?page={{ $page }}" alt="{{ $b === 0 && $bands > 1 ? 'Column headings' : $c['name'] }} as printed on page {{ $page }} of the PDF" class="block h-auto w-full max-w-none min-w-[900px] {{ $b > 0 ? 'border-t border-dashed border-line' : '' }}" loading="lazy">
+                @endfor
+            </div>
+            <details>
+                <summary class="cursor-pointer text-[13px] font-semibold text-muted">Show the whole page</summary>
+                <iframe src="{{ $pdf }}" loading="lazy" title="{{ $import->original_name }}, page {{ $page ?? 1 }}" class="mt-2 h-[70vh] min-h-[420px] w-full rounded-2xl border border-line bg-sunk"></iframe>
+            </details>
+        @elseif ($hasFile)
         <iframe src="{{ $pdf }}" title="{{ $import->original_name }}, page {{ $page ?? 1 }}" class="h-[70vh] min-h-[420px] w-full rounded-2xl border border-line bg-sunk"></iframe>
         @else
             <x-empty>The PDF for this import is no longer stored, so it can’t be shown here.</x-empty>

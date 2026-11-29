@@ -4,6 +4,7 @@ namespace App\Modules\Imports\Http\Controllers\Web;
 
 use App\Modules\Catalog\Repositories\ProductRepository;
 use App\Modules\Distribution\Repositories\DistributorRepository;
+use App\Modules\Distribution\Repositories\MedicalRepRepository;
 use App\Modules\Imports\Actions\AttachStockReport;
 use App\Modules\Imports\Actions\ConfirmImport;
 use App\Modules\Imports\Actions\DiscardImport;
@@ -17,6 +18,7 @@ use App\Modules\Imports\Http\Requests\RevertImportRequest;
 use App\Modules\Imports\Http\Requests\StoreImportRequest;
 use App\Modules\Imports\Http\Resources\ImportReadResource;
 use App\Modules\Imports\Models\Import;
+use App\Modules\Imports\Parsers\CustomerRegion;
 use App\Modules\Imports\Parsers\PdfText;
 use App\Modules\Imports\Repositories\ImportRepository;
 use App\Modules\Imports\Repositories\ImportReviewRepository;
@@ -201,20 +203,65 @@ class ImportPageController
      * One customer of the file, for the review drawer: its lines as read, and the PDF opened at the
      * page that customer is on, so the reviewer can match them side by side.
      */
-    public function customer(Request $request, Import $import, int $index, ImportReviewRepository $review): View
+    public function customer(Request $request, Import $import, int $index, ImportReviewRepository $review, MedicalRepRepository $reps): View
     {
         $this->guard($request, $import);
         $import->load('distributor');
         $customer = collect($review->build($import)['customers'])->firstWhere('index', $index);
         abort_unless($customer, 404);
+        $hasFile = Storage::exists($import->file_path);
+        // The page its lines were read from; files read before pages were recorded fall back to a text search.
+        $page = collect($customer['lines'])->pluck('source_page')->filter()->min() ?? ($hasFile ? $this->pageOf($import, $customer) : null);
 
         return view('imports::customer', [
             'import' => $import,
             'customer' => $customer,
-            // The page its lines were read from; files read before pages were recorded fall back to a text search.
-            'page' => collect($customer['lines'])->pluck('source_page')->filter()->min() ?? $this->pageOf($import, $customer),
-            'hasFile' => Storage::exists($import->file_path),
+            'page' => $page,
+            'hasFile' => $hasFile,
+            'bands' => $hasFile && $page ? count($this->bandsOf($import, $index, $page)) : 0,
+            'reps' => $customer['customer_id'] && $request->user()->can('customers.assign') ? $reps->withTerritory(activeOnly: true) : null,
         ]);
+    }
+
+    /** One band of the page showing this customer (its column headings first on a product grid), as a PNG. */
+    public function customerImage(Request $request, Import $import, int $index, int $band): \Symfony\Component\HttpFoundation\Response
+    {
+        $this->guard($request, $import);
+        abort_unless(Storage::exists($import->file_path) && isset($import->customers[$index]), 404);
+        $page = (int) $request->query('page', 1);
+        $box = $this->bandsOf($import, $index, $page)[$band] ?? abort(404);
+
+        try {
+            $png = PdfText::renderBand(Storage::path($import->file_path), $page, $box['x0'], $box['top'], $box['x1'], $box['bottom']);
+        } catch (RuntimeException) {
+            abort(404);
+        }
+
+        return response($png, 200, ['Content-Type' => 'image/png', 'Cache-Control' => 'private, max-age=600']);
+    }
+
+    /** Where the customer sits on its page; read once per file and customer, kept for a day. */
+    private function bandsOf(Import $import, int $index, int $page): array
+    {
+        $key = "import:{$import->id}:customer:{$index}:p{$page}:bands";
+        if (Cache::has($key)) {
+            return Cache::get($key);
+        }
+
+        $all = collect($import->customers)->map(fn ($c) => ['name' => $c['name'], 'code' => $c['code'] ?? null]);
+        $me = $all[$index];
+        try {
+            $bands = CustomerRegion::bands(Storage::path($import->file_path), $page, $import->layout->value, $me['name'], $me['code'], $all->forget($index)->values()->all());
+        } catch (RuntimeException) {
+            return [];   // not kept: a file that couldn't be read is tried again next time
+        }
+
+        // Only a found customer is kept, so a later fix (or a missing binary installed) shows straight away.
+        if ($bands !== []) {
+            Cache::put($key, $bands, now()->addDay());
+        }
+
+        return $bands;
     }
 
     /** The PDF shown inside the page (the drawer); only this site may frame it. */

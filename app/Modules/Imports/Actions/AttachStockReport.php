@@ -62,18 +62,22 @@ class AttachStockReport extends Action
         $to = $report['period_to'] ?? $from;
         $sameMonth = $from !== null && str_starts_with($from, $month) && str_starts_with((string) $to, $month);
         $sameName = $import->distributor->headerMatches($report['distributor_in_file']);
-        $sums = StockReportParser::sums($report['items']);
+        // Each layout prints a different grand total (units, or rupees only): compare whatever it prints.
         $printed = $report['printed'];
-        $totalsOk = $printed !== null && $report['unread'] === []
-            && collect($sums)->every(fn ($v, $k) => abs($v - $printed[$k]) < 0.01);
+        $sums = StockReportParser::sums($report['items'], array_keys($printed ?? []));
+        $net = StockReportParser::sums($report['items'], ['net_units', 'net_bonus']);
+        $differs = collect($sums)->filter(fn ($v, $k) => abs($v - $printed[$k]) >= 0.01);
+        $totalsOk = $printed !== null && $report['unread'] === [] && $differs->isEmpty();
+        $label = fn (string $k) => str_replace('_', ' ', $k);
         $day = fn (?string $d) => $d ? CarbonImmutable::parse($d)->format('j M Y') : '?';
 
         return [
             ['key' => 'ssr_totals', 'ok' => $totalsOk, 'message' => match (true) {
-                $totalsOk => 'Sales & Stock report: '.count($report['items']).' products read; they add up to its grand total ('.fmt_num($sums['net_units']).' units, '.fmt_num($sums['net_bonus']).' bonus).',
+                $totalsOk => 'Sales & Stock report: '.count($report['items']).' products read; they add up to its grand total ('.fmt_num($net['net_units']).' units, '.fmt_num($net['net_bonus']).' bonus).',
                 $report['unread'] !== [] => 'Sales & Stock report: '.count($report['unread']).' product '.str('line')->plural(count($report['unread'])).' could not be read: '.implode(' | ', array_slice($report['unread'], 0, 3)),
                 $printed === null => 'Sales & Stock report: its grand total could not be found, so the products read could not be checked.',
-                default => 'Sales & Stock report: the products read ('.fmt_num($sums['net_units']).' units, '.fmt_num($sums['net_bonus']).' bonus) do not add up to its grand total ('.fmt_num($printed['net_units']).' units, '.fmt_num($printed['net_bonus']).' bonus).',
+                default => 'Sales & Stock report: the products read do not add up to its grand total ('
+                    .$differs->map(fn ($v, $k) => $label($k).' '.fmt_num($v).' read, '.fmt_num($printed[$k]).' printed')->implode('; ').').',
             }],
             ['key' => 'ssr_period', 'ok' => $sameMonth, 'message' => $sameMonth
                 ? 'Sales & Stock report covers '.$import->period->format('F Y').'.'

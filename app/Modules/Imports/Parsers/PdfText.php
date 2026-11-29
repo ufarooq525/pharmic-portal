@@ -72,6 +72,20 @@ final class PdfText
         return (float) str_replace(',', '', $value);
     }
 
+    /**
+     * A PNG of one band of a page, in PDF points from the top-left, drawn by poppler's pdftoppm
+     * (it sits next to pdftotext).
+     */
+    public static function renderBand(string $path, int $page, float $x0, float $top, float $x1, float $bottom, int $dpi = 150): string
+    {
+        $scale = $dpi / 72;
+        $ppm = preg_replace('/pdftotext(\.exe)?$/i', 'pdftoppm$1', self::binary());
+
+        return self::run([$ppm, '-png', '-r', (string) $dpi, '-f', (string) $page, '-l', (string) $page, '-singlefile',
+            '-x', (string) (int) floor($x0 * $scale), '-y', (string) (int) floor($top * $scale),
+            '-W', (string) (int) ceil(($x1 - $x0) * $scale), '-H', (string) (int) ceil(($bottom - $top) * $scale), $path]);
+    }
+
     /** PDFTOTEXT_PATH in .env points at the binary when it is not on PATH (e.g. C:/poppler/Library/bin/pdftotext.exe). */
     private static function binary(): string
     {

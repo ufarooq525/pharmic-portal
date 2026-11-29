@@ -12,6 +12,7 @@ Route::middleware('auth')->prefix('imports')->name('imports.')->controller(Impor
         Route::get('{import}/view', 'view')->name('view');
         Route::get('{import}/stock-report', 'stockReportFile')->name('stock-report.file');
         Route::get('{import}/customers/{index}', 'customer')->whereNumber('index')->name('customer');
+        Route::get('{import}/customers/{index}/pdf/{band}', 'customerImage')->whereNumber(['index', 'band'])->name('customer.image');
     });
 
     // Uploading and fixing a file, confirming it (posts to stock) and undoing it are separate permissions.

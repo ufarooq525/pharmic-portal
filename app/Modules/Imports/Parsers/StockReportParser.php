@@ -47,8 +47,13 @@ final class StockReportParser
         $pages = PdfText::pages($path);
         $text = implode("\n", $pages);
 
+        // Friends prints its own "Stock and Sales Statement (T.P)": same figures, different layout.
+        if (StockStatementParser::matches($text)) {
+            return (new StockStatementParser)->read($path, $text);
+        }
+
         if (! self::matches($text)) {
-            throw new RuntimeException('This is not a Sales & Stock report. Upload the distributor’s “SALES & STOCK REPORT” PDF for the same month.');
+            throw new RuntimeException('This is not a Sales & Stock report. Upload the distributor’s “SALES & STOCK REPORT” or “Stock and Sales Statement” PDF for the same month.');
         }
 
         $items = $unread = [];
@@ -97,9 +102,15 @@ final class StockReportParser
         ];
     }
 
-    /** Sum of the rows read, for the figures the report also prints as its grand total. */
-    public static function sums(array $items): array
+    /**
+     * Sum of the rows read, for the figures the report also prints as its grand total.
+     *
+     * @param  list<string>|null  $keys  the columns to add up (default: the ones this layout's grand total prints)
+     */
+    public static function sums(array $items, ?array $keys = null): array
     {
-        return array_combine(self::CHECKED, array_map(fn ($k) => (float) array_sum(array_column($items, $k)), self::CHECKED));
+        $keys ??= self::CHECKED;
+
+        return array_combine($keys, array_map(fn ($k) => (float) array_sum(array_column($items, $k)), $keys));
     }
 }

@@ -102,6 +102,8 @@ class ImportReviewRepository
 
             $customers[] = $sum + [
                 'index' => $index, 'name' => $c['name'], 'code' => $c['code'] ?? null, 'area' => $c['area'] ?? null,
+                // In the register once a file with it is confirmed; until then there is no customer to give a rep.
+                'customer_id' => $known?->id, 'rep_ids' => $reps->pluck('id')->values()->all(),
                 'reps' => $reps->map(fn ($r) => $r->name.($r->pivot->share_percent < 100 ? " ({$r->pivot->share_percent}%)" : ''))->join(', '),
                 'status' => $status, 'tone' => $tone, 'attention' => $tone !== 'ok', 'lines' => $lines,
                 'bonus_estimated' => collect($lines)->contains('bonus_estimated', true),
