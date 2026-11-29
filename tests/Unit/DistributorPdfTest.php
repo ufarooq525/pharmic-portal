@@ -4,12 +4,15 @@ namespace Tests\Unit;
 
 use App\Modules\Imports\Parsers\PdfImportReader;
 use PHPUnit\Framework\Attributes\DataProvider;
-use PHPUnit\Framework\TestCase;
+use Tests\TestCase;
 
 /**
  * Reads the real distributor PDFs and checks the parsed totals against each file's own grand total.
  * The client's files are not kept in the repository: point PHARMIC_SAMPLES at the "Pharmic LH"
  * folder to run these, e.g.  PHARMIC_SAMPLES="C:/Users/.../Pharmic LH" php artisan test
+ *
+ * It boots the app so the PDFs are read with the pdftotext the app uses (PDFTOTEXT_PATH): another
+ * poppler build on the PATH lays the text out differently and the layouts are not recognised.
  */
 class DistributorPdfTest extends TestCase
 {

@@ -4,7 +4,7 @@ namespace Tests\Unit;
 
 use App\Modules\Imports\Parsers\StockReportParser;
 use PHPUnit\Framework\Attributes\DataProvider;
-use PHPUnit\Framework\TestCase;
+use Tests\TestCase;
 
 /**
  * Reads the real Sales & Stock reports and checks the rows against each report's own grand total.
