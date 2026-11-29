@@ -63,7 +63,7 @@ class ReadImportCommand extends Command
         }
 
         $unmapped = $import->rows()->whereNull('product_id')->distinct()->pluck('product_name');
-        $this->line("{$distributor->name} · {$period->format('F Y')} · ".count($import->customers).' customers · '.$import->parsed_units.' units · status: '.$import->status);
+        $this->line("{$distributor->name} · {$period->format('F Y')} · ".count($import->customers).' customers · '.$import->parsed_units.' units · status: '.$import->status->label());
 
         if ($unmapped->isNotEmpty()) {
             $this->warn('Link these product names on the review page: '.$unmapped->join(', '));

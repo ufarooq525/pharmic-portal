@@ -23,7 +23,8 @@ class ImportReviewRepository
         $distributor = $import->distributor;
         $checkBonus = $distributor->bonus_source === BonusSource::File;
         $rows = $import->rows()->get();
-        $products = Product::with('rates')->findMany($rows->pluck('product_id')->filter()->unique())->keyBy('id');
+        // Also the products the corrected lines were read as, to show the reading without a query per line.
+        $products = Product::with('rates')->findMany($rows->pluck('product_id')->merge($rows->pluck('as_read.product_id'))->filter()->unique())->keyBy('id');
         $register = Customer::where('distributor_id', $import->distributor_id)->with('medicalReps:id,name')->get()->keyBy('match_key');
         $bonuses = new ImportBonus($import, $rows, $products, $period);
 
@@ -71,6 +72,10 @@ class ImportReviewRepository
                     'withholding_tax_rate' => $rate?->withholding_tax_rate, 'withholding_tax' => $wht, 'note' => $note,
                     'bonus_in_file' => $row->bonus, 'scheme_bonus' => $scheme, 'bonus_why' => $bonusWhy, 'bonus_estimated' => $decided['estimated'],
                     'source_page' => $row->source_page, 'source_text' => $row->source_text,
+                    // For correcting the line: what is stored (value empty = worked out from the rate), and what was read.
+                    'id' => $row->id, 'product_id' => $row->product_id, 'value_in_file' => $row->value,
+                    'edited' => $row->wasEdited(), 'added' => $row->wasAdded(),
+                    'read_as' => $row->wasEdited() && $row->as_read ? 'Read from the PDF as '.$this->readAs($row->as_read, $products) : null,
                 ];
 
                 foreach (['units' => $row->units, 'bonus' => $bonus, 'value' => $value, 'sales_tax' => $st, 'withholding_tax' => $wht] as $k => $v) {
@@ -102,6 +107,9 @@ class ImportReviewRepository
 
             $customers[] = $sum + [
                 'index' => $index, 'name' => $c['name'], 'code' => $c['code'] ?? null, 'area' => $c['area'] ?? null,
+                'edited' => isset($c['original']),
+                'read_as' => isset($c['original']) ? 'Read from the PDF as '.$c['original']['name']
+                    .($c['original']['code'] ? ', code '.$c['original']['code'] : '').($c['original']['area'] ? ', '.$c['original']['area'] : '') : null,
                 // In the register once a file with it is confirmed; until then there is no customer to give a rep.
                 'customer_id' => $known?->id, 'rep_ids' => $reps->pluck('id')->values()->all(),
                 'reps' => $reps->map(fn ($r) => $r->name.($r->pivot->share_percent < 100 ? " ({$r->pivot->share_percent}%)" : ''))->join(', '),
@@ -120,6 +128,17 @@ class ImportReviewRepository
             'reportProducts' => $bonuses->products(),
             'reportWarnings' => $bonuses->warnings(),
             'newCustomers' => collect($customers)->where('status', 'New customer')->count(),
+            'bonusEditable' => $checkBonus,
         ];
+    }
+
+    /** "Wiz-G Tab, 10 units, 2 bonus, Rs 4,080": a line as the machine read it. */
+    private function readAs(array $original, $products): string
+    {
+        $name = $original['product_id'] ? $products->get($original['product_id'])?->name : null;
+
+        return ($name ?? $original['product_name']).', '.fmt_num($original['units']).' units'
+            .($original['bonus'] !== null ? ', '.fmt_num($original['bonus']).' bonus' : '')
+            .($original['value'] !== null ? ', Rs '.fmt_num($original['value']) : '');
     }
 }

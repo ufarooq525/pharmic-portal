@@ -20,6 +20,11 @@ Route::middleware('auth')->prefix('imports')->name('imports.')->controller(Impor
         Route::post('/', 'store')->name('store');
         Route::post('{import}/map', 'map')->name('map');
         Route::post('{import}/stock-report', 'stockReport')->name('stock-report');
+        // Correcting what was read, before confirming.
+        Route::put('{import}/customers/{index}', 'updateCustomer')->whereNumber('index')->name('customer.update');
+        Route::post('{import}/customers/{index}/lines', 'addLine')->whereNumber('index')->name('line.store');
+        Route::put('{import}/lines/{row}', 'updateLine')->name('line.update');
+        Route::delete('{import}/lines/{row}', 'removeLine')->name('line.destroy');
         Route::delete('{import}', 'discard')->name('discard');
     });
     Route::post('{import}/confirm', 'confirm')->middleware('permission:imports.confirm')->name('confirm');

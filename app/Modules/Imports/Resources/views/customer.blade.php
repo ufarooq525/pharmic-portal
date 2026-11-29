@@ -19,6 +19,7 @@
 
     <div class="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[13px] text-muted">
         <x-chip :tone="$c['tone']">{{ $c['status'] }}</x-chip>
+        @if ($c['edited'])<x-chip tone="info" title="{{ $c['read_as'] }}">Edited</x-chip>@endif
         <span>{{ $c['code'] ? 'Code '.$c['code'] : 'No customer code in the file' }}</span>
         <span>{{ $c['area'] ?: 'No area' }}</span>
         <span class="{{ $c['reps'] ? '' : 'font-semibold text-warn' }}">Medical rep: {{ $c['reps'] ?: 'not assigned' }}</span>
@@ -41,6 +42,16 @@
         </form>
     @elseif (! $c['customer_id'] && ! $c['reps'])
         <p class="m-0 text-[13px] text-muted">A medical rep can be assigned once this file is confirmed: the customer is added to the register then (here or on the Customers page).</p>
+    @endif
+
+    @if ($canEdit)
+        <details>
+            <summary class="cursor-pointer text-[13px] font-semibold text-muted">Correct the name, code or area</summary>
+            <div class="mt-3 flex flex-col gap-3">
+                @if ($c['read_as'])<p class="m-0 text-[13px] text-muted">{{ $c['read_as'] }}.</p>@endif
+                @include('imports::_customer-form', ['customer' => $c, 'id' => 'drawer-cust'])
+            </div>
+        </details>
     @endif
 
     <div class="grid grid-cols-2 gap-2.5 sm:grid-cols-5">
@@ -66,6 +77,9 @@
                     <tr @if (! $l['product']) class="bg-bad-soft" @endif>
                         <td>
                             <span class="font-mono text-[12.5px]">{{ $l['code_in_file'] ? $l['code_in_file'].' · ' : '' }}{{ $l['name_in_file'] }}</span>
+                            @if ($l['added'])<x-chip tone="info" class="ml-1.5" title="Not in the PDF: added by hand">Added</x-chip>
+                            @elseif ($l['edited'])<x-chip tone="info" class="ml-1.5" title="{{ $l['read_as'] }}">Edited</x-chip>@endif
+                            @if ($l['read_as'])<span class="block text-[12px] text-muted">{{ $l['read_as'] }}</span>@endif
                             @if ($l['note'])<span class="block text-[12px] {{ $l['product'] ? 'text-muted' : 'font-semibold text-bad' }}">{{ $l['note'] }}</span>@endif
                             <span class="block text-[12px] text-muted">{{ $l['bonus_why'] }}</span>
                             @if ($l['source_text'])
@@ -104,6 +118,44 @@
         </div>
     @else
         <x-empty>Listed in the file with no product lines.</x-empty>
+    @endif
+
+    {{-- Correcting what was read: one form per line (Save), a separate one to remove it, and one to add a missed line. --}}
+    @if ($canEdit)
+        <details @if (! $c['lines'] || $c['total_ok'] === false) open @endif>
+            <summary class="cursor-pointer text-[13px] font-semibold text-muted">Correct the lines</summary>
+            <div class="mt-3 flex flex-col gap-3">
+                <p class="m-0 text-[13px] text-muted">
+                    Fix a figure the machine misread, then save that line. Value left empty is worked out from the month’s trade price.
+                    @unless ($bonusEditable) Bonus comes from the distributor’s bonus setting, not from these lines. @endunless
+                    After each change the lines are checked against the file’s grand total again.
+                </p>
+                @foreach ($c['lines'] as $i => $l)
+                    @php($f = 'line'.$l['id'])
+                    <div class="flex flex-col gap-2 rounded-2xl bg-sunk p-3">
+                        <span class="text-[12px] font-bold text-muted">Line {{ $i + 1 }} · {{ $l['name_in_file'] }}{{ $l['source_page'] ? ' · page '.$l['source_page'] : '' }}</span>
+                        <form method="post" action="{{ route('imports.line.update', [$import, $l['id']]) }}" class="grid items-end gap-3 sm:grid-cols-4">
+                            @csrf @method('put')
+                            @include('imports::_line-fields', ['f' => $f, 'line' => $l])
+                            <div class="col-span-full flex gap-2"><button class="btn btn-primary">Save</button><button type="button" class="btn" data-drawer-close>Cancel</button></div>
+                        </form>
+                        <form method="post" action="{{ route('imports.line.destroy', [$import, $l['id']]) }}" data-ajax data-confirm="Remove this line ({{ $l['product'] ?? $l['name_in_file'] }}, {{ fmt_num($l['units']) }} units) from {{ $c['name'] }}? It stays in the PDF and the activity log, so it can be added back.">
+                            @csrf @method('delete')
+                            <button class="btn btn-sm">Remove</button>
+                        </form>
+                    </div>
+                @endforeach
+
+                <div class="flex flex-col gap-2 rounded-2xl border border-dashed border-line p-3">
+                    <span class="text-[12px] font-bold text-muted">Add a line the machine missed</span>
+                    <form method="post" action="{{ route('imports.line.store', [$import, $c['index']]) }}" class="grid items-end gap-3 sm:grid-cols-4">
+                        @csrf
+                        @include('imports::_line-fields', ['f' => 'new-line', 'line' => null])
+                        <div class="col-span-full"><button class="btn btn-primary">Add line</button></div>
+                    </form>
+                </div>
+            </div>
+        </details>
     @endif
 
     {{-- The PDF itself, at this customer's page, to check the figures against --}}

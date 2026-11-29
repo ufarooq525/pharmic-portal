@@ -5,7 +5,14 @@ namespace App\Modules\Imports\Http\Controllers\Web;
 use App\Modules\Catalog\Repositories\ProductRepository;
 use App\Modules\Distribution\Repositories\DistributorRepository;
 use App\Modules\Distribution\Repositories\MedicalRepRepository;
+use App\Modules\Imports\Actions\AddImportLine;
 use App\Modules\Imports\Actions\AttachStockReport;
+use App\Modules\Imports\Actions\EditImportCustomer;
+use App\Modules\Imports\Actions\EditImportLine;
+use App\Modules\Imports\Actions\RemoveImportLine;
+use App\Modules\Imports\Http\Requests\ImportCustomerRequest;
+use App\Modules\Imports\Http\Requests\ImportLineRequest;
+use App\Modules\Imports\Models\ImportRow;
 use App\Modules\Imports\Actions\ConfirmImport;
 use App\Modules\Imports\Actions\DiscardImport;
 use App\Modules\Imports\Actions\LinkProductName;
@@ -115,6 +122,72 @@ class ImportPageController
         return back()->with('status', "“{$request->validated('product_name')}” is now linked. It will be recognised in every later file from this distributor.");
     }
 
+    /** Corrects a customer's name, code or area as read from the file. */
+    public function updateCustomer(ImportCustomerRequest $request, Import $import, int $index, EditImportCustomer $edit): RedirectResponse
+    {
+        $this->guard($request, $import);
+
+        try {
+            $edit->handle($import->load('distributor'), $index, $request->validated(), $request->user());
+        } catch (DomainException $e) {
+            return back()->withErrors(['correction' => $e->getMessage()]);
+        }
+
+        return back()->with('status', 'Customer corrected. Its lines moved with it.');
+    }
+
+    /** Corrects one line read from the PDF. */
+    public function updateLine(ImportLineRequest $request, Import $import, ImportRow $row, EditImportLine $edit): RedirectResponse
+    {
+        $this->guard($request, $import);
+        abort_unless($row->import_id === $import->id, 404);
+
+        try {
+            $edit->handle($import->load('distributor'), $row, $request->line(), $request->user());
+        } catch (DomainException $e) {
+            return back()->withErrors(['correction' => $e->getMessage()]);
+        }
+
+        return back()->with('status', 'Line corrected. '.$this->totalsNote($import));
+    }
+
+    /** Adds a line the machine missed to one customer. */
+    public function addLine(ImportLineRequest $request, Import $import, int $index, AddImportLine $add): RedirectResponse
+    {
+        $this->guard($request, $import);
+
+        try {
+            $add->handle($import->load('distributor'), $index, $request->line(), $request->user());
+        } catch (DomainException $e) {
+            return back()->withErrors(['correction' => $e->getMessage()]);
+        }
+
+        return back()->with('status', 'Line added. '.$this->totalsNote($import));
+    }
+
+    /** Removes a line that is not really in the file. */
+    public function removeLine(Request $request, Import $import, ImportRow $row, RemoveImportLine $remove): RedirectResponse
+    {
+        $this->guard($request, $import);
+        abort_unless($request->user()->can('imports.upload') && $row->import_id === $import->id, 404);
+
+        try {
+            $remove->handle($import->load('distributor'), $row);
+        } catch (DomainException $e) {
+            return back()->withErrors(['correction' => $e->getMessage()]);
+        }
+
+        return back()->with('status', 'Line removed. '.$this->totalsNote($import));
+    }
+
+    /** Whether the lines still add up to the file's grand total, after a correction. */
+    private function totalsNote(Import $import): string
+    {
+        $check = collect($import->refresh()->checks)->firstWhere('key', 'totals');
+
+        return $check['ok'] ? 'The lines still match the file’s grand total.' : $check['message'];
+    }
+
     /** The distributor's Sales & Stock report for the same month: the bonus per product, shared out across customers. */
     public function stockReport(AttachStockReportRequest $request, Import $import, AttachStockReport $attach): RedirectResponse
     {
@@ -203,15 +276,17 @@ class ImportPageController
      * One customer of the file, for the review drawer: its lines as read, and the PDF opened at the
      * page that customer is on, so the reviewer can match them side by side.
      */
-    public function customer(Request $request, Import $import, int $index, ImportReviewRepository $review, MedicalRepRepository $reps): View
+    public function customer(Request $request, Import $import, int $index, ImportReviewRepository $review, MedicalRepRepository $reps, ProductRepository $products): View
     {
         $this->guard($request, $import);
         $import->load('distributor');
-        $customer = collect($review->build($import)['customers'])->firstWhere('index', $index);
+        $data = $review->build($import);
+        $customer = collect($data['customers'])->firstWhere('index', $index);
         abort_unless($customer, 404);
+        $canEdit = $request->user()->can('imports.upload') && ! $import->isConfirmed();
         $hasFile = Storage::exists($import->file_path);
         // The page its lines were read from; files read before pages were recorded fall back to a text search.
-        $page = collect($customer['lines'])->pluck('source_page')->filter()->min() ?? ($hasFile ? $this->pageOf($import, $customer) : null);
+        $page = collect($customer['lines'])->pluck('source_page')->filter()->min() ?? ($hasFile ? $this->pageOf($import, $import->customers[$index]['original'] ?? $customer) : null);
 
         return view('imports::customer', [
             'import' => $import,
@@ -220,6 +295,10 @@ class ImportPageController
             'hasFile' => $hasFile,
             'bands' => $hasFile && $page ? count($this->bandsOf($import, $index, $page)) : 0,
             'reps' => $customer['customer_id'] && $request->user()->can('customers.assign') ? $reps->withTerritory(activeOnly: true) : null,
+            // Correcting what was read: only before confirming, by those who may upload.
+            'canEdit' => $canEdit,
+            'products' => $canEdit ? $products->active(['id', 'name']) : collect(),
+            'bonusEditable' => $data['bonusEditable'],
         ]);
     }
 
@@ -248,7 +327,8 @@ class ImportPageController
             return Cache::get($key);
         }
 
-        $all = collect($import->customers)->map(fn ($c) => ['name' => $c['name'], 'code' => $c['code'] ?? null]);
+        // Found by how the PDF prints them: a corrected customer by what was read.
+        $all = collect($import->customers)->map(fn ($c) => ['name' => ($c['original'] ?? $c)['name'], 'code' => ($c['original'] ?? $c)['code'] ?? null]);
         $me = $all[$index];
         try {
             $bands = CustomerRegion::bands(Storage::path($import->file_path), $page, $import->layout->value, $me['name'], $me['code'], $all->forget($index)->values()->all());

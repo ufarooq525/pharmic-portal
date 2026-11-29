@@ -26,13 +26,15 @@
         <section class="flex flex-wrap items-start gap-4 rounded-2xl border-2 border-bad bg-bad-soft p-4 text-bad" role="alert" aria-labelledby="wrong-h">
             <span class="flex size-11 flex-none items-center justify-center rounded-full bg-bad text-[22px] font-extrabold text-surface" aria-hidden="true">!</span>
             <div class="flex min-w-0 flex-[1_1_320px] flex-col gap-1.5">
-                <h2 id="wrong-h" class="m-0 text-[18px] font-extrabold">This looks like the wrong file</h2>
+                {{-- Only the grand total disagrees: usually a misread figure the operator can correct, not a wrong file. --}}
+                @php($totalsOnly = $failed->pluck('key')->all() === ['totals'] && $canMap)
+                <h2 id="wrong-h" class="m-0 text-[18px] font-extrabold">{{ $totalsOnly ? 'The lines don’t match the file’s grand total' : 'This looks like the wrong file' }}</h2>
                 <ul class="m-0 list-disc pl-5 font-semibold">
                     @foreach ($failed as $check)
                         <li>{{ $check['message'] }}</li>
                     @endforeach
                 </ul>
-                <p class="m-0">Nothing has been posted. Upload the right file, or discard this one.</p>
+                <p class="m-0">{{ $totalsOnly ? 'Nothing has been posted. Open the customers marked “Total differs” and correct the misread line against the PDF; or upload the right file.' : 'Nothing has been posted. Upload the right file, or discard this one.' }}</p>
             </div>
             @if ($canDiscard)
                 <div class="flex flex-wrap gap-2 self-center">
@@ -192,7 +194,10 @@
                 <tbody>
                 @forelse ($shown as $c)
                     <tr>
-                        <td class="min-w-[200px]"><span class="block font-bold">{{ $c['name'] }}</span><span class="text-[12px] text-muted">{{ $c['code'] ? 'Code '.$c['code'].' · ' : '' }}{{ $c['area'] ?: 'No area' }}</span></td>
+                        <td class="min-w-[200px]">
+                            <span class="block font-bold">{{ $c['name'] }}@if ($c['edited'])<x-chip tone="info" class="ml-1.5 align-middle" title="{{ $c['read_as'] }}">Edited</x-chip>@endif</span>
+                            <span class="text-[12px] text-muted">{{ $c['code'] ? 'Code '.$c['code'].' · ' : '' }}{{ $c['area'] ?: 'No area' }}</span>
+                        </td>
                         <td class="text-[13px] {{ $c['reps'] ? '' : 'text-warn' }}">{{ $c['reps'] ?: 'Not assigned' }}</td>
                         <td class="r">{{ fmt_num($c['units']) }}</td>
                         <td class="r">{{ fmt_num($c['bonus']) }}@if ($c['bonus_estimated'])<span class="ml-1 text-[11px] font-bold text-muted" title="Share of the bonus on the Sales & Stock report: an estimate">est.</span>@endif</td>
@@ -200,9 +205,12 @@
                         <td class="r">{{ fmt_num($c['sales_tax']) }}</td>
                         <td class="r">{{ fmt_num($c['withholding_tax']) }}</td>
                         <td><x-chip :tone="$c['tone']">{{ $c['status'] }}</x-chip></td>
-                        <td class="sticky-end text-right">
+                        <td class="sticky-end whitespace-nowrap text-right">
                             {{-- Opens the customer's lines next to the PDF at that customer's page --}}
                             <a href="{{ route('imports.customer', [$import, $c['index']]) }}" data-drawer="#customer-card" data-drawer-title="{{ $c['name'] }}" class="icon-btn" aria-label="View {{ $c['name'] }} with the PDF" title="View with the PDF" data-row-target><x-icon name="eye" /></a>
+                            @if ($canMap)
+                                <a href="{{ request()->fullUrlWithQuery(['edit_customer' => $c['index']]) }}#customer-edit" data-drawer="#customer-edit" data-drawer-title="Correct {{ $c['name'] }}" class="icon-btn" aria-label="Correct the name, code or area of {{ $c['name'] }}" title="Correct name, code or area"><x-icon name="pencil" /></a>
+                            @endif
                         </td>
                     </tr>
                 @empty
@@ -219,8 +227,18 @@
             </table>
         </div>
         {{ $shown->links() }}
-        <p class="text-[12px] text-muted">Click a customer to see its product lines next to the PDF. Bonus: {{ lcfirst($bonusSource->label()) }} (<a href="{{ route('distributors.index', ['distributor' => $import->distributor_id]) }}">change</a>). Taxes use each product’s rates for {{ $period->format('F Y') }}.</p>
+        <p class="text-[12px] text-muted">Click a customer to see its product lines next to the PDF{{ $canMap ? ' and correct them there; the pencil corrects a misread name, code or area' : '' }}. Bonus: {{ lcfirst($bonusSource->label()) }} (<a href="{{ route('distributors.index', ['distributor' => $import->distributor_id]) }}">change</a>). Taxes use each product’s rates for {{ $period->format('F Y') }}.</p>
     </section>
+
+    @if ($canMap && request()->filled('edit_customer') && ($editing = collect($customers)->firstWhere('index', request()->integer('edit_customer'))))
+        <section id="customer-edit" class="card flex flex-col gap-4" aria-labelledby="ce-h" data-drawer-source>
+            <h2 id="ce-h" class="card-title">Correct {{ $editing['name'] }}</h2>
+            <p class="m-0 text-[13px] text-muted">
+                {{ $editing['read_as'] ?? 'As read from the PDF.' }} {{ count($editing['lines']) === 1 ? 'Its line moves' : 'Its '.count($editing['lines']).' lines move' }} with it. On confirming, the customer register uses these details.
+            </p>
+            @include('imports::_customer-form', ['customer' => $editing, 'id' => 'edit-cust'])
+        </section>
+    @endif
 
     <div class="action-bar">
         <span>{{ fmt_num($t['units']) }} units + {{ fmt_num($t['bonus']) }} bonus leave stock · {{ fmt_rs($t['value']) }} sales · ST {{ fmt_rs($t['sales_tax']) }} · WHT {{ fmt_rs($t['withholding_tax']) }}</span>
@@ -243,6 +261,7 @@
         @else
             <span class="font-bold">
                 @if ($import->isConfirmed()) Confirmed {{ $import->confirmed_at?->format('j M Y, g:i a') }}
+                @elseif ($import->status === \App\Modules\Imports\Enums\ImportStatus::Blocked && collect($import->checks)->reject(fn ($c) => $c['ok'])->pluck('key')->all() === ['totals']) {{ $canMap ? 'Correct the lines until they match the file’s grand total' : 'The lines don’t match the file’s grand total yet' }}
                 @elseif ($import->status === \App\Modules\Imports\Enums\ImportStatus::Blocked) Wrong file: upload the right one or discard this
                 @elseif ($unmapped) Link every product before confirming
                 @else Waiting for Accounts to confirm
