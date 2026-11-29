@@ -13,6 +13,7 @@ final class Paginate
 {
     public static function collection(iterable $items, int $perPage = 25, string $pageName = 'page', ?string $fragment = null): LengthAwarePaginator
     {
+        $perPage = PerPage::resolve($pageName, $perPage);
         $items = collect($items)->values();
         $last = max(1, (int) ceil($items->count() / $perPage));
         $page = min(LengthAwarePaginator::resolveCurrentPage($pageName), $last);

@@ -2,6 +2,7 @@
 
 namespace App\Support\Repositories;
 
+use App\Support\PerPage;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
@@ -50,7 +51,7 @@ abstract class Repository
             $filter($query);
         }
 
-        return $query->paginate($perPage, ['*'], $pageName)->withQueryString();
+        return $query->paginate(PerPage::resolve($pageName, $perPage), ['*'], $pageName)->withQueryString();
     }
 
     /** @return TModel */

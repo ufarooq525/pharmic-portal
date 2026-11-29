@@ -5,6 +5,7 @@ namespace App\Modules\Distribution\Repositories;
 use App\Modules\Distribution\Enums\CustomerFilter;
 use App\Modules\Distribution\Models\Customer;
 use App\Support\Period;
+use App\Support\PerPage;
 use App\Support\Repositories\Repository;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
@@ -53,7 +54,7 @@ class CustomerRepository extends Repository
             ->with(['distributor:id,name', 'medicalReps:id,name,territory_id', 'medicalReps.territory:id,name'])
             ->withSum(['saleLines as month_units' => fn ($q) => $q->whereDate('period', $period)], 'units')
             ->withSum(['saleLines as month_value' => fn ($q) => $q->whereDate('period', $period)], 'value_tp')
-            ->orderBy('name')->paginate($perPage)->withQueryString();
+            ->orderBy('name')->paginate(PerPage::resolve('page', $perPage))->withQueryString();
     }
 
     /** Customers with confirmed sales in a month, among some distributors. */

@@ -9,7 +9,7 @@ use App\Modules\Sales\Enums\ReportType;
 use App\Modules\Sales\Http\Requests\ReportRequest;
 use App\Modules\Sales\Repositories\ReportRepository;
 use App\Support\Http\CsvDownload;
-use Illuminate\Pagination\LengthAwarePaginator;
+use App\Support\Paginate;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
@@ -25,11 +25,8 @@ class ReportController
         $period = $request->period();
         $data = $this->reports->build($report, $period, $request->filters());
 
-        // Totals cover every row; the screen shows 50 rows a page. The CSV export has them all.
-        $page = LengthAwarePaginator::resolveCurrentPage();
-        $data['rows'] = new LengthAwarePaginator(array_slice($data['rows'], ($page - 1) * self::PER_PAGE, self::PER_PAGE), count($data['rows']), self::PER_PAGE, $page, [
-            'path' => $request->url(), 'query' => $request->query(),
-        ]);
+        // Totals cover every row; the screen shows 50 rows a page (or the size the user picks). The CSV export has them all.
+        $data['rows'] = Paginate::collection($data['rows'], self::PER_PAGE);
 
         return view('sales::report', $data + [
             'type' => $report->value,

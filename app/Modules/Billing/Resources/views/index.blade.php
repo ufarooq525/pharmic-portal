@@ -7,6 +7,7 @@
     <x-page-header title="Invoices" sub="Pick a distributor or any single customer. Lines, bonus, sales tax and withholding tax fill in from confirmed sales." />
 
     <form method="get" class="toolbar" aria-label="Bill to">
+        <x-keep-page-size />
         <input type="hidden" name="period" value="{{ $period->format('Y-m') }}">
         <div class="flex flex-col gap-1.5">
             <label for="bill-to" class="label">Bill to</label>

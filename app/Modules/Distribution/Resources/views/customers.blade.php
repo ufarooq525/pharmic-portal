@@ -11,6 +11,7 @@
 
     <section class="card flex flex-col gap-4" aria-label="Customers">
         <form method="get" class="flex flex-wrap items-end gap-3">
+            <x-keep-page-size />
             <input type="hidden" name="period" value="{{ $period->format('Y-m') }}">
             <input type="hidden" name="status" value="{{ $status }}">
             <div class="flex min-w-60 flex-1 flex-col gap-1.5">

@@ -19,6 +19,7 @@
 
     {{-- Month filter: pick any month that has payroll, or step back and forward a month --}}
     <form method="get" action="{{ route('payroll.index') }}" class="toolbar" aria-label="Payroll month">
+        <x-keep-page-size />
         <div class="flex min-w-0 flex-col gap-1 max-sm:w-full">
             <label for="pay-month" class="label">Payroll for</label>
             <div class="flex min-w-0 items-center gap-1.5">
