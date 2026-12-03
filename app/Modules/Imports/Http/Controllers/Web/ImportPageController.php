@@ -65,6 +65,10 @@ class ImportPageController
             'distributors' => $distributors->visible($request->user()->visibleDistributorIds()),
             'imports' => $this->imports->latestPerDistributor($period),
             'selected' => $request->integer('distributor') ?: null,
+            // The last files uploaded, any month, so an earlier file is one click away.
+            'recent' => Import::with('distributor:id,name')
+                ->when($request->user()->visibleDistributorIds() !== null, fn ($q) => $q->whereIn('distributor_id', $request->user()->visibleDistributorIds()))
+                ->latest('id')->take(6)->get(['id', 'distributor_id', 'period', 'status', 'created_at']),
         ]);
     }
 

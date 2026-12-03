@@ -5,6 +5,7 @@ namespace App\Modules\Distribution\Http\Controllers\Web;
 use App\Modules\Distribution\Actions\AssignCustomerReps;
 use App\Modules\Distribution\Enums\CustomerFilter;
 use App\Modules\Distribution\Http\Requests\AssignRepsRequest;
+use App\Modules\Distribution\Http\Requests\AssignRepsToManyRequest;
 use App\Modules\Distribution\Models\Customer;
 use App\Modules\Distribution\Repositories\CustomerRepository;
 use App\Modules\Distribution\Repositories\DistributorRepository;
@@ -55,5 +56,18 @@ class CustomerPageController
         $assign->handle($customer, $request->repIds());
 
         return back()->with('status', $request->repIds() ? "{$customer->name} is now linked to its rep." : "{$customer->name} no longer has a rep.");
+    }
+
+    /** Assigns the chosen rep (or two, 50/50) to every ticked customer the user may see. */
+    public function assignRepsToMany(AssignRepsToManyRequest $request, AssignCustomerReps $assign): RedirectResponse
+    {
+        $customers = Customer::whereIn('id', $request->validated('customers'))->get()
+            ->filter(fn (Customer $c) => $request->user()->canSeeDistributor($c->distributor_id));
+        abort_if($customers->isEmpty(), 403);
+
+        $customers->each(fn (Customer $c) => $assign->handle($c, $request->repIds()));
+        $n = $customers->count();
+
+        return back()->with('status', "{$n} ".str('customer')->plural($n).' now '.($n === 1 ? 'has' : 'have').' '.(count($request->repIds()) === 2 ? 'these two reps (50/50).' : 'this rep.'));
     }
 }

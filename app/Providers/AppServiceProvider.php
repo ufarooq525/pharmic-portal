@@ -53,7 +53,6 @@ class AppServiceProvider extends ServiceProvider
             $confirmed = Import::whereDate('period', $period)->where('status', ImportStatus::Confirmed)->distinct()->count('distributor_id');
             $badges = [
                 'pending' => max(0, Distributor::count() - $confirmed) ?: null,
-                'toReview' => Import::whereDate('period', $period)->where('status', '!=', ImportStatus::Confirmed)->distinct()->count('distributor_id') ?: null,
             ];
 
             // Only the pages this person may open: [route, label, active patterns, badge].

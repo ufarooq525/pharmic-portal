@@ -34,7 +34,7 @@
                 <tr><td class="num text-muted">1 {{ $period->format('M') }}</td><td class="font-semibold">Opening balance</td><td class="r"></td><td class="r"></td><td class="r font-bold">{{ fmt_num($card['opening']) }}</td></tr>
                 @foreach ($card['rows'] as $r)
                     <tr>
-                        <td class="num whitespace-nowrap text-muted">{{ $r['date']->format('j M') }}</td>
+                        <td class="whitespace-nowrap text-muted tabular-nums">{{ $r['date']->format('j M') }}</td>
                         <td><span class="font-semibold">{{ $r['type']?->label() ?? 'Movement' }}</span>@if ($r['detail'])<span class="block text-[12px] text-muted">{{ $r['detail'] }}</span>@endif</td>
                         <td class="r text-ok">{{ $r['units'] > 0 ? fmt_num($r['units']) : '' }}</td>
                         <td class="r">{{ $r['units'] < 0 ? fmt_num(-$r['units']) : '' }}</td>

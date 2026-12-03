@@ -6,6 +6,7 @@ use App\Modules\Distribution\Models\MedicalRep;
 use App\Modules\Payroll\Actions\AdjustPayroll;
 use App\Modules\Payroll\Http\Requests\AdjustPayrollRequest;
 use App\Modules\Payroll\Repositories\PayrollRepository;
+use App\Modules\Sales\Models\SaleLine;
 use App\Support\Period;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -25,6 +26,10 @@ class PayrollController
             'months' => $this->payroll->months(),
             'canEdit' => $request->user()->can('payroll.adjust'),
             'editing' => $request->integer('edit') ?: null,
+            // Why a month can show no incentive: no confirmed sales at all, or sales whose customers have no rep yet.
+            'monthSales' => (float) SaleLine::whereDate('period', $period)->sum('value_exfp'),
+            'noRepSales' => (float) SaleLine::whereDate('period', $period)->whereDoesntHave('customer.medicalReps')->sum('value_exfp'),
+            'noRepCustomers' => SaleLine::whereDate('period', $period)->whereDoesntHave('customer.medicalReps')->distinct()->count('customer_id'),
         ]);
     }
 

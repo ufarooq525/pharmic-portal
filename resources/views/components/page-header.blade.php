@@ -1,5 +1,5 @@
 @props(['title', 'sub' => null])
-{{-- Page banner in the dashboard's style: the section and page icon come from the route; buttons in the slot restyle for the dark background. --}}
+{{-- Compact page header (the big banner is the dashboard's alone): section, title, one line of description and the page's main buttons. --}}
 @php
     $route = (string) request()->route()?->getName();
     [$section, $icon] = match (true) {
@@ -20,22 +20,18 @@
         default => ['Setup', 'database'],
     };
 @endphp
-<header class="hero page-hero">
-    <span class="hero-glow" aria-hidden="true"></span>
-    <div class="relative flex flex-wrap items-center justify-between gap-4 max-sm:flex-col max-sm:items-start">
-        <div class="flex min-w-0 max-w-[80ch] flex-1 items-start gap-4">
-            <span class="page-hero-icon"><x-icon :name="$icon" :size="22" /></span>
-            <div class="flex min-w-0 flex-col gap-1">
-                <span class="text-[12px] font-bold uppercase tracking-[0.06em] text-[#9fb0d6]">{{ $section }}</span>
-                <h1 class="m-0 text-[24px] font-extrabold tracking-[-0.025em] sm:text-[28px]">{{ $title }}</h1>
-                @if ($sub)
-                    <p class="hero-sub m-0 text-[14px]">{{ $sub }}</p>
-                @endif
-            </div>
-        </div>
-        <div class="flex flex-wrap items-center gap-2">
-            {{ $slot }}
-            <x-refresh-button />
+<header class="page-head">
+    <div class="flex min-w-0 max-w-[80ch] flex-1 items-start gap-3.5">
+        <span class="page-head-icon"><x-icon :name="$icon" :size="20" /></span>
+        <div class="flex min-w-0 flex-col gap-0.5">
+            <span class="text-[11.5px] font-bold uppercase tracking-[0.06em] text-muted">{{ $section }}</span>
+            <h1 class="m-0 text-[23px] font-extrabold tracking-[-0.025em] sm:text-[26px]">{{ $title }}</h1>
+            @if ($sub)
+                <p class="m-0 text-[14px] text-muted">{{ $sub }}</p>
+            @endif
         </div>
     </div>
+    @if (trim($slot))
+        <div class="flex flex-wrap items-center gap-2">{{ $slot }}</div>
+    @endif
 </header>

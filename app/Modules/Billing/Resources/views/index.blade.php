@@ -9,9 +9,9 @@
     <form method="get" class="toolbar" aria-label="Bill to">
         <x-keep-page-size />
         <input type="hidden" name="period" value="{{ $period->format('Y-m') }}">
-        <div class="flex flex-col gap-1.5">
+        <div class="flex min-w-0 flex-col gap-1.5 max-sm:w-full">
             <label for="bill-to" class="label">Bill to</label>
-            <select id="bill-to" name="to" class="field w-auto min-w-[320px]" data-autosubmit>
+            <select id="bill-to" name="to" class="field w-auto min-w-0 max-sm:w-full sm:min-w-[320px]" data-autosubmit>
                 <option value="">Choose a distributor or customer…</option>
                 <optgroup label="Distributor accounts">
                     @foreach ($distributors as $d)

@@ -29,6 +29,8 @@
     $noSalesHint = 'Figures appear here as soon as a distributor’s file is confirmed.';
     $upload = $canUpload && ! $filtered ? ['Upload a file', route('imports.index', $q)] : [null, null];
     $shownActions = 6;
+    // A month with no confirmed sales: one message instead of four empty cards.
+    $noSalesMonth = ! $byDistributor && ! $byProduct && ! $topCustomers && ! $byRep['rows'];
 @endphp
 <x-layouts.app title="Dashboard" description="{{ $period->format('F Y') }} at a glance: units, sales at Ex-FP, gross profit, sales tax, MR incentive and the month-end checklist.">
 
@@ -172,26 +174,34 @@
             </div>
         </section>
 
+        @if ($noSalesMonth)
+            <section class="card span-6" aria-labelledby="nosales-h">
+                <x-card-head id="nosales-h" title="Sales this month" icon="trend" tone="c1" />
+                <x-empty-state icon="trend" :title="$noSales" :action="$upload[0]" :href="$upload[1]">{{ $noSalesHint }} Sales by distributor and product, top customers and the rep leaderboard fill in here.</x-empty-state>
+            </section>
+        @else
         {{-- Sales by distributor --}}
-        <section class="card span-6" aria-labelledby="dist-h">
-            <x-card-head id="dist-h" title="Sales by distributor" icon="truck" tone="c1">Value at Ex-FP</x-card-head>
-            @if ($byDistributor)
-                <ul class="m-0 flex list-none flex-col gap-3.5 p-0">
-                    @foreach ($byDistributor as $i => $d)
-                        <li class="flex flex-col gap-1.5">
-                            <span class="flex items-baseline justify-between gap-3">
-                                <span class="flex min-w-0 items-center gap-2"><span class="dot" style="background: {{ $palette[$i % count($palette)] }}"></span><b class="truncate">{{ $d['label'] }}</b></span>
-                                <span class="num text-[13px] font-medium">{{ $d['display'] }}</span>
-                            </span>
-                            <span class="bar-track h-2.5" aria-hidden="true"><span class="block h-full rounded-[7px]" style="width: {{ max(2, round($d['value'] / $distMax * 100)) }}%; background: {{ $palette[$i % count($palette)] }}"></span></span>
-                            <span class="text-[12px] text-muted">{{ $d['sub'] }}</span>
-                        </li>
-                    @endforeach
-                </ul>
-            @else
-                <x-empty-state icon="truck" :title="$noSales" :action="$upload[0]" :href="$upload[1]">{{ $noSalesHint }}</x-empty-state>
-            @endif
-        </section>
+            <section class="card span-6" aria-labelledby="dist-h">
+                <x-card-head id="dist-h" title="Sales by distributor" icon="truck" tone="c1">Value at Ex-FP</x-card-head>
+                @if ($byDistributor)
+                    <ul class="m-0 flex list-none flex-col gap-3.5 p-0">
+                        @foreach ($byDistributor as $i => $d)
+                            <li class="flex flex-col gap-1.5">
+                                <span class="flex items-baseline justify-between gap-3">
+                                    <span class="flex min-w-0 items-center gap-2"><span class="dot" style="background: {{ $palette[$i % count($palette)] }}"></span><b class="truncate">{{ $d['label'] }}</b></span>
+                                    <span class="num text-[13px] font-medium">{{ $d['display'] }}</span>
+                                </span>
+                                <span class="bar-track h-2.5" aria-hidden="true"><span class="block h-full rounded-[7px]" style="width: {{ max(2, round($d['value'] / $distMax * 100)) }}%; background: {{ $palette[$i % count($palette)] }}"></span></span>
+                                <span class="text-[12px] text-muted">{{ $d['sub'] }}</span>
+                            </li>
+                        @endforeach
+                    </ul>
+                @else
+                    <x-empty-state icon="truck" :title="$noSales" :action="$upload[0]" :href="$upload[1]">{{ $noSalesHint }}</x-empty-state>
+                @endif
+            </section>
+    
+        @endif
 
         {{-- Trend --}}
         <section class="card span-6" aria-labelledby="trend-h">
@@ -228,6 +238,7 @@
             <p class="m-0 text-[12px] text-muted">Click a month to open it.</p>
         </section>
 
+        @unless ($noSalesMonth)
         {{-- Units by product --}}
         <section class="card span-12" aria-labelledby="prod-h">
             <x-card-head id="prod-h" title="Units by product" icon="pill" tone="c3">Sold units, excluding bonus</x-card-head>
@@ -295,10 +306,12 @@
             @endif
         </section>
 
+        @endunless
+
         {{-- Money --}}
-        <section class="card span-4" aria-labelledby="money-h">
+        <section class="card {{ $noSalesMonth ? 'span-12' : 'span-4' }}" aria-labelledby="money-h">
             <x-card-head id="money-h" title="Money this month" icon="cash" tone="c6" />
-            <dl class="m-0 grid grid-cols-2 gap-2.5">
+            <dl class="m-0 grid grid-cols-2 gap-2.5 {{ $noSalesMonth ? 'md:grid-cols-4' : '' }}">
                 @foreach (array_filter([
                     ['Invoiced', fmt_rs($money['invoiced']), 'incl. sales tax and WHT', route('ledger.index', $q)],
                     ['Received', fmt_rs($money['received']), 'payments recorded', route('ledger.index', $q)],
@@ -307,14 +320,14 @@
                 ]) as [$label, $value, $sub, $url])
                     <div class="flex min-w-0 flex-col gap-1 rounded-2xl bg-sunk px-3.5 py-3">
                         <dt class="text-[12px] font-bold text-muted">{{ $label }}</dt>
-                        <dd class="m-0 num truncate text-[18px] font-medium">@if ($url)<a href="{{ $url }}" class="text-ink no-underline hover:underline">{{ $value }}</a>@else{{ $value }}@endif</dd>
+                        <dd class="m-0 truncate text-[18px] font-extrabold tracking-[-0.02em] tabular-nums">@if ($url)<a href="{{ $url }}" class="text-ink no-underline hover:underline">{{ $value }}</a>@else{{ $value }}@endif</dd>
                         <dd class="m-0 text-[12px] text-muted">{{ $sub }}</dd>
                     </div>
                 @endforeach
             </dl>
             <div class="mt-auto flex items-center justify-between gap-3 rounded-2xl bg-soft px-4 py-3 text-softfg">
                 <span class="font-bold">Taxes to deposit</span>
-                <span class="num text-[18px] font-medium">{{ fmt_rs($t['sales_tax'] + $t['withholding_tax']) }}</span>
+                <span class="text-[18px] font-extrabold tracking-[-0.02em] tabular-nums">{{ fmt_rs($t['sales_tax'] + $t['withholding_tax']) }}</span>
             </div>
         </section>
 

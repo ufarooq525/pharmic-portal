@@ -104,7 +104,7 @@ class PortalTest extends TestCase
         $this->actingAs($this->owner());
 
         $this->get('/dashboard?period=2026-10')->assertOk()->assertSee('October 2026 at a glance')->assertSee('Needs your attention')
-            ->assertSee('Month-end checklist')->assertSee('Sales by distributor')->assertSee('Units by product')->assertSee('Import review');
+            ->assertSee('Month-end checklist')->assertSee('Sales by distributor')->assertSee('Units by product');
         $distributor = Import::first()->distributor_id;
         $this->get('/dashboard?period=2026-10&distributor='.$distributor)->assertOk()->assertSee('Clear filters');
         $this->get('/imports/review?period=2026-10')->assertRedirect(route('imports.index', ['period' => '2026-10']));
@@ -126,7 +126,8 @@ class PortalTest extends TestCase
         $this->get('/products?period=2026-10')->assertRedirect('/inventory/products?period=2026-10');
         $this->get('/master-data/reps')->assertRedirect('/medical-reps');
         $this->get('/master-data/name-matching?distributor=1')->assertRedirect('/distributors/name-matching?distributor=1');
-        $this->get('/ledger?year=2026&distributor='.Distributor::where('name', 'Irfan Enterprises')->value('id'))->assertOk()->assertSee('Invoice for October 2026')->assertSee('Balances for October 2026');
+        $this->get('/ledger?year=2026&distributor='.Distributor::where('name', 'Irfan Enterprises')->value('id'))->assertOk()->assertSee('Invoice for October 2026')->assertSee('Outstanding today')->assertDontSee('Balances for October 2026');
+        $this->get('/ledger/balances/export?period=2026-10')->assertOk()->assertHeader('Content-Type', 'text/csv; charset=UTF-8');
         $this->get('/distributors?distributor='.Distributor::where('name', 'Irfan Enterprises')->value('id'))->assertOk()
             ->assertSee('IRFAN ENTERPRISES')->assertSee('GYNOFOL TAB')->assertSee('955');
 
@@ -193,6 +194,22 @@ class PortalTest extends TestCase
         $this->actingAs($this->owner())->put("/customers/{$customer->id}/reps", ['rep_1' => $a, 'rep_2' => $b])->assertSessionHasNoErrors();
 
         $this->assertSame([50, 50], $customer->medicalReps()->pluck('share_percent')->map(fn ($v) => (int) $v)->all());
+    }
+
+    public function test_one_rep_is_assigned_to_many_ticked_customers_at_once(): void
+    {
+        app(ConfirmImport::class)->handle($this->import(), $this->owner());
+        $rep = MedicalRep::orderBy('id')->value('id');
+        $ids = Customer::orderBy('id')->take(2)->pluck('id')->all();
+        $this->actingAs($this->owner());
+
+        $this->get('/customers?period=2026-10')->assertSee('data-select-row', false)->assertSee('Tick customers');
+        $this->put('/customers/reps', ['rep_1' => $rep])->assertSessionHasErrors('customers');
+
+        $this->put('/customers/reps', ['customers' => $ids, 'rep_1' => $rep])->assertSessionHasNoErrors();
+        foreach ($ids as $id) {
+            $this->assertSame([$rep], Customer::find($id)->medicalReps()->pluck('medical_reps.id')->all());
+        }
     }
 
     public function test_bonus_follows_each_distributors_setting(): void

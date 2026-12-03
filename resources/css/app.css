@@ -226,6 +226,14 @@
     /* Rows with a main link open it on click (resources/js/app.js) */
     .data tbody tr:has([data-row-target]) { cursor: pointer; }
     .data tbody tr:has([data-row-target]):hover > td { background: color-mix(in srgb, var(--sky-accent) 6%, var(--sky-sunk)); }
+    /* Activity log: a day heading between entries, and long details folded to one line */
+    .data tbody tr.day-row > th { @apply bg-transparent px-3.5 pt-4 pb-1.5 text-[12px] font-extrabold tracking-[0.04em] text-muted uppercase; border-radius: 0; }
+    .data tbody tr.day-row:hover > th { background: transparent; }
+    .activity-detail summary { @apply cursor-pointer list-none; }
+    .activity-detail summary::-webkit-details-marker { display: none; }
+    .activity-detail[open] summary { display: none; }
+    /* A ticked row (bulk actions) stays tinted */
+    .data tbody tr:has([data-select-row]:checked) > td { background: color-mix(in srgb, var(--sky-accent) 8%, var(--sky-surface)); }
     .data tfoot td { @apply border-0 bg-soft font-extrabold text-softfg first:rounded-l-xl last:rounded-r-xl; }
     .data tfoot tr:first-child td { box-shadow: 0 -6px 0 var(--sky-surface); }
     .data td.r { @apply text-right font-mono whitespace-nowrap; font-variant-numeric: tabular-nums; }
@@ -260,10 +268,11 @@
         .sidebar { position: sticky; top: 0; height: 100vh; transform: none; flex: none; }
         .sidebar-backdrop { display: none !important; }
     }
-    .side-link { @apply flex min-h-11 items-center gap-3 rounded-[12px] px-3 py-2 font-semibold text-nav no-underline transition-colors hover:bg-sunk hover:text-ink; }
+    /* 44px to tap on phones; a little tighter on laptops so the whole menu fits without scrolling */
+    .side-link { @apply flex min-h-11 items-center gap-3 rounded-[12px] px-3 py-2 font-semibold lg:min-h-[38px] lg:py-1.5 text-nav no-underline transition-colors hover:bg-sunk hover:text-ink; }
     .side-link[aria-current='page'] { @apply bg-soft font-extrabold text-accent-text; }
     .sb-only { display: none; }
-    .nav-group { @apply mt-3 mb-1 block px-3 text-[11px] font-extrabold tracking-[0.08em] text-muted uppercase; }
+    .nav-group { @apply mt-2.5 mb-0.5 block px-3 text-[11px] font-extrabold tracking-[0.08em] text-muted uppercase; }
     .nav-group:first-child { @apply mt-1; }
     .nav-rule { @apply mx-3 my-2 border-0 border-t border-line; }
 
@@ -336,11 +345,10 @@
     .btn-ghost-dark { @apply border-white/25 bg-white/10 text-white hover:border-white/60; }
     .btn-light { @apply border-white bg-white text-[#141b2b] hover:bg-[#eaf0fc]; }
     /* Page banner (every page's header): buttons in it switch to the light / ghost styles */
-    .page-hero { @apply p-5 sm:px-6 sm:py-5; }
-    .page-hero-icon { @apply mt-0.5 flex size-12 flex-none items-center justify-center rounded-2xl; background: rgb(255 255 255 / 0.1); color: #c9d6ff; }
-    .page-hero .btn { @apply border-white/25 bg-white/10 text-white hover:border-white/60; }
-    .page-hero .btn-primary { @apply border-white bg-white text-[#141b2b] hover:bg-[#eaf0fc]; }
-    @media (max-width: 639px) { .page-hero-icon { display: none; } }
+    /* Page header on every page but the dashboard: on the page background, no banner */
+    .page-head { @apply flex flex-wrap items-center justify-between gap-x-4 gap-y-3 pt-1; }
+    .page-head-icon { @apply mt-1 flex size-11 flex-none items-center justify-center rounded-2xl bg-soft text-accent-text; }
+    @media (max-width: 639px) { .page-head-icon { display: none; } }
 
     /* Sign-in page: dark brand panel beside the form; a short header above it on phones */
     .login-hero { @apply relative flex flex-col justify-between gap-8 overflow-hidden bg-bar px-6 py-6 text-white lg:px-14 lg:py-12; }

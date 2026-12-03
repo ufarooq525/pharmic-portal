@@ -42,7 +42,19 @@
         @endif
     </form>
 
-    @if ($isEmpty)
+    @if ($noRepSales > 0)
+        {{-- Sales are confirmed but some customers have no rep, so their incentive goes to nobody --}}
+        <div class="flex flex-wrap items-center gap-3 rounded-2xl border border-dashed border-line bg-surface px-4 py-3.5" role="note">
+            <span class="flex size-9 flex-none items-center justify-center rounded-full bg-warn-soft text-warn"><x-icon name="alert" /></span>
+            <p class="m-0 min-w-0 flex-1">
+                <b>{{ fmt_rs($noRepSales) }} of {{ $period->format('F') }} sales earns no incentive yet</b>: {{ $noRepCustomers }} {{ str('customer')->plural($noRepCustomers) }} who bought {{ $noRepCustomers === 1 ? 'has' : 'have' }} no medical rep.
+                <span class="text-muted">Assign reps and their incentive appears here.</span>
+            </p>
+            @can('customers.assign')
+                <a href="{{ route('customers.index', $q + ['status' => 'needs_rep']) }}" class="btn btn-primary btn-sm">Assign reps</a>
+            @endcan
+        </div>
+    @elseif ($monthSales == 0 && $isEmpty)
         <div class="flex flex-wrap items-center gap-3 rounded-2xl border border-dashed border-line bg-surface px-4 py-3.5" role="note">
             <span class="flex size-9 flex-none items-center justify-center rounded-full bg-warn-soft text-warn"><x-icon name="alert" /></span>
             <p class="m-0 min-w-0 flex-1">

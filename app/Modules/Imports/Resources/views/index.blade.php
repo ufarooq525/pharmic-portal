@@ -13,17 +13,32 @@
     <x-page-header title="Imports" sub="Upload each distributor’s customer-wise PDF. The portal recognises its layout, checks the totals and holds it for review before stock or reports change." />
 
     <div class="flex flex-wrap items-start gap-5">
-        <nav aria-label="Distributors" class="flex w-full max-w-[320px] flex-[1_1_250px] flex-col gap-1 rounded-[20px] bg-surface p-2.5 shadow-[var(--sky-shadow)]">
+        <div class="flex w-full max-w-[340px] flex-[1_1_300px] flex-col gap-4">
+        <nav aria-label="Distributors" class="flex flex-col gap-1 rounded-[20px] bg-surface p-2.5 shadow-[var(--sky-shadow)]">
             @foreach ($distributors as $d)
                 @php($import = $imports->get($d->id))
                 @php([$label, $tone] = $import ? [$import->status->label(), $import->status->tone()] : ['Not received', 'mute'])
                 <a href="{{ route('imports.index', $q + ['distributor' => $d->id]) }}" @if ($current?->id === $d->id) aria-current="page" @endif
                    class="flex min-h-14 items-center justify-between gap-2.5 rounded-[14px] border-2 px-3 py-2.5 text-ink no-underline {{ $current?->id === $d->id ? 'border-accent bg-soft' : 'border-transparent hover:bg-sunk' }}">
                     <span class="flex min-w-0 flex-col"><b class="font-bold">{{ $d->name }}</b><span class="text-[12px] text-muted">{{ $d->city }}</span></span>
-                    <x-chip :tone="$tone">{{ $label }}</x-chip>
+                    <x-chip :tone="$tone" class="whitespace-nowrap">{{ $label }}</x-chip>
                 </a>
             @endforeach
         </nav>
+
+        @if ($recent->isNotEmpty())
+            {{-- Last files uploaded, any month --}}
+            <section class="flex flex-col gap-1 rounded-[20px] bg-surface p-2.5 shadow-[var(--sky-shadow)]" aria-labelledby="recent-h">
+                <h2 id="recent-h" class="m-0 px-3 pt-1.5 pb-1 text-[12px] font-extrabold tracking-[0.06em] text-muted uppercase">Recent files</h2>
+                @foreach ($recent as $r)
+                    <a href="{{ route('imports.show', $r) }}" class="flex items-center justify-between gap-2.5 rounded-[12px] px-3 py-2 text-ink no-underline hover:bg-sunk">
+                        <span class="flex min-w-0 flex-col"><b class="truncate text-[13.5px]">{{ $r->distributor->name }}</b><span class="text-[12px] text-muted">{{ $r->period->format('M Y') }} · uploaded {{ $r->created_at->format('j M') }}</span></span>
+                        <x-chip :tone="$r->status->tone()" class="whitespace-nowrap">{{ $r->status->label() }}</x-chip>
+                    </a>
+                @endforeach
+            </section>
+        @endif
+        </div>
 
         <div class="flex min-w-0 flex-[999_1_560px] flex-col gap-4">
             @if ($current && $currentImport)

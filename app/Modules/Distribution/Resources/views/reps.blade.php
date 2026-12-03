@@ -19,8 +19,9 @@
                     <tr>
                         <td class="font-bold">{{ $rep->name }}</td>
                         <td>{{ $rep->territory->name }}</td>
-                        <td class="num">{{ $rep->phone ?: '–' }}</td>
-                        <td class="r">{{ fmt_num($rep->base_salary) }}</td>
+                        {{-- Payroll needs the salary and the WhatsApp payslip needs the phone: say when either is missing --}}
+                        <td class="whitespace-nowrap">@if ($rep->phone)<span class="num">{{ $rep->phone }}</span>@else<x-chip tone="warn">No phone</x-chip>@endif</td>
+                        <td class="r">@if ($rep->base_salary > 0){{ fmt_num($rep->base_salary) }}@else<x-chip tone="warn" class="font-sans">Salary not set</x-chip>@endif</td>
                         <td class="r">{{ fmt_num($linked[$rep->id] ?? 0) }}</td>
                         <td><x-chip :tone="$rep->is_active ? 'ok' : 'mute'">{{ $rep->is_active ? 'Active' : 'Inactive' }}</x-chip></td>
                         @if ($canEdit)

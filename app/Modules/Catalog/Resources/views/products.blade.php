@@ -21,7 +21,7 @@
                 <tr>
                     <th scope="col">Product</th><th scope="col" class="r">Ex-FP</th><th scope="col" class="r">Trade price</th><th scope="col" class="r">Cost</th>
                     <th scope="col" class="r">Sales tax</th><th scope="col" class="r">WHT</th><th scope="col" class="r">Incentive</th><th scope="col" class="r">Bonus scheme</th>
-                    <th scope="col">From</th><th scope="col">Names in distributor files</th>@if ($canEdit)<th scope="col"><span class="sr-only">Change</span></th>@endif
+                    <th scope="col">From</th><th scope="col">Names in files</th>@if ($canEdit)<th scope="col"><span class="sr-only">Change</span></th>@endif
                 </tr>
                 </thead>
                 <tbody>
@@ -61,7 +61,25 @@
                         @else
                             <td colspan="8"><x-chip tone="bad">No rate set for this month</x-chip></td>
                         @endif
-                        <td class="text-[12px] text-muted">{{ $product->aliases->map(fn ($a) => $a->name_in_file)->unique()->take(4)->join(' · ') ?: '–' }}</td>
+                        {{-- How the distributors spell this product: a count, the list on click --}}
+                        @php($names = $product->aliases->pluck('name_in_file')->unique()->values())
+                        <td>
+                            @if ($names->isEmpty())
+                                <span class="text-muted">–</span>
+                            @else
+                                <button type="button" popovertarget="names-{{ $product->id }}" class="link-btn -ml-2" aria-label="{{ $names->count() }} names in distributor files for {{ $product->name }}">{{ $names->count() }} {{ str('name')->plural($names->count()) }}</button>
+                                <div id="names-{{ $product->id }}" popover class="m-auto w-[min(420px,calc(100vw-32px))] rounded-2xl border border-line bg-surface p-5 text-left shadow-lg backdrop:bg-ink/20">
+                                    <div class="mb-3 flex items-start justify-between gap-3">
+                                        <h3 class="m-0 text-[15px] font-bold">{{ $product->name }} in distributor files</h3>
+                                        <button type="button" popovertarget="names-{{ $product->id }}" popovertargetaction="hide" class="btn btn-sm">Close</button>
+                                    </div>
+                                    <ul class="m-0 flex list-none flex-col gap-1.5 p-0 font-mono text-[13px]">
+                                        @foreach ($names as $n)<li>{{ $n }}</li>@endforeach
+                                    </ul>
+                                    <p class="m-0 mt-3 text-[12px] text-muted">Linked once on the import review; later files are recognised automatically. Manage them under Distributors › Name matching.</p>
+                                </div>
+                            @endif
+                        </td>
                         @if ($editRows)
                             <td class="whitespace-nowrap text-right">
                                 <form id="{{ $f }}" method="post" action="{{ route('products.rates', ['product' => $product, 'period' => $period->format('Y-m')]) }}" data-ajax class="inline">

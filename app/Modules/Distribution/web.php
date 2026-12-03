@@ -7,6 +7,7 @@ use Illuminate\Support\Facades\Route;
 
 Route::middleware('auth')->prefix('customers')->name('customers.')->group(function () {
     Route::get('/', [CustomerPageController::class, 'index'])->middleware('permission:customers.view')->name('index');
+    Route::put('reps', [CustomerPageController::class, 'assignRepsToMany'])->middleware('permission:customers.assign')->name('reps.bulk');
     Route::put('{customer}/reps', [CustomerPageController::class, 'assignReps'])->middleware('permission:customers.assign')->name('reps');
 });
 

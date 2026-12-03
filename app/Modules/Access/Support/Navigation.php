@@ -18,8 +18,8 @@ class Navigation
     private const GROUPS = [
         'Month end' => [
             ['dashboard', 'Dashboard', ['dashboard'], P::DashboardView, null],
-            ['imports.index', 'Imports', ['imports.index'], P::ImportsView, 'pending'],
-            ['imports.review', 'Import review', ['imports.review', 'imports.show'], P::ImportsView, 'toReview'],
+            // One item for uploading and reviewing: the review opens from each distributor's file on the Imports page.
+            ['imports.index', 'Imports', ['imports.*'], P::ImportsView, 'pending'],
             ['customers.index', 'Customers', ['customers.*'], P::CustomersView, null],
         ],
         'Stock & money' => [

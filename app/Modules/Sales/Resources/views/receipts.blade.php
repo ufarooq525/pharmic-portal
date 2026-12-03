@@ -11,7 +11,7 @@
                     <tbody>
                     @foreach ($receipts as $rc)
                         <tr>
-                            <td class="num whitespace-nowrap text-muted">{{ $rc->received_on->format('j M Y') }}</td>
+                            <td class="whitespace-nowrap text-muted tabular-nums">{{ $rc->received_on->format('j M Y') }}</td>
                             <td><span class="block font-semibold">#{{ $rc->id }}{{ $rc->reference ? ' · '.$rc->reference : '' }}</span><span class="text-[12px] text-muted">{{ collect([$rc->supplier, $rc->original_name, $rc->note])->filter()->join(' · ') ?: 'Entered by hand' }}</span></td>
                             <td class="r">{{ $rc->line_count }}</td>
                             <td class="r">{{ fmt_num($rc->total_units) }}</td>

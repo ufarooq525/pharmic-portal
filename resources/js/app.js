@@ -1045,3 +1045,38 @@ document.addEventListener('change', (event) => {
     const label = select.form?.querySelector('[data-upload-month]');
     if (label) label.textContent = select.selectedOptions[0]?.textContent.trim() || '';
 });
+
+/*
+ * Ticking rows for a bulk action (customers: assign a rep to many at once). Inside [data-select-scope]:
+ * [data-select-all] ticks every [data-select-row] on the page, [data-selected-count] says how many are
+ * ticked, and [data-needs-selection] buttons stay disabled until at least one is.
+ */
+function refreshSelection(scope) {
+    const rows = [...scope.querySelectorAll('[data-select-row]')];
+    const ticked = rows.filter((box) => box.checked).length;
+    scope.querySelectorAll('[data-selected-count]').forEach((el) => { el.textContent = ticked ? `${ticked} selected` : el.dataset.empty; });
+    scope.querySelectorAll('[data-needs-selection]').forEach((button) => { button.disabled = ticked === 0; });
+    const all = scope.querySelector('[data-select-all]');
+    if (all) {
+        all.checked = ticked > 0 && ticked === rows.length;
+        all.indeterminate = ticked > 0 && ticked < rows.length;
+    }
+}
+
+document.addEventListener('change', (event) => {
+    const scope = event.target.closest('[data-select-scope]');
+    if (!scope) return;
+    if (event.target.matches('[data-select-all]')) scope.querySelectorAll('[data-select-row]').forEach((box) => { box.checked = event.target.checked; });
+    if (event.target.matches('[data-select-all], [data-select-row]')) refreshSelection(scope);
+});
+
+// "+ 2nd rep" and the like: shows a hidden field next to it and moves focus there.
+document.addEventListener('click', (event) => {
+    const button = event.target.closest('[data-reveal]');
+    if (!button) return;
+    const target = button.closest('form, td, section')?.querySelector(button.dataset.reveal) || document.querySelector(button.dataset.reveal);
+    if (!target) return;
+    target.hidden = false;
+    button.hidden = true;
+    target.focus();
+});
