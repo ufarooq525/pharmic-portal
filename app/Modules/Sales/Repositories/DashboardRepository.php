@@ -175,8 +175,14 @@ class DashboardRepository
                 : ['what' => "{$i->distributor->name} file", 'detail' => ($names ? $names.' product '.str('name')->plural($names).' not linked yet; ' : 'Uploaded; ').count($i->customers).' customers waiting for review', 'cta' => 'Review import', 'tone' => 'warn', 'url' => route('imports.show', $i)];
         }
 
-        foreach ($this->distributors()->whereDoesntHave('imports', fn ($w) => $w->whereDate('period', $period))->orderBy('name')->get(['id', 'name']) as $d) {
+        // Files not received yet: one item for all of them (the checklist beside it names each one).
+        $missing = $this->distributors()->whereDoesntHave('imports', fn ($w) => $w->whereDate('period', $period))->orderBy('name')->get(['id', 'name']);
+        if ($missing->count() === 1) {
+            $d = $missing->first();
             $actions[] = ['what' => "{$d->name} file", 'detail' => "No file received yet for {$month}", 'cta' => 'Upload', 'tone' => 'mute', 'url' => route('imports.index', $q + ['distributor' => $d->id])];
+        } elseif ($missing->isNotEmpty()) {
+            $actions[] = ['what' => "{$missing->count()} files not received for {$month}", 'detail' => $missing->pluck('name')->join(', '),
+                'cta' => 'Upload', 'tone' => 'mute', 'url' => route('imports.index', $q)];
         }
 
         $noRep = $this->sales()->whereDate('period', $period)->whereDoesntHave('customer.medicalReps')->distinct()->count('customer_id');

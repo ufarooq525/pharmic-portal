@@ -142,26 +142,34 @@
     @if ($unmapped)
         <section class="flex flex-col gap-3 rounded-2xl bg-warn-soft p-4 text-warn" aria-labelledby="map-h">
             <h2 id="map-h" class="m-0 text-[17px] font-extrabold">Link {{ count($unmapped) }} product {{ str('name')->plural(count($unmapped)) }}</h2>
-            <p>This distributor spells these products in a way the portal has not seen before. Link each one once; later files are recognised automatically.</p>
-            @foreach ($unmapped as $name)
-                @if ($canMap)
-                    <form method="post" data-ajax action="{{ route('imports.map', $import) }}" class="flex flex-wrap items-end gap-2">
-                        @csrf
-                        <input type="hidden" name="product_name" value="{{ $name }}">
-                        <span class="min-w-48 font-bold">“{{ $name }}”</span>
-                        <label for="map-{{ $loop->index }}" class="sr-only">Product for {{ $name }}</label>
-                        <select id="map-{{ $loop->index }}" name="product_id" required class="field w-auto min-w-64 bg-surface">
-                            <option value="">Choose the product…</option>
-                            @foreach ($products as $p)
-                                <option value="{{ $p->id }}">{{ $p->name }}</option>
-                            @endforeach
-                        </select>
-                        <button class="btn border-transparent bg-warn text-white">Link</button>
-                    </form>
-                @else
+            <p>This distributor spells these products in a way the portal has not seen before. Choose the product for each one and link them together; later files are recognised automatically.</p>
+            @if ($canMap)
+                {{-- Choose a product for each name, then link them all at once; a name left on "Choose" stays unlinked --}}
+                <form method="post" data-ajax action="{{ route('imports.map', $import) }}" class="flex flex-col gap-2">
+                    @csrf
+                    @foreach ($unmapped as $name)
+                        <div class="flex flex-wrap items-center gap-2">
+                            <input type="hidden" name="links[{{ $loop->index }}][name]" value="{{ $name }}">
+                            <span class="min-w-48 font-bold">“{{ $name }}”</span>
+                            <label for="map-{{ $loop->index }}" class="sr-only">Product for {{ $name }}</label>
+                            <select id="map-{{ $loop->index }}" name="links[{{ $loop->index }}][product_id]" class="field w-auto min-w-64 bg-surface">
+                                <option value="">Choose the product…</option>
+                                @foreach ($products as $p)
+                                    <option value="{{ $p->id }}">{{ $p->name }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                    @endforeach
+                    <div class="flex flex-wrap items-center gap-3 pt-1">
+                        <button class="btn border-transparent bg-warn text-white">{{ count($unmapped) > 1 ? 'Link all' : 'Link' }}</button>
+                        @if (count($unmapped) > 1)<span class="text-[13px]">Names left on “Choose the product…” stay unlinked.</span>@endif
+                    </div>
+                </form>
+            @else
+                @foreach ($unmapped as $name)
                     <p class="font-bold">“{{ $name }}”</p>
-                @endif
-            @endforeach
+                @endforeach
+            @endif
         </section>
     @endif
 

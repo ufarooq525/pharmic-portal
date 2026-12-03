@@ -126,9 +126,19 @@ class ImportPageController
     public function map(LinkProductNameRequest $request, Import $import, LinkProductName $link): RedirectResponse
     {
         $this->guard($request, $import);
-        $link->handle($import, $request->validated('product_name'), $request->product());
+        $chosen = $request->chosen();
+        if ($chosen === []) {
+            return back()->withErrors(['links' => 'Choose a product for at least one name, then link.']);
+        }
 
-        return back()->with('status', "“{$request->validated('product_name')}” is now linked. It will be recognised in every later file from this distributor.");
+        foreach ($chosen as $name => $product) {
+            $link->handle($import, (string) $name, $product);
+        }
+
+        $names = implode(', ', array_map(fn ($n) => "“{$n}”", array_keys($chosen)));
+
+        return back()->with('status', (count($chosen) === 1 ? "{$names} is now linked." : count($chosen)." names are now linked: {$names}.")
+            .' They will be recognised in every later file from this distributor.');
     }
 
     /** Corrects a customer's name, code or area as read from the file. */

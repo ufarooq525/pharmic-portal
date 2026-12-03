@@ -151,6 +151,27 @@ class PortalTest extends TestCase
         $this->get("/imports/{$import->id}")->assertSee('Confirm and post');
     }
 
+    public function test_several_names_are_linked_with_one_button_and_names_left_blank_stay_unlinked(): void
+    {
+        $import = $this->import(withUnknownProduct: true);
+        $this->actingAs($this->owner());
+
+        $this->get("/imports/{$import->id}")->assertSee('links[0][product_id]', false);
+
+        // Nothing chosen: nothing is linked and the page says why.
+        $this->post("/imports/{$import->id}/map", ['links' => [['name' => 'EQUAT FLORA', 'product_id' => '']]])->assertSessionHasErrors('links');
+        $this->assertDatabaseMissing('product_aliases', ['name_in_file' => 'EQUAT FLORA']);
+
+        $this->post("/imports/{$import->id}/map", ['links' => [
+            ['name' => 'EQUAT FLORA', 'product_id' => Product::where('code', 'EQU')->value('id')],
+            ['name' => 'SOMETHING ELSE', 'product_id' => ''],
+        ]])->assertSessionHasNoErrors();
+
+        $this->assertDatabaseHas('product_aliases', ['name_in_file' => 'EQUAT FLORA']);
+        $this->assertDatabaseMissing('product_aliases', ['name_in_file' => 'SOMETHING ELSE']);
+        $this->get("/imports/{$import->id}")->assertSee('Confirm and post');
+    }
+
     public function test_roles_limit_what_each_person_can_do(): void
     {
         $import = $this->import();

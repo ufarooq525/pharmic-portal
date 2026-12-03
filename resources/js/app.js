@@ -145,9 +145,11 @@ document.addEventListener('submit', (event) => {
     const form = event.target;
 
     if (event.defaultPrevented || form.hasAttribute('data-upload')) return;
-    if (form.hasAttribute('data-ajax')) {
+    // Forms in a row panel save like the drawer's: errors in the form, the page refreshed in place.
+    const inPanel = Boolean(form.closest('.row-panel')) && form.method.toLowerCase() !== 'get';
+    if (form.hasAttribute('data-ajax') || inPanel) {
         event.preventDefault();
-        backgroundSubmit(form);
+        backgroundSubmit(form, inPanel);
         return;
     }
     showLoader();
@@ -555,11 +557,17 @@ function swapPage(doc, url, afterApply, animate = true) {
 }
 
 document.addEventListener('click', async (event) => {
+    if (event.target.closest('.row-panel [data-drawer-close]')) { closeRowPanel(); return; }
     if (event.target.closest('[data-drawer-close]')) { closeDrawer(); return; }
 
+    if (event.target.closest('[data-panel-close]')) { closeRowPanel(); return; }
     const link = event.target.closest('[data-drawer]');
     if (!link || event.metaKey || event.ctrlKey) return;
     event.preventDefault();
+
+    // A row's own view or edit button opens under the row, inside the table (not from inside a panel).
+    const row = link.closest('table tbody tr');
+    if (row && !link.closest('.row-panel, #drawer')) { toggleRowPanel(link, row); return; }
     drawerReturnFocus = link;
     const selector = link.dataset.drawer;
     const href = link.getAttribute('href') || '';
@@ -581,8 +589,79 @@ document.addEventListener('keydown', (event) => {
         // Without this, the same key press would also close the "Discard your changes?" popup it opens.
         event.preventDefault();
         closeDrawer();
-    } else setSidebar(false);
+    } else if (rowPanel?.isConnected) closeRowPanel();
+    else setSidebar(false);
 });
+
+/*
+ * Row panels: a table row's view or edit button (the same data-drawer link) opens its section in a
+ * row right under it, inside the table, instead of the side drawer. One open at a time; the button
+ * again, Close, Cancel or Escape closes it. Forms in it save in the background like the drawer's:
+ * field errors show in the form, and on success the page refreshes in place.
+ */
+let rowPanel = null;
+let rowPanelLink = null;
+let rowPanelRequest = 0;
+
+function closeRowPanel({ focus = true } = {}) {
+    if (!rowPanel) return;
+    rowPanel.remove();
+    rowPanel = null;
+    rowPanelRequest++;
+    rowPanelLink?.setAttribute('aria-expanded', 'false');
+    if (focus && rowPanelLink?.isConnected) rowPanelLink.focus({ preventScroll: true });
+    rowPanelLink = null;
+}
+
+function toggleRowPanel(link, row) {
+    const same = rowPanelLink === link;
+    closeRowPanel({ focus: false });
+    if (same) { link.focus({ preventScroll: true }); return; }
+
+    const columns = [...row.cells].reduce((n, cell) => n + cell.colSpan, 0);
+    const title = link.dataset.drawerTitle || link.getAttribute('aria-label') || '';
+    rowPanel = Object.assign(document.createElement('tr'), { className: 'row-panel' });
+    rowPanel.innerHTML = `<td colspan="${columns}"><div class="row-panel-body" role="region"><div class="row-panel-head"><h3></h3><button type="button" class="btn btn-sm" data-panel-close>Close</button></div><div class="row-panel-content" aria-busy="true"><p class="m-0 text-muted">Loading…</p></div></div></td>`;
+    rowPanel.querySelector('h3').textContent = title;
+    rowPanel.querySelector('[role=region]').setAttribute('aria-label', title);
+    row.after(rowPanel);
+    rowPanelLink = link;
+    link.setAttribute('aria-expanded', 'true');
+    fitRowPanel();
+
+    const request = ++rowPanelRequest;
+    const href = link.getAttribute('href') || '';
+    const fill = (section) => {
+        if (request !== rowPanelRequest) return;
+        const content = rowPanel.querySelector('.row-panel-content');
+        if (!section) { content.replaceChildren(Object.assign(document.createElement('p'), { className: 'm-0 text-bad', textContent: 'This could not be loaded. Close and try again.' })); content.removeAttribute('aria-busy'); return; }
+        const copy = section.cloneNode(true);
+        // Same renaming as the drawer, so labels and form="…" fields keep pointing at the copy.
+        copy.querySelectorAll('[id]').forEach((el) => { el.id = 'rp-' + el.id; });
+        copy.querySelectorAll('label[for]').forEach((el) => { el.htmlFor = 'rp-' + el.htmlFor; });
+        copy.querySelectorAll('[list]').forEach((el) => el.setAttribute('list', 'rp-' + el.getAttribute('list')));
+        copy.querySelectorAll('[form]').forEach((el) => el.setAttribute('form', 'rp-' + el.getAttribute('form')));
+        copy.querySelector('h2, .card-title')?.remove();
+        content.removeAttribute('aria-busy');
+        content.replaceChildren(...copy.childNodes);
+        content.querySelectorAll('[data-permission-form]').forEach(refreshPermissions);
+        (content.querySelector('input:not([type=hidden]), select, textarea') || rowPanel.querySelector('[data-panel-close]')).focus({ preventScroll: true });
+        rowPanel.scrollIntoView({ block: 'nearest', behavior: reducedMotion() ? 'auto' : 'smooth' });
+    };
+
+    if (href.startsWith('#')) { fill(document.querySelector(link.dataset.drawer)); return; }
+    fetchPage(link.href)
+        .then(({ response, doc }) => fill(response.ok ? doc.querySelector(link.dataset.drawer) : null))
+        .catch(() => fill(null));
+}
+
+// The panel spans the whole table but stays as wide as the visible part of a table that scrolls sideways.
+function fitRowPanel() {
+    const body = rowPanel?.querySelector('.row-panel-body');
+    const scroller = rowPanel?.closest('table')?.parentElement;
+    if (body && scroller) body.style.width = scroller.clientWidth + 'px';
+}
+window.addEventListener('resize', fitRowPanel);
 
 // Forms inside the drawer, and forms marked data-ajax, post in the background.
 drawer?.addEventListener('submit', (event) => {

@@ -57,7 +57,7 @@
                     @if ($canUpload)
                         <a href="{{ route('imports.index', $q) }}" class="btn btn-light"><x-icon name="upload" :size="16" /> Upload a file</a>
                     @endif
-                    <a href="{{ route('reports.export', ['type' => 'sales'] + $q + $filtered) }}" class="btn btn-ghost-dark"><x-icon name="download" :size="16" /> Export CSV</a>
+                    <a href="{{ route('reports.export', ['type' => 'sales'] + $q + $filtered) }}" class="btn btn-ghost-dark"><x-icon name="download" :size="16" /> Export<span class="max-sm:hidden">&nbsp;CSV</span></a>
                     <x-refresh-button class="btn-ghost-dark" />
                 </div>
             </div>
@@ -71,15 +71,16 @@
     </section>
 
     {{-- Filters: the same ones the reports use, so both screens agree --}}
-    <form method="get" class="toolbar" aria-label="Dashboard filters">
+    {{-- Phones: two per row; tablets: four across; wide screens: one row --}}
+    <form method="get" class="toolbar max-lg:grid max-lg:grid-cols-2 sm:max-lg:grid-cols-4" aria-label="Dashboard filters">
         <div class="flex flex-col gap-1">
             <label for="d-period" class="label">Month</label>
-            <input id="d-period" name="period" type="month" value="{{ $period->format('Y-m') }}" class="field min-h-10 w-auto py-1.5" data-autosubmit>
+            <input id="d-period" name="period" type="month" value="{{ $period->format('Y-m') }}" class="field min-h-10 w-auto py-1.5 max-lg:w-full" data-autosubmit>
         </div>
         @foreach ($options as $name => [$all, $list])
             <div class="flex min-w-0 flex-col gap-1">
                 <label for="d-{{ $name }}" class="label">{{ str($all)->after('All ')->ucfirst()->singular() }}</label>
-                <select id="d-{{ $name }}" name="{{ $name }}" class="field min-h-10 w-auto min-w-[170px] py-1.5" data-autosubmit>
+                <select id="d-{{ $name }}" name="{{ $name }}" class="field min-h-10 w-auto min-w-[170px] py-1.5 max-lg:w-full max-lg:min-w-0" data-autosubmit>
                     <option value="">{{ $all }}</option>
                     @foreach ($list as $o)
                         <option value="{{ $o->id }}" @selected($filters[$name] === $o->id)>{{ $o->name }}</option>
@@ -88,18 +89,18 @@
             </div>
         @endforeach
         @if ($filtered)
-            <a href="{{ route('dashboard', $q) }}" class="btn btn-sm mb-0.5">Clear filters</a>
+            <a href="{{ route('dashboard', $q) }}" class="btn btn-sm mb-0.5 max-lg:col-span-full max-lg:justify-self-start">Clear filters</a>
         @endif
         <noscript><button class="btn btn-sm">Apply</button></noscript>
     </form>
 
     {{-- KPI tiles --}}
-    <div class="grid grid-cols-2 gap-3.5 md:grid-cols-3 xl:grid-cols-5">
-        <x-kpi icon="box" tone="c1" label="Units sold" :value="fmt_num($t['units'])" :delta="$deltas['units']" :note="'+ '.fmt_num($t['bonus_units']).' bonus units'" />
-        <x-kpi icon="trend" tone="c2" label="Sales at Ex-FP" :value="fmt_rs($t['value_exfp'])" :delta="$deltas['value_exfp']" note="Achieved value" />
-        <x-kpi icon="profit" tone="c6" label="Gross profit" :value="fmt_rs($t['gross_profit'])" :delta="$deltas['gross_profit']" :note="fmt_pct($margin).' of sales'" />
-        <x-kpi icon="receipt" tone="c3" label="Sales tax" :value="fmt_rs($t['sales_tax'])" :note="'Per product rate · WHT '.fmt_num($t['withholding_tax'])" />
-        <x-kpi icon="people" tone="c4" label="MR incentive" :value="fmt_rs($t['incentive'])" :delta="$deltas['incentive']" note="Percentage scheme" />
+    <div class="grid grid-cols-2 gap-3.5 md:grid-cols-6 xl:grid-cols-5">
+        <x-kpi class="md:col-span-2 xl:col-span-1" icon="box" tone="c1" label="Units sold" :value="fmt_num($t['units'])" :delta="$deltas['units']" :note="'+ '.fmt_num($t['bonus_units']).' bonus units'" />
+        <x-kpi class="md:col-span-2 xl:col-span-1" icon="trend" tone="c2" label="Sales at Ex-FP" :value="fmt_rs($t['value_exfp'])" :delta="$deltas['value_exfp']" note="Achieved value" />
+        <x-kpi class="md:col-span-2 xl:col-span-1" icon="profit" tone="c6" label="Gross profit" :value="fmt_rs($t['gross_profit'])" :delta="$deltas['gross_profit']" :note="fmt_pct($margin).' of sales'" />
+        <x-kpi class="md:col-span-3 xl:col-span-1" icon="receipt" tone="c3" label="Sales tax" :value="fmt_rs($t['sales_tax'])" :note="'Per product rate · WHT '.fmt_num($t['withholding_tax'])" />
+        <x-kpi class="col-span-2 md:col-span-3 xl:col-span-1" icon="people" tone="c4" label="MR incentive" :value="fmt_rs($t['incentive'])" :delta="$deltas['incentive']" note="Percentage scheme" />
     </div>
 
     <div class="dash-grid">
@@ -124,6 +125,21 @@
                         </ul>
                     </details>
                 @endif
+                {{-- The checks that pass, so the card says what is already fine (not just what is not) --}}
+                @php($passing = array_filter([
+                    $open === 0 ? 'Every distributor’s file is confirmed' : null,
+                    ! collect($actions)->contains('cta', 'Assign reps') ? 'Every customer who bought has a medical rep' : null,
+                    ! collect($actions)->contains('cta', 'Inventory') ? 'Every product is above its reorder level' : null,
+                ]))
+                @if ($passing)
+                    <ul class="m-0 mt-1 flex list-none flex-col gap-2 border-t border-hair p-0 pt-3.5" aria-label="Checks that pass">
+                        @foreach ($passing as $ok)
+                            <li class="flex items-center gap-2.5 text-[13px] text-muted">
+                                <span class="flex size-5 flex-none items-center justify-center rounded-full bg-ok-soft text-ok"><x-icon name="check" :size="13" /></span>{{ $ok }}
+                            </li>
+                        @endforeach
+                    </ul>
+                @endif
             @else
                 <div class="flex flex-1 items-center gap-3 rounded-2xl bg-ok-soft px-4 py-3.5 font-semibold text-ok">
                     <span class="flex size-9 flex-none items-center justify-center rounded-full bg-ok text-surface"><x-icon name="check" /></span>
@@ -140,15 +156,15 @@
             </x-card-head>
             <div class="table-wrap">
                 <table class="data">
-                    <thead><tr><th scope="col">Distributor</th><th scope="col">City</th><th scope="col">Status</th></tr></thead>
+                    <thead><tr><th scope="col">Distributor</th><th scope="col" class="max-sm:hidden">City</th><th scope="col">Status</th></tr></thead>
                     <tbody>
                     @foreach ($checklist as $row)
                         <tr>
                             <td class="font-bold">
                                 <a href="{{ $row['import_id'] ? route('imports.show', $row['import_id']) : route('imports.index', $q + ['distributor' => $row['distributor_id']]) }}" class="text-ink no-underline hover:underline" data-row-target>{{ $row['name'] }}</a>
                             </td>
-                            <td class="text-muted">{{ $row['city'] }}</td>
-                            <td><x-chip :tone="$row['tone']">{{ $row['label'] }}</x-chip></td>
+                            <td class="text-muted max-sm:hidden">{{ $row['city'] }}</td>
+                            <td class="whitespace-nowrap"><x-chip :tone="$row['tone']">{{ $row['label'] }}</x-chip></td>
                         </tr>
                     @endforeach
                     </tbody>
@@ -181,7 +197,7 @@
         <section class="card span-6" aria-labelledby="trend-h">
             <x-card-head id="trend-h" title="Sales over six months" icon="chart" tone="c2">Value at Ex-FP</x-card-head>
             <figure class="m-0 flex flex-1 flex-col justify-end">
-                <svg viewBox="0 0 600 206" class="h-auto w-full" role="img" aria-label="Monthly sales at Ex-FP: {{ collect($trend)->map(fn ($m) => $m['label'].' '.fmt_rs($m['value']))->join(', ') }}">
+                <svg viewBox="0 0 600 206" class="trend-chart h-auto w-full" role="img" aria-label="Monthly sales at Ex-FP: {{ collect($trend)->map(fn ($m) => $m['label'].' '.fmt_rs($m['value']))->join(', ') }}">
                     <defs>
                         <linearGradient id="trend-fill" x1="0" x2="0" y1="0" y2="1">
                             <stop offset="0%" stop-color="var(--sky-c2)" stop-opacity="0.3"/>
@@ -313,10 +329,10 @@
                         @php([$lvl, $tone] = $levels[$s['level']])
                         <li class="flex items-center gap-3">
                             <span class="flex min-w-0 flex-1 flex-col gap-1">
-                                <span class="flex items-baseline justify-between gap-2"><b class="truncate">{{ $s['name'] }}</b><span class="num text-[13px] text-muted">{{ fmt_num($s['closing']) }} units</span></span>
+                                <span class="flex items-baseline justify-between gap-2"><b class="truncate">{{ $s['name'] }}</b><span class="num whitespace-nowrap text-[13px] text-muted">{{ fmt_num($s['closing']) }} units</span></span>
                                 <span class="bar-track h-2" aria-hidden="true"><span class="block h-full rounded-[7px] bg-{{ $tone }}" style="width: {{ $s['cover'] === null ? 100 : max(3, min(100, round($s['cover'] / 6 * 100))) }}%"></span></span>
                             </span>
-                            <span class="w-14 text-right text-[12px] text-muted">{{ $s['cover'] !== null ? fmt_num($s['cover'], 1).' mo' : '–' }}</span>
+                            <span class="w-14 flex-none text-right text-[12px] text-muted max-sm:hidden">{{ $s['cover'] !== null ? fmt_num($s['cover'], 1).' mo' : '–' }}</span>
                             <x-chip :tone="$tone">{{ $lvl }}</x-chip>
                         </li>
                     @endforeach
