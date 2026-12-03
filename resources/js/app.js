@@ -806,7 +806,7 @@ document.addEventListener('keydown', (event) => {
  */
 document.addEventListener('click', (event) => {
     const row = event.target.closest('table.data tbody tr');
-    if (!row || event.button !== 0 || event.target.closest('a, button, input, select, textarea, label, summary, form')) return;
+    if (!row || event.button !== 0 || event.target.closest('a, button, input, select, textarea, label, summary, form, [popover]')) return;
     if (window.getSelection()?.toString().trim()) return;
     const target = row.querySelector('[data-row-target]');
     if (!target) return;

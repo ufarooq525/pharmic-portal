@@ -254,7 +254,8 @@
                 </thead>
                 <tbody>
                 @forelse ($shown as $c)
-                    <tr>
+                    {{-- Hover a customer to see the medicines they bought (one line each) --}}
+                    <tr @unless ($editRows) title="{{ collect($c['lines'])->map(fn ($l) => ($l['product'] ?? $l['name_in_file']).': '.fmt_num($l['units']).' units'.($l['bonus'] ? ' + '.fmt_num($l['bonus']).' bonus' : '').', Rs '.fmt_num($l['value']))->join("\n") }}" @endunless>
                         <td class="min-w-[200px]">
                             @if ($editRows)
                                 {{-- Name, code and area right in the row; Save at the end of the row --}}
@@ -278,6 +279,45 @@
                         <td class="r">{{ fmt_num($c['withholding_tax']) }}</td>
                         <td><x-chip :tone="$c['tone']">{{ $c['status'] }}</x-chip></td>
                         <td class="sticky-end whitespace-nowrap text-right">
+                            {{-- The customer's medicines with units, bonus (and how it was decided), value and taxes; Esc or a click outside closes it --}}
+                            <button type="button" popovertarget="lines-{{ $c['index'] }}" class="icon-btn" aria-label="Medicines of {{ $c['name'] }}" title="Medicines and bonus"><x-icon name="info" /></button>
+                            <div id="lines-{{ $c['index'] }}" popover title="" class="m-auto w-[min(720px,calc(100vw-32px))] whitespace-normal rounded-2xl border border-line bg-surface p-5 text-left shadow-lg backdrop:bg-ink/20">
+                                <div class="mb-3 flex items-start justify-between gap-3">
+                                    <div>
+                                        <h3 class="m-0 text-[15px] font-bold">{{ $c['name'] }}</h3>
+                                        <span class="text-[12px] text-muted">{{ $c['code'] ? 'Code '.$c['code'].' · ' : '' }}{{ $c['area'] ?: 'No area' }} · {{ count($c['lines']) }} {{ str('medicine')->plural(count($c['lines'])) }}</span>
+                                    </div>
+                                    <button type="button" popovertarget="lines-{{ $c['index'] }}" popovertargetaction="hide" class="btn btn-sm">Close</button>
+                                </div>
+                                <div class="overflow-x-auto">
+                                    <table class="data">
+                                        <thead><tr>
+                                            <th scope="col">Medicine</th><th scope="col" class="r">Units</th><th scope="col" class="r">Bonus</th>
+                                            <th scope="col" class="r">Value Rs</th><th scope="col" class="r">Sales tax</th><th scope="col" class="r">WHT</th>
+                                        </tr></thead>
+                                        <tbody>
+                                        @foreach ($c['lines'] as $l)
+                                            <tr>
+                                                <td>
+                                                    <span class="block font-semibold">{{ $l['product'] ?? $l['name_in_file'] }}</span>
+                                                    @if ($l['product'] && $l['name_in_file'] !== $l['product'])<span class="block text-[12px] text-muted">In the file: {{ $l['name_in_file'] }}</span>@endif
+                                                    <span class="block text-[12px] text-muted">{{ $l['bonus_why'] }}</span>
+                                                </td>
+                                                <td class="r">{{ fmt_num($l['units']) }}</td>
+                                                <td class="r">{{ fmt_num($l['bonus']) }}@if ($l['bonus_estimated'])<span class="ml-1 text-[11px] font-bold text-muted">est.</span>@endif</td>
+                                                <td class="r">{{ fmt_num($l['value']) }}</td>
+                                                <td class="r">{{ fmt_num($l['sales_tax']) }}</td>
+                                                <td class="r">{{ fmt_num($l['withholding_tax']) }}</td>
+                                            </tr>
+                                        @endforeach
+                                        </tbody>
+                                        <tfoot><tr>
+                                            <td>Total</td><td class="r">{{ fmt_num($c['units']) }}</td><td class="r">{{ fmt_num($c['bonus']) }}</td>
+                                            <td class="r">{{ fmt_num($c['value']) }}</td><td class="r">{{ fmt_num($c['sales_tax']) }}</td><td class="r">{{ fmt_num($c['withholding_tax']) }}</td>
+                                        </tr></tfoot>
+                                    </table>
+                                </div>
+                            </div>
                             {{-- Opens the customer's lines next to the PDF at that customer's page --}}
                             <a href="{{ route('imports.customer', [$import, $c['index']]) }}" data-drawer="#customer-card" data-drawer-title="{{ $c['name'] }}" class="icon-btn" aria-label="View {{ $c['name'] }} with the PDF" title="View with the PDF" data-row-target><x-icon name="eye" /></a>
                             @if ($editRows)
