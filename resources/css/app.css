@@ -433,3 +433,41 @@
     @view-transition { navigation: none; }
     ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
 }
+
+/* Searchable dropdowns (Tom Select, resources/js/searchable-select.js), drawn like .field. */
+.ts-hidden-accessible { border: 0 !important; clip: rect(0 0 0 0) !important; clip-path: inset(50%) !important; overflow: hidden !important; padding: 0 !important; position: absolute !important; width: 1px !important; white-space: nowrap !important; }
+.ts-wrapper { position: relative; display: inline-flex; min-width: 0; max-width: 100%; }
+.ts-wrapper .ts-control {
+    display: flex; align-items: center; gap: 6px; width: 100%; min-height: 2.75rem; padding: 0.45rem 2.2rem 0.45rem 0.75rem; cursor: pointer;
+    border: 1px solid var(--sky-field-line); border-radius: 0.75rem; background: var(--sky-surface); color: var(--sky-ink); position: relative;
+    transition: border-color .15s, box-shadow .15s;
+}
+.ts-wrapper.min-h-10 .ts-control, .ts-wrapper.min-h-9 .ts-control { min-height: 2.5rem; padding-block: 0.3rem; }
+.ts-wrapper .ts-control::after {
+    content: ''; position: absolute; right: 0.85rem; top: 50%; width: 0.5rem; height: 0.5rem; margin-top: -0.35rem;
+    border-right: 2px solid var(--sky-muted); border-bottom: 2px solid var(--sky-muted); transform: rotate(45deg); pointer-events: none;
+}
+.ts-wrapper.focus .ts-control, .ts-wrapper.dropdown-active .ts-control { border-color: var(--sky-accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--sky-accent) 18%, transparent); }
+.ts-wrapper .ts-control > .item { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.ts-wrapper .ts-control > input { flex: 1 1 auto; min-width: 0; width: 0 !important; border: 0; background: none; color: inherit; outline: none; padding: 0; }
+.ts-wrapper.has-items .ts-control > input { position: absolute; opacity: 0; }
+.ts-wrapper .ts-control > input::placeholder { color: var(--sky-muted); opacity: 1; }
+.ts-dropdown {
+    position: absolute; z-index: 80; margin-top: 6px; max-width: calc(100vw - 24px); overflow: hidden;
+    border: 1px solid var(--sky-line); border-radius: 0.9rem; background: var(--sky-surface); color: var(--sky-ink); box-shadow: var(--sky-shadow), 0 12px 32px rgb(0 0 0 / 0.14);
+}
+.ts-wrapper > .ts-dropdown { top: 100%; left: 0; width: 100%; }
+.ts-dropdown .dropdown-input-wrap { padding: 8px; border-bottom: 1px solid var(--sky-hair); }
+.ts-dropdown .dropdown-input {
+    width: 100%; min-height: 2.5rem; padding: 0.4rem 0.75rem; border: 1px solid var(--sky-field-line); border-radius: 0.6rem;
+    background: var(--sky-sunk); color: var(--sky-ink); font-size: 16px; /* 16px: phones don't zoom in */ outline: none;
+}
+.ts-dropdown .dropdown-input:focus { border-color: var(--sky-accent); }
+.ts-dropdown .ts-dropdown-content { max-height: min(320px, 50vh); overflow-y: auto; overscroll-behavior: contain; padding: 4px; scroll-behavior: auto; }
+.ts-dropdown .option { padding: 0.55rem 0.7rem; border-radius: 0.55rem; cursor: pointer; line-height: 1.3; }
+.ts-dropdown .option.active { background: var(--sky-soft); color: var(--sky-softfg); }
+.ts-dropdown .option.selected { font-weight: 700; }
+.ts-dropdown .optgroup-header { padding: 0.6rem 0.7rem 0.25rem; font-size: 11px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--sky-muted); cursor: default; }
+.ts-dropdown .no-results { padding: 0.7rem; color: var(--sky-muted); }
+.ts-dropdown .highlight { background: color-mix(in srgb, var(--sky-accent) 22%, transparent); border-radius: 3px; }
+@media (max-width: 639px) { .ts-wrapper { width: 100%; } .ts-dropdown .ts-dropdown-content { max-height: 45vh; } .ts-dropdown .option { padding-block: 0.7rem; } }

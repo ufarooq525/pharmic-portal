@@ -51,7 +51,7 @@
                 <div class="flex min-w-0 flex-col gap-1.5 max-sm:w-full">
                     <label for="bill-to" class="label">Customer</label>
                     <select id="bill-to" name="to" class="field w-auto min-w-0 max-sm:w-full sm:min-w-[320px]" data-autosubmit>
-                        <option value="">{{ $customers->has($of->id) ? 'Choose a customer… (type to jump)' : 'No customer bought in '.$period->format('F Y') }}</option>
+                        <option value="">{{ $customers->has($of->id) ? 'Choose a customer…' : 'No customer bought in '.$period->format('F Y') }}</option>
                         @foreach ($customers->get($of->id, collect())->sortBy('name') as $c)
                             <option value="c:{{ $c->id }}" @selected($to === 'c:'.$c->id)>{{ $c->name }}{{ $c->area ? ' · '.$c->area : '' }}</option>
                         @endforeach

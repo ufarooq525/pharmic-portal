@@ -4,6 +4,8 @@
  * Every page still works without JavaScript.
  */
 
+import './searchable-select.js';
+
 const THEME_KEY = 'pharmic-theme';
 
 function applyTheme(theme) {
