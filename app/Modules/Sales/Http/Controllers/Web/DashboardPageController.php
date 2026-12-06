@@ -24,7 +24,7 @@ class DashboardPageController
             + ['money' => $dashboard->money($period, $scope, withPayroll: $user->can('payroll.view') && $scope === null)]
             + ['closedMonth' => MonthLock::find($period), 'canClose' => $user->can('months.close')]
             + ['options' => [
-                'distributor' => ['All distributors', $distributors->visible($scope, ['id', 'name'])],
+                'distributor' => ['All distributors', $distributors->visible($scope, ['id', 'name'], withDirect: true)],
                 'rep' => ['All medical reps', $reps->all(['id', 'name'], orderBy: 'name')],
                 'product' => ['All products', $products->all(['id', 'name'], orderBy: 'name')],
             ]]);

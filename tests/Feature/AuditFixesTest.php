@@ -72,60 +72,6 @@ class AuditFixesTest extends TestCase
         $this->assertSame(1, Customer::firstOrFail()->medicalReps()->count(), 'rep assignment lost after revert + confirm');
     }
 
-    public function test_the_same_sales_cannot_be_invoiced_twice(): void
-    {
-        app(ConfirmImport::class)->handle($this->import(), $this->owner());
-        $d = Distributor::where('name', 'Irfan Enterprises')->value('id');
-        $c = Customer::value('id');
-        $this->actingAs($this->owner());
-
-        // Distributor-wide first: a customer invoice for the same month is refused.
-        $this->post('/invoices', ['to' => 'd:'.$d, 'period' => '2026-10'])->assertSessionHasNoErrors();
-        $this->post('/invoices', ['to' => 'c:'.$c, 'period' => '2026-10'])->assertSessionHasErrors('invoice');
-        $this->assertSame(1, Invoice::where('status', 'issued')->count());
-
-        // Customer first: a distributor-wide invoice is refused.
-        $this->post('/invoices/'.Invoice::value('id').'/cancel', ['reason' => 'Bill per customer'])->assertSessionHasNoErrors();
-        $this->post('/invoices', ['to' => 'c:'.$c, 'period' => '2026-10'])->assertSessionHasNoErrors();
-        $this->post('/invoices', ['to' => 'd:'.$d, 'period' => '2026-10'])->assertSessionHasErrors('invoice');
-        $this->assertSame(1, Invoice::where('kind', 'invoice')->where('status', 'issued')->count());
-    }
-
-    public function test_returns_go_on_their_own_return_invoice(): void
-    {
-        app(ConfirmImport::class)->handle($this->import(withReturn: true), $this->owner());
-        $to = 'd:'.Distributor::where('name', 'Irfan Enterprises')->value('id');
-        $this->actingAs($this->owner());
-
-        $this->post('/invoices', ['to' => $to, 'period' => '2026-10'])->assertSessionHasNoErrors();
-        $this->post('/invoices', ['to' => $to, 'period' => '2026-10', 'kind' => 'return'])->assertSessionHasNoErrors();
-        $this->post('/invoices', ['to' => $to, 'period' => '2026-10', 'kind' => 'return'])->assertSessionHasErrors('invoice');
-
-        $invoice = Invoice::where('kind', 'invoice')->firstOrFail();
-        $return = Invoice::where('kind', 'return')->firstOrFail();
-        $this->assertSame('INV-2610-0001', $invoice->number);
-        $this->assertSame('RET-2610-0001', $return->number);
-        // Gynofol: 0.5% withholding tax on the trade-price value. Sold 10 (Rs 4,170), returned 2 (Rs 834).
-        $this->assertEqualsWithDelta(4170 + 20.85, $invoice->total, 0.01);
-        $this->assertEqualsWithDelta(-(834 + 4.17), $return->total, 0.01);
-        $this->assertEqualsWithDelta(-2, $return->units, 0.001);
-
-        $this->get('/invoices?period=2026-10&kind=return&to='.$to)->assertOk()->assertSee('RET-2610-0001')->assertSee('Return invoice');
-        $this->get("/invoices/{$return->id}/print")->assertOk()->assertSee('Return invoice');
-
-        // Cancelling it reverses it with a credit note, and a new return invoice can be issued.
-        $this->post("/invoices/{$return->id}/cancel", ['reason' => 'Wrong quantity'])->assertSessionHasNoErrors();
-        $this->assertDatabaseHas('invoices', ['kind' => 'credit_note', 'credit_note_for_id' => $return->id]);
-        $this->post('/invoices', ['to' => $to, 'period' => '2026-10', 'kind' => 'return'])->assertSessionHasNoErrors();
-    }
-
-    public function test_a_month_with_no_returns_has_no_return_invoice(): void
-    {
-        app(ConfirmImport::class)->handle($this->import(), $this->owner());
-        $to = 'd:'.Distributor::where('name', 'Irfan Enterprises')->value('id');
-        $this->actingAs($this->owner())->post('/invoices', ['to' => $to, 'period' => '2026-10', 'kind' => 'return'])->assertSessionHasErrors('invoice');
-    }
-
     public function test_a_user_manager_cannot_widen_scope_or_take_over_a_stronger_account(): void
     {
         $irfan = Distributor::where('name', 'Irfan Enterprises')->value('id');

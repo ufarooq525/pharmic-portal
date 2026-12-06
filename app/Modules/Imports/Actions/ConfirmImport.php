@@ -2,27 +2,24 @@
 
 namespace App\Modules\Imports\Actions;
 
-use App\Modules\Billing\Enums\InvoiceKind;
 use App\Modules\Sales\Support\MonthLock;
-use App\Modules\Billing\Enums\InvoiceStatus;
 use App\Modules\Imports\Bonus\ImportBonus;
 use App\Modules\Imports\Enums\ImportStatus;
-use App\Modules\Sales\Enums\StockMovementType;
 use App\Models\User;
 use App\Modules\Catalog\Models\Product;
 use App\Modules\Distribution\Models\Customer;
 use App\Modules\Distribution\Models\Distributor;
 use App\Modules\Imports\Models\Import;
 use App\Modules\Sales\Models\SaleLine;
-use App\Modules\Sales\Models\StockMovement;
 use App\Support\Actions\Action;
 use Carbon\CarbonImmutable;
 use DomainException;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Posts a reviewed import: customer register, sale lines (with the month's prices and both tax
- * rates copied in), and stock movements. All or nothing.
+ * Posts a reviewed import: customer register and sale lines (with the month's prices and both tax
+ * rates copied in). All or nothing. It does not move stock: stock leaves when the distributor is
+ * invoiced. The file is what the distributor sold on, which drives customers, reports, bonus and incentive.
  */
 class ConfirmImport extends Action
 {
@@ -105,17 +102,6 @@ class ConfirmImport extends Action
                     'incentive' => round($valueExfp * $rate->incentive_rate / 100, 2),
                 ]);
 
-                // Sold and bonus units leave stock; a return (negative units) comes back in.
-                StockMovement::create([
-                    'product_id' => $row->product_id,
-                    'import_id' => $import->id,
-                    'import_row_id' => $row->id,
-                    'type' => $row->units < 0 ? StockMovementType::Return : StockMovementType::Sale,
-                    'units' => -($row->units + $bonus),
-                    'moved_on' => $period->endOfMonth(),
-                    'note' => $row->customer_name,
-                ]);
-
                 $summary['lines']++;
                 $summary['units'] += $row->units;
                 $summary['bonus'] += $bonus;
@@ -143,7 +129,7 @@ class ConfirmImport extends Action
             .fmt_num($s['bonus']).' bonus ('.fmt_num($s['bonus_file']).' printed in the file, '.fmt_num($s['bonus_scheme']).' by scheme'
             .($s['bonus_allocated'] ? ', '.fmt_num($s['bonus_allocated']).' shared out from the Sales & Stock report' : '')
             .($s['no_bonus_printed'] ? ", {$s['no_bonus_printed']} lines with no bonus printed" : '').'), '
-            .($s['returns'] ? "{$s['returns']} ".str('return')->plural($s['returns']).' ('.fmt_num($s['returned_units']).' units back to stock)' : 'no returns')
+            .($s['returns'] ? "{$s['returns']} ".str('return')->plural($s['returns']).' ('.fmt_num($s['returned_units']).' units)' : 'no returns')
             .'; bonus rule: '.$import->distributor->bonus_source->label().'.');
 
         return $confirmed;

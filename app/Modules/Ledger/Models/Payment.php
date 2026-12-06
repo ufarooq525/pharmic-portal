@@ -22,6 +22,12 @@ class Payment extends Model
         return $this->belongsTo(Distributor::class);
     }
 
+    /** Set for a direct customer's payment; null for a distributor's. */
+    public function customer(): BelongsTo
+    {
+        return $this->belongsTo(\App\Modules\Distribution\Models\Customer::class);
+    }
+
     public function recordedBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'recorded_by');

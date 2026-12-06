@@ -30,20 +30,28 @@
             <div class="flex flex-col items-end gap-1 text-right">
                 <span class="label">{{ $invoice->kind->label() }}{{ $invoice->status === \App\Modules\Billing\Enums\InvoiceStatus::Cancelled ? ' · Cancelled' : '' }}</span>
                 <span class="num text-[22px] font-extrabold">{{ $invoice->number }}</span>
-                <span class="text-muted">Issued {{ $invoice->issued_at?->format('j M Y') }}</span>
+                <span class="text-muted">Date {{ ($invoice->issued_on ?? $invoice->issued_at)?->format('j M Y') }}</span>
             </div>
         </div>
         <dl class="m-0 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1">
             <dt class="text-muted">Bill to</dt><dd class="m-0 font-bold">{{ $invoice->billTo() }}</dd>
-            <dt class="text-muted">Account</dt><dd class="m-0">{{ $invoice->customer ? 'Customer of '.$invoice->distributor->name : 'Distributor account' }}</dd>
-            <dt class="text-muted">Period</dt><dd class="m-0">{{ $invoice->period->format('F Y') }}</dd>
+            <dt class="text-muted">Account</dt><dd class="m-0">{{ $invoice->customer ? ($invoice->distributor->is_direct ? 'Direct customer' : 'Customer of '.$invoice->distributor->name) : 'Distributor' }}</dd>
+            @if ($invoice->reference)
+                <dt class="text-muted">Reference</dt><dd class="m-0">{{ $invoice->reference }}</dd>
+            @endif
+            @if ($invoice->creditNote)
+                <dt class="text-muted">Cancelled by</dt><dd class="m-0">{{ $invoice->creditNote->number }}</dd>
+            @endif
             @if ($invoice->creditNoteFor)
                 <dt class="text-muted">Reverses</dt><dd class="m-0">{{ $invoice->creditNoteFor->number }} · {{ $invoice->cancel_reason }}</dd>
             @endif
         </dl>
         @include('billing::_lines')
         <div class="flex justify-end text-[22px] font-extrabold">Total {{ fmt_rs($invoice->total) }}</div>
-        <p class="m-0 text-[12px] text-muted">{{ $isReturn ? 'Goods returned, at the rate they were sold for; the amounts reduce what is owed.' : 'Bonus units are at zero value. Returns are on a separate return invoice.' }} Sales tax and withholding tax are worked out per product at the rate in force for {{ $invoice->period->format('F Y') }}.</p>
+        @if ($invoice->note)
+            <p class="m-0">{{ $invoice->note }}</p>
+        @endif
+        <p class="m-0 text-[12px] text-muted">{{ $isReturn ? 'Goods returned; the amounts reduce what is owed.' : 'Bonus units are at zero value.' }} Sales tax and withholding tax are worked out per product at the rate in force on the invoice date.</p>
     </main>
 </body>
 </html>

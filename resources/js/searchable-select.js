@@ -39,6 +39,10 @@ function enhance(select) {
         allowEmptyOption: true,
         maxOptions: null,
         create: false,
+        closeAfterSelect: true,
+        refreshThrottle: 80,
+        // Focus comes back to the box after a pick; don't pop the list open again.
+        openOnFocus: false,
         placeholder: empty?.textContent.trim() || 'Choose…',
         searchField: ['text', 'optgroup'],
         lockOptgroupOrder: true,

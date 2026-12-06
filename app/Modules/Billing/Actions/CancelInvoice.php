@@ -8,6 +8,8 @@ use App\Modules\Billing\Enums\InvoiceKind;
 use App\Modules\Billing\Enums\InvoiceStatus;
 use App\Modules\Billing\Models\Invoice;
 use App\Modules\Billing\Repositories\InvoiceRepository;
+use App\Modules\Sales\Models\SaleLine;
+use App\Modules\Sales\Models\StockMovement;
 use App\Support\Actions\Action;
 use Carbon\CarbonImmutable;
 use DomainException;
@@ -33,6 +35,7 @@ class CancelInvoice extends Action
                 'distributor_id' => $invoice->distributor_id,
                 'customer_id' => $invoice->customer_id,
                 'period' => $invoice->period,
+                'issued_on' => now()->toDateString(),
                 'status' => InvoiceStatus::Issued,
                 'credit_note_for_id' => $invoice->id,
                 'issued_by' => $user->id,
@@ -42,6 +45,10 @@ class CancelInvoice extends Action
             $note->lines()->createMany($invoice->loadMissing('lines')->lines->map(fn ($l) => $this->negate(
                 $l->only(['product_id', 'product_name', 'units', 'bonus', 'rate', 'value', 'sales_tax_rate', 'sales_tax', 'withholding_tax_rate', 'withholding_tax', 'total']),
             ))->all());
+
+            // Undo what issuing did: the stock it moved and, for a direct customer, the sales it posted.
+            StockMovement::where('invoice_id', $invoice->id)->delete();
+            SaleLine::where('invoice_id', $invoice->id)->delete();
 
             $this->invoices->update($invoice, ['status' => InvoiceStatus::Cancelled, 'cancelled_by' => $user->id, 'cancelled_at' => now(), 'cancel_reason' => $reason]);
 

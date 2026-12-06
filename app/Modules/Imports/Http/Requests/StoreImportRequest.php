@@ -19,7 +19,7 @@ class StoreImportRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'distributor_id' => ['required', 'exists:distributors,id'],
+            'distributor_id' => ['required', \Illuminate\Validation\Rule::exists('distributors', 'id')->where('is_direct', false)],
             'period' => ['required', 'date_format:Y-m'],
             'file' => ['required', 'file', 'mimes:pdf', 'max:10240'],
         ];

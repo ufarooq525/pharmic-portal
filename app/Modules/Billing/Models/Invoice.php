@@ -19,7 +19,7 @@ class Invoice extends Model
     protected function casts(): array
     {
         return [
-            'kind' => InvoiceKind::class, 'status' => InvoiceStatus::class, 'period' => 'date', 'issued_at' => 'datetime', 'cancelled_at' => 'datetime',
+            'kind' => InvoiceKind::class, 'status' => InvoiceStatus::class, 'period' => 'date', 'issued_on' => 'date', 'issued_at' => 'datetime', 'cancelled_at' => 'datetime',
             'units' => 'float', 'bonus' => 'float', 'value' => 'float', 'sales_tax' => 'float', 'withholding_tax' => 'float', 'total' => 'float',
         ];
     }
@@ -57,6 +57,12 @@ class Invoice extends Model
     public function isCreditNote(): bool
     {
         return $this->kind === InvoiceKind::CreditNote;
+    }
+
+    /** Credit notes and return invoices take money off the account; invoices add it. */
+    public function account(): string
+    {
+        return $this->customer_id && $this->distributor?->is_direct ? 'c:'.$this->customer_id : 'd:'.$this->distributor_id;
     }
 
     public function billTo(): string

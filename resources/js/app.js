@@ -129,14 +129,16 @@ document.addEventListener('submit', (event) => {
         return;
     }
 
-    if (!form.dataset.confirm) return;
+    // The question can sit on the form, or on one of its buttons (e.g. "Issue", not "Check figures").
+    const question = event.submitter?.dataset.confirm || form.dataset.confirm;
+    if (!question) return;
     if (form.dataset.confirmed) { delete form.dataset.confirmed; return; }
 
     event.preventDefault();
     event.stopImmediatePropagation();
     const submitter = event.submitter;
     const label = submitter?.textContent.trim() || 'Confirm';
-    askConfirm({ ...splitQuestion(form.dataset.confirm), ok: label }).then((yes) => {
+    askConfirm({ ...splitQuestion(question), ok: label }).then((yes) => {
         if (!yes) return;
         form.dataset.confirmed = '1';
         submitter && submitter.form === form ? form.requestSubmit(submitter) : form.requestSubmit();
@@ -1081,4 +1083,45 @@ document.addEventListener('click', (event) => {
     target.hidden = false;
     button.hidden = true;
     target.focus();
+});
+
+/*
+ * Rows added and removed in a form (invoice lines): data-add-row="#tbody" data-template="#template" copies
+ * the template, numbering its fields with a fresh index; data-remove-row takes its row out (the last
+ * row is emptied instead, so there is always one to type in).
+ */
+let rowIndex = 1000;
+document.addEventListener('click', (event) => {
+    const add = event.target.closest('[data-add-row]');
+    if (add) {
+        const body = document.querySelector(add.dataset.addRow);
+        const template = document.querySelector(add.dataset.template);
+        if (!body || !template) return;
+        const index = String(rowIndex++);
+        const html = template.innerHTML.replaceAll('__i__', index);
+        body.insertAdjacentHTML('beforeend', html);
+        body.lastElementChild?.querySelector('select, input')?.focus();
+        return;
+    }
+    const remove = event.target.closest('[data-remove-row]');
+    if (remove) {
+        const row = remove.closest('[data-row]');
+        if (!row) return;
+        if (row.parentElement.querySelectorAll('[data-row]').length > 1) row.remove();
+        else row.querySelectorAll('input, select').forEach((f) => { f.value = ''; f.tomselect?.clear(); });
+    }
+});
+
+// Invoice or return invoice: the heading and the Issue button say which one is being made.
+document.addEventListener('change', (event) => {
+    const radio = event.target.closest?.('input[data-kind-label]');
+    if (!radio) return;
+    const form = radio.form;
+    form?.closest('section')?.querySelectorAll('[data-kind-text]').forEach((el) => { el.textContent = (el.dataset.kindPrefix || '') + radio.dataset.kindLabel; });
+    form?.querySelectorAll('input[data-kind-label]').forEach((r) => {
+        const box = r.closest('label');
+        box?.classList.toggle('border-accent', r.checked);
+        box?.classList.toggle('bg-soft', r.checked);
+        box?.classList.toggle('border-field-line', !r.checked);
+    });
 });

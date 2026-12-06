@@ -23,6 +23,7 @@ enum Permission: string
 
     case CustomersView = 'customers.view';
     case CustomersAssign = 'customers.assign';
+    case CustomersAdd = 'customers.add';
 
     case DistributorsView = 'distributors.view';
     case DistributorsEdit = 'distributors.edit';
@@ -63,6 +64,7 @@ enum Permission: string
             self::ImportsRevert => 'Revert an import',
             self::CustomersView => 'View customers',
             self::CustomersAssign => 'Assign reps to customers',
+            self::CustomersAdd => 'Add and edit direct customers',
             self::DistributorsView => 'View distributors and name matching',
             self::DistributorsEdit => 'Edit distributor profile',
             self::DistributorsUnlink => 'Unlink product names',
@@ -92,6 +94,7 @@ enum Permission: string
         return match ($this) {
             self::MonthsClose => 'A closed month’s imports, stock, invoices, payments and payroll can’t be changed until it is reopened.',
             self::ImportsUpload => 'Includes linking product names while reviewing a file.',
+            self::CustomersAdd => 'Your own customers, invoiced directly rather than through a distributor.',
             self::ImportsConfirm => 'Posts the file’s sales to stock and customers.',
             self::StockView => 'Includes downloading the stock-file template.',
             self::PayrollView => 'Also shows payroll totals on the dashboard.',
@@ -123,7 +126,7 @@ enum Permission: string
     {
         return match ($this) {
             self::ImportsUpload, self::ImportsConfirm, self::ImportsRevert => self::ImportsView,
-            self::CustomersAssign => self::CustomersView,
+            self::CustomersAssign, self::CustomersAdd => self::CustomersView,
             self::MonthsClose => self::DashboardView,
             self::DistributorsEdit, self::DistributorsUnlink => self::DistributorsView,
             self::RepsEdit => self::RepsView,

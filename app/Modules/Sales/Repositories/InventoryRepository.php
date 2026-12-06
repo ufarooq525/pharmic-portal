@@ -81,13 +81,16 @@ class InventoryRepository
             SUM(CASE WHEN {$in} AND type = 'adjustment' THEN units ELSE 0 END) AS adjusted,
             SUM(CASE WHEN moved_on <= ? THEN units ELSE 0 END) AS closing,
             SUM(CASE WHEN {$in} AND type IN ('sale', 'return') THEN -units ELSE 0 END) AS out_3m,
-            COUNT(DISTINCT CASE WHEN {$in} AND type = 'sale' THEN moved_on END) AS sale_months",
+            COUNT(DISTINCT CASE WHEN {$in} AND type = 'sale' THEN SUBSTR(moved_on, 1, 7) END) AS sale_months",
             [$start, $end, $start, $end, $start, $end, $start, $end, $start, $end, $end, $from3, $end, $from3, $end])
             ->groupBy('product_id')->get()->keyBy('product_id');
 
-        // Sold and bonus split, and the taxes on this month's confirmed sales, per product.
-        $sales = DB::table('sale_lines')->whereBetween('period', [$start, $end])->groupBy('product_id')
-            ->selectRaw('product_id, SUM(CASE WHEN units > 0 THEN units ELSE 0 END) AS sold, SUM(bonus_units) AS bonus, SUM(sales_tax) AS sales_tax, SUM(withholding_tax) AS withholding_tax')
+        // Sold and bonus split, and the taxes invoiced this month, per product: from the invoices issued
+        // (stock moves with them). Return invoices and cancelled ones are left out of "sold".
+        $sales = DB::table('invoice_lines')->join('invoices', 'invoices.id', '=', 'invoice_lines.invoice_id')
+            ->where('invoices.kind', 'invoice')->where('invoices.status', 'issued')
+            ->whereBetween('invoices.issued_on', [$start, $end])->groupBy('invoice_lines.product_id')
+            ->selectRaw('invoice_lines.product_id, SUM(invoice_lines.units) AS sold, SUM(invoice_lines.bonus) AS bonus, SUM(invoice_lines.sales_tax) AS sales_tax, SUM(invoice_lines.withholding_tax) AS withholding_tax')
             ->get()->keyBy('product_id');
 
         return Product::orderBy('name')->with('rates')->get()->map(function (Product $p) use ($moves, $sales, $period) {

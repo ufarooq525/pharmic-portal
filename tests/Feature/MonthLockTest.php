@@ -74,19 +74,21 @@ class MonthLockTest extends TestCase
 
         $this->post("/imports/{$import->id}/reverse", ['reason' => 'x'])->assertSessionHasErrors();
         $this->assertTrue($import->fresh()->isConfirmed());
-        $this->post('/invoices', ['to' => 'd:'.$irfan, 'period' => '2026-10'])->assertSessionHasErrors('invoice');
-        $this->post("/ledger/{$irfan}/payments", ['paid_on' => '2026-10-15', 'amount' => 100, 'method' => 'cash'])->assertSessionHasErrors('month');
+        $gyn = Product::where('code', 'GYN')->value('id');
+        $invoice = ['account' => 'd:'.$irfan, 'kind' => 'invoice', 'issued_on' => '2026-10-15', 'lines' => [['product_id' => $gyn, 'units' => 5]], 'action' => 'issue'];
+        $this->post('/invoices', $invoice)->assertSessionHasErrors('invoice');
+        $this->post('/ledger/payments', ['account' => 'd:'.$irfan, 'paid_on' => '2026-10-15', 'amount' => 100, 'method' => 'cash'])->assertSessionHasErrors('month');
         $this->put("/payroll/{$rep}", ['period' => '2026-10', 'allowance' => 500])->assertSessionHasErrors('month');
         $this->put('/inventory/products/'.Product::where('code', 'GYN')->value('id'), ['opening' => 999])->assertSessionHasErrors('month');
         $this->assertDatabaseMissing('payments', ['amount' => 100]);
 
         // November is still open.
-        $this->post("/ledger/{$irfan}/payments", ['paid_on' => '2026-11-02', 'amount' => 100, 'method' => 'cash'])->assertSessionHasNoErrors();
+        $this->post('/ledger/payments', ['account' => 'd:'.$irfan, 'paid_on' => '2026-11-02', 'amount' => 100, 'method' => 'cash'])->assertSessionHasNoErrors();
 
         $this->post('/months/2026-10/reopen', [])->assertSessionHasErrors('reason');
         $this->post('/months/2026-10/reopen', ['reason' => 'Corrected file'])->assertSessionHasNoErrors();
         $this->assertDatabaseCount('closed_months', 0);
-        $this->post('/invoices', ['to' => 'd:'.$irfan, 'period' => '2026-10'])->assertSessionHasNoErrors();
+        $this->post('/invoices', $invoice)->assertSessionHasNoErrors();
         $this->assertDatabaseHas('activity_logs', ['action' => 'Reopened month']);
     }
 

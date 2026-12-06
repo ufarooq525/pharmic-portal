@@ -81,7 +81,7 @@ class PortalTest extends TestCase
         $this->assertAuthenticated();
     }
 
-    public function test_confirming_posts_sales_taxes_stock_and_customers(): void
+    public function test_confirming_posts_sales_taxes_and_customers_but_not_stock(): void
     {
         $import = $this->import();
         app(ConfirmImport::class)->handle($import, $this->owner());
@@ -90,8 +90,9 @@ class PortalTest extends TestCase
         $this->assertSame(1, Customer::count());
         $this->assertSame(2, SaleLine::count());
 
-        // 10 sold + 2 bonus out, 2 returned in: 3294 opening - 12 + 2 = 3284.
-        $this->actingAs($this->owner())->get('/inventory?period=2026-10')->assertOk()->assertSee('3,284');
+        // The distributor's file is what it sold on: stock only moves with invoices, so it stays at the opening 3294.
+        $this->actingAs($this->owner())->get('/inventory?period=2026-10')->assertOk()->assertSee('3,294');
+        $this->assertSame(0, \App\Modules\Sales\Models\StockMovement::whereNotNull('import_id')->count());
 
         // Gynofol: 0% sales tax, 0.5% withholding tax on the trade-price value (4170 - 834 = 3336).
         $this->assertEqualsWithDelta(16.68, (float) SaleLine::sum('withholding_tax'), 0.01);
@@ -116,7 +117,7 @@ class PortalTest extends TestCase
         $this->get('/users')->assertOk()->assertSee('Which distributors they see')->assertSee('What they can do');
         $this->get('/users?tab=roles')->assertOk()->assertSee('Data entry')->assertSee('What this role can do');
         $this->get('/users?tab=roles&role='.\App\Modules\Access\Models\Role::where('name', 'Accounts')->value('id'))->assertOk()->assertSee('Edit Accounts');
-        $this->get('/invoices?period=2026-10&to=d:'.Distributor::where('name', 'Irfan Enterprises')->value('id'))->assertOk()->assertSee('Gynofol Tab')->assertSee('Issue invoice');
+        $this->get('/invoices?period=2026-10')->assertOk()->assertSee('Gynofol Tab')->assertSee('New invoice')->assertSee('Check figures')->assertSee('Direct customers');
         $this->get('/payroll?period=2026-10')->assertOk()->assertSee('Uzma Bibi');
         $this->get('/activity')->assertOk()->assertSee('Who did what and when');
         $this->get('/medical-reps')->assertOk()->assertSee('Uzma Bibi');
@@ -126,7 +127,7 @@ class PortalTest extends TestCase
         $this->get('/products?period=2026-10')->assertRedirect('/inventory/products?period=2026-10');
         $this->get('/master-data/reps')->assertRedirect('/medical-reps');
         $this->get('/master-data/name-matching?distributor=1')->assertRedirect('/distributors/name-matching?distributor=1');
-        $this->get('/ledger?year=2026&distributor='.Distributor::where('name', 'Irfan Enterprises')->value('id'))->assertOk()->assertSee('Invoice for October 2026')->assertSee('Outstanding today')->assertDontSee('Balances for October 2026');
+        $this->get('/ledger?year=2026&account=d:'.Distributor::where('name', 'Irfan Enterprises')->value('id'))->assertOk()->assertSee('Outstanding today')->assertSee('Record payment')->assertDontSee('Balances for October 2026');
         $this->get('/ledger/balances/export?period=2026-10')->assertOk()->assertHeader('Content-Type', 'text/csv; charset=UTF-8');
         $this->get('/distributors?distributor='.Distributor::where('name', 'Irfan Enterprises')->value('id'))->assertOk()
             ->assertSee('IRFAN ENTERPRISES')->assertSee('GYNOFOL TAB')->assertSee('955');
@@ -268,27 +269,30 @@ class PortalTest extends TestCase
         $this->assertSame(\App\Modules\Distribution\Enums\BonusSource::Scheme, $irfan->fresh()->bonus_source);
     }
 
-    public function test_the_ledger_debits_confirmed_sales_and_credits_payments(): void
+    public function test_the_ledger_debits_invoices_and_credits_returns_and_payments(): void
     {
-        $import = $this->import();
-        app(ConfirmImport::class)->handle($import, $this->owner());
         $irfan = Distributor::where('name', 'Irfan Enterprises')->firstOrFail();
-        $sales = (float) SaleLine::sum('value_tp') + (float) SaleLine::sum('sales_tax') + (float) SaleLine::sum('withholding_tax');
+        $gyn = Product::where('code', 'GYN')->value('id');
+        $accounts = User::factory()->role('accounts')->create();
+        $this->actingAs($accounts);
 
-        $this->actingAs(User::factory()->role('accounts')->create())
-            ->post("/ledger/{$irfan->id}/payments", ['paid_on' => '2026-11-05', 'amount' => 1000, 'method' => 'bank', 'reference' => 'TRX-1'])
-            ->assertSessionHasNoErrors();
+        $this->post('/invoices', ['account' => 'd:'.$irfan->id, 'kind' => 'invoice', 'issued_on' => '2026-10-10', 'lines' => [['product_id' => $gyn, 'units' => 10, 'bonus' => 2]], 'action' => 'issue'])->assertSessionHasNoErrors();
+        $this->post('/invoices', ['account' => 'd:'.$irfan->id, 'kind' => 'return', 'issued_on' => '2026-10-20', 'lines' => [['product_id' => $gyn, 'units' => 2]], 'action' => 'issue'])->assertSessionHasNoErrors();
+        $this->post('/ledger/payments', ['account' => 'd:'.$irfan->id, 'paid_on' => '2026-11-05', 'amount' => 1000, 'method' => 'bank', 'reference' => 'TRX-1'])->assertSessionHasNoErrors();
 
-        $statement = app(LedgerRepository::class)->statement($irfan->fresh(), 2026);
-        $this->assertEqualsWithDelta($sales, $statement['debit'], 0.01);
-        $this->assertEqualsWithDelta(1000, $statement['credit'], 0.01);
-        $this->assertEqualsWithDelta($irfan->opening_balance + $sales - 1000, $statement['closing'], 0.01);
+        $statement = app(LedgerRepository::class)->statement(new \App\Modules\Ledger\Support\Account($irfan->fresh()), 2026);
+        $invoice = 4170 + 20.85;    // 10 × 417, 0.5% WHT
+        $return = 834 + 4.17;
+        $this->assertEqualsWithDelta($invoice, $statement['debit'], 0.01);
+        $this->assertEqualsWithDelta($return + 1000, $statement['credit'], 0.01);
+        $this->assertEqualsWithDelta($irfan->opening_balance + $invoice - $return - 1000, $statement['closing'], 0.01);
 
-        // Undoing the import takes its sales back out of the ledger.
-        app(\App\Modules\Imports\Actions\RevertImport::class)->handle($import->fresh());
-        $this->assertEqualsWithDelta(0, app(LedgerRepository::class)->statement($irfan->fresh(), 2026)['debit'], 0.01);
+        // A confirmed distributor file doesn't touch the ledger.
+        app(ConfirmImport::class)->handle($this->import(), $this->owner());
+        $this->assertEqualsWithDelta($invoice, app(LedgerRepository::class)->statement(new \App\Modules\Ledger\Support\Account($irfan->fresh()), 2026)['debit'], 0.01);
 
-        $this->actingAs(User::factory()->role('viewer')->create())->post("/ledger/{$irfan->id}/payments", [])->assertForbidden();
+        $this->get('/ledger?account=d:'.$irfan->id.'&year=2026')->assertOk()->assertSee('INV-2610-0001')->assertSee('RET-2610-0001');
+        $this->actingAs(User::factory()->role('viewer')->create())->post('/ledger/payments', ['account' => 'd:'.$irfan->id])->assertForbidden();
     }
 
     public function test_a_wrong_file_shows_a_warning_and_can_be_discarded(): void
@@ -341,24 +345,36 @@ class PortalTest extends TestCase
         $this->assertSame(0, \App\Modules\Sales\Models\StockReceipt::count());
     }
 
-    public function test_an_invoice_is_issued_locked_and_cancelled_with_a_credit_note(): void
+    public function test_an_invoice_moves_stock_and_is_cancelled_with_a_credit_note(): void
     {
-        app(ConfirmImport::class)->handle($this->import(), $this->owner());
         $to = 'd:'.Distributor::where('name', 'Irfan Enterprises')->value('id');
+        $gyn = Product::where('code', 'GYN')->value('id');
+        $stock = fn () => (float) \App\Modules\Sales\Models\StockMovement::where('product_id', $gyn)->sum('units');
         $this->actingAs($this->owner());
+        $line = ['account' => $to, 'kind' => 'invoice', 'issued_on' => '2026-10-10', 'lines' => [['product_id' => $gyn, 'units' => 10, 'bonus' => 2], ['product_id' => '', 'units' => '']]];
 
-        $this->post('/invoices', ['to' => $to, 'period' => '2026-10'])->assertSessionHasNoErrors();
+        // Checking the figures saves nothing.
+        $this->post('/invoices', $line + ['action' => 'preview'])->assertSessionHasNoErrors()->assertSessionHas('invoice_preview');
+        $this->assertSame(0, \App\Modules\Billing\Models\Invoice::count());
+
+        $this->post('/invoices', $line + ['action' => 'issue'])->assertSessionHasNoErrors();
         $invoice = \App\Modules\Billing\Models\Invoice::firstOrFail();
         $this->assertSame('INV-2610-0001', $invoice->number);
-        // The invoice bills what was sold (10 units, Rs 4,170 + 0.5% WHT); the return of 2 goes on a return invoice.
+        $this->assertSame('2026-10-10', $invoice->issued_on->toDateString());
         $this->assertEqualsWithDelta(4170 + 20.85, $invoice->total, 0.01);
-        $this->post('/invoices', ['to' => $to, 'period' => '2026-10'])->assertSessionHasErrors('invoice');
+        $this->assertEqualsWithDelta(3294 - 12, $stock(), 0.01);   // 10 sold + 2 bonus leave stock
+        $this->assertSame(0, SaleLine::count());                    // a distributor's invoice is not a customer sale
+
+        // Daily invoices: another one the same month is fine.
+        $this->post('/invoices', $line + ['action' => 'issue', 'issued_on' => '2026-10-11'])->assertSessionHasNoErrors();
+        $this->assertSame('INV-2610-0002', \App\Modules\Billing\Models\Invoice::latest('id')->value('number'));
 
         $this->get("/invoices/{$invoice->id}/print")->assertOk()->assertSee('INV-2610-0001');
 
-        $this->post("/invoices/{$invoice->id}/cancel", ['reason' => 'Wrong month'])->assertSessionHasNoErrors();
+        $this->post("/invoices/{$invoice->id}/cancel", ['reason' => 'Wrong quantity'])->assertSessionHasNoErrors();
         $this->assertSame(\App\Modules\Billing\Enums\InvoiceStatus::Cancelled, $invoice->fresh()->status);
         $this->assertDatabaseHas('invoices', ['number' => 'CN-2610-0001', 'total' => -1 * round($invoice->total, 2)]);
+        $this->assertEqualsWithDelta(3294 - 12, $stock(), 0.01);   // only the second invoice's stock is still out
     }
 
     public function test_a_medical_rep_sees_only_their_territory(): void
@@ -410,22 +426,20 @@ class PortalTest extends TestCase
         $this->actingAs($scoped, 'web')->post("/imports/{$import->id}/map", ['product_name' => 'EQUAT FLORA', 'product_id' => $gyn])->assertForbidden();
     }
 
-    public function test_reverting_an_import_restores_stock_cancels_its_invoice_and_can_remove_the_file(): void
+    public function test_reverting_an_import_leaves_invoices_and_stock_and_can_remove_the_file(): void
     {
         $import = $this->import();
         app(ConfirmImport::class)->handle($import, $this->owner());
         $gyn = Product::where('code', 'GYN')->value('id');
         $this->actingAs($this->owner());
-        $this->post('/invoices', ['to' => 'd:'.$import->distributor_id, 'period' => '2026-10'])->assertSessionHasNoErrors();
+        $this->post('/invoices', ['account' => 'd:'.$import->distributor_id, 'kind' => 'invoice', 'issued_on' => '2026-10-05', 'lines' => [['product_id' => $gyn, 'units' => 20]], 'action' => 'issue'])->assertSessionHasNoErrors();
 
         $this->post("/imports/{$import->id}/reverse", ['remove_file' => 1])->assertRedirect();
 
         $this->assertModelMissing($import);
         $this->assertSame(0, SaleLine::count());
-        $this->assertEqualsWithDelta(3294, (float) \App\Modules\Sales\Models\StockMovement::where('product_id', $gyn)->sum('units'), 0.01);
-        $this->assertSame(\App\Modules\Billing\Enums\InvoiceStatus::Cancelled, \App\Modules\Billing\Models\Invoice::where('kind', 'invoice')->first()->status);
-        $this->assertDatabaseHas('invoices', ['kind' => 'credit_note']);
-        // A distributor-wide invoice names no customer (its lines are per product), so the customer this file added leaves the register.
+        $this->assertEqualsWithDelta(3294 - 20, (float) \App\Modules\Sales\Models\StockMovement::where('product_id', $gyn)->sum('units'), 0.01);
+        $this->assertSame(\App\Modules\Billing\Enums\InvoiceStatus::Issued, \App\Modules\Billing\Models\Invoice::firstOrFail()->status);
         $this->assertSame(0, Customer::count());
     }
 
@@ -489,17 +503,17 @@ class PortalTest extends TestCase
         $this->assertSame(['none', 0.0], [$plain->bonus_rule, (float) $plain->bonus_units]);
         $this->assertNull($plain->bonus_in_file);
 
-        // The return (-2) comes back into stock, linked to the line it was read from.
-        $return = \App\Modules\Sales\Models\StockMovement::where('type', 'return')->firstOrFail();
-        $this->assertSame(2.0, (float) $return->units);
+        // The return (-2) is posted as a negative sale line, linked to the line it was read from; stock moves only with invoices.
+        $return = SaleLine::where('units', '<', 0)->firstOrFail();
+        $this->assertSame(-2.0, (float) $return->units);
         $this->assertNotNull($return->import_row_id);
-        $this->assertSame('ZAMAN MEDICAL STORE', $return->note);
+        $this->assertSame(0, \App\Modules\Sales\Models\StockMovement::whereNotNull('import_id')->count());
 
         // One line in the activity log says what was posted.
         $log = \App\Modules\Access\Models\ActivityLog::where('action', 'Confirmed import')->latest('id')->value('detail');
         $this->assertStringContainsString('3 lines', $log);
         $this->assertStringContainsString('1 lines with no bonus printed', $log);
-        $this->assertStringContainsString('1 return (2 units back to stock)', $log);
+        $this->assertStringContainsString('1 return (2 units)', $log);
 
         // The review drawer shows where each line came from and how its bonus was decided.
         $this->actingAs($this->owner())->get("/imports/{$import->id}/customers/0")->assertOk()

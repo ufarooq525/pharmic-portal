@@ -26,7 +26,7 @@ class Navigation
             ['tabs:inventory', 'Inventory', ['inventory.*', 'products.*'], null, null],
             ['reports.show', 'Reports', ['reports.*'], P::DashboardView, null],
             ['invoices.index', 'Invoices', ['invoices.*'], P::InvoicesView, null],
-            ['ledger.index', 'Distributor ledger', ['ledger.*'], P::LedgerView, null],
+            ['ledger.index', 'Ledger', ['ledger.*'], P::LedgerView, null],
             ['payroll.index', 'MR payroll', ['payroll.*'], P::PayrollView, null],
         ],
         'Setup' => [

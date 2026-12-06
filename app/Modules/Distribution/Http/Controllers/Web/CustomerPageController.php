@@ -3,6 +3,10 @@
 namespace App\Modules\Distribution\Http\Controllers\Web;
 
 use App\Modules\Distribution\Actions\AssignCustomerReps;
+use App\Modules\Distribution\Actions\SaveDirectCustomer;
+use App\Modules\Distribution\Http\Requests\SaveDirectCustomerRequest;
+use App\Modules\Distribution\Models\Distributor;
+use DomainException;
 use App\Modules\Distribution\Enums\CustomerFilter;
 use App\Modules\Distribution\Http\Requests\AssignRepsRequest;
 use App\Modules\Distribution\Http\Requests\AssignRepsToManyRequest;
@@ -42,12 +46,40 @@ class CustomerPageController
             'status' => $filter->value,
             'statuses' => CustomerFilter::options(),
             'counts' => $this->customers->counts($base, $period),
-            'distributors' => $this->distributors->visible($allowed, ['id', 'name']),
+            'distributors' => $this->distributors->visible($allowed, ['id', 'name'], withDirect: true),
             'reps' => $this->reps->withTerritory(activeOnly: true),
             'distributorId' => $distributorId,
             'search' => $search,
             'canAssign' => $request->user()->can('customers.assign'),
+            'canAddDirect' => $request->user()->can('customers.add') && $request->user()->canSeeDistributor(Distributor::direct()->id),
+            'addingDirect' => $request->query('add') === 'direct',
+            'editingDirect' => ($id = $request->integer('edit_direct')) ? Customer::whereKey($id)->whereHas('distributor', fn ($q) => $q->where('is_direct', true))->with('medicalReps:id')->first() : null,
+            'directId' => Distributor::direct()->id,
         ]);
+    }
+
+    /** Adds one of the company's own customers; next stop is usually their first invoice. */
+    public function storeDirect(SaveDirectCustomerRequest $request, SaveDirectCustomer $save): RedirectResponse
+    {
+        try {
+            $customer = $save->handle($request->safe()->only(['name', 'area', 'code', 'phone']), $request->repIds());
+        } catch (DomainException $e) {
+            return back()->withInput()->withErrors(['name' => $e->getMessage()]);
+        }
+
+        return redirect()->route('customers.index', ['distributor' => $customer->distributor_id, 'q' => $customer->name])
+            ->with('status', "{$customer->name} is added as a direct customer. Invoice them from Invoices → Bill to → Direct customers.");
+    }
+
+    public function updateDirect(SaveDirectCustomerRequest $request, Customer $customer, SaveDirectCustomer $save): RedirectResponse
+    {
+        try {
+            $save->handle($request->safe()->only(['name', 'area', 'code', 'phone']), $request->repIds(), $customer);
+        } catch (DomainException $e) {
+            return back()->withInput()->withErrors(['name' => $e->getMessage()]);
+        }
+
+        return back()->with('status', "{$customer->fresh()->name} is saved.");
     }
 
     public function assignReps(AssignRepsRequest $request, Customer $customer, AssignCustomerReps $assign): RedirectResponse

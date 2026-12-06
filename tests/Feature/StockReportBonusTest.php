@@ -84,8 +84,9 @@ class StockReportBonusTest extends TestCase
         $this->assertGreaterThan($lines->firstWhere('units', 20)->bonus_units, $lines->firstWhere('units', 60)->bonus_units);
         $this->assertFalse((bool) $lines->first()->bonus_from_file);
 
-        // Units and bonus both leave stock.
-        $this->assertEqualsWithDelta(-(80 + 24), (float) StockMovement::where('import_id', $import->id)->sum('units'), 0.01);
+        // The distributor's file posts sales and bonus, not stock: stock leaves when the distributor is invoiced.
+        $this->assertEqualsWithDelta(80, (float) SaleLine::where('import_id', $import->id)->sum('units'), 0.01);
+        $this->assertSame(0, StockMovement::where('import_id', $import->id)->count());
     }
 
     public function test_a_report_that_disagrees_only_warns(): void

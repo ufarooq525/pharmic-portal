@@ -263,9 +263,8 @@ class ImportPageController
             return back()->withErrors(['confirm' => $e->getMessage()]);
         }
 
-        $message = 'Import reverted: '.fmt_num($done['lines']).' sale lines removed and '.fmt_num($done['units']).' units are back in stock'
-            .($done['customers'] ? ", {$done['customers']} new ".str('customer')->plural($done['customers']).' taken out of the register' : '')
-            .($done['invoices'] ? '. Cancelled with a credit note: '.implode(', ', $done['invoices']) : '').'.';
+        $message = 'Import reverted: '.fmt_num($done['lines']).' sale lines taken out'
+            .($done['customers'] ? ", {$done['customers']} new ".str('customer')->plural($done['customers']).' taken out of the register' : '').'. Invoices and stock are not affected.';
 
         if ($request->boolean('remove_file')) {
             $discard->handle($import->refresh());

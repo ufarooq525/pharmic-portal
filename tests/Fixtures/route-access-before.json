@@ -93,7 +93,7 @@
         "accounts",
         "viewer"
     ],
-    "GET ledger/{distributor}/export": [
+    "GET ledger/statement/export": [
         "accounts",
         "viewer"
     ],
@@ -160,7 +160,7 @@
         "accounts"
     ],
     "POST invoices/{invoice}/cancel": [],
-    "POST ledger/{distributor}/payments": [
+    "POST ledger/payments": [
         "accounts"
     ],
     "POST medical-reps": [

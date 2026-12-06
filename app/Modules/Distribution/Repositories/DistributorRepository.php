@@ -14,14 +14,19 @@ class DistributorRepository extends Repository
     }
 
     /** Distributors a user may see, by name. @param list<int>|null $ids */
-    public function visible(?array $ids, array $columns = ['*']): Collection
+    /**
+     * Distributors the user may see. The built-in "Direct sales" account is left out unless asked for:
+     * it sends no monthly file, so the file screens don't list it.
+     */
+    public function visible(?array $ids, array $columns = ['*'], bool $withDirect = false): Collection
     {
-        return $this->scopeToDistributors($this->query(), $ids, 'id')->orderBy('name')->get($columns);
+        return $this->scopeToDistributors($this->query(), $ids, 'id')->when(! $withDirect, fn ($q) => $q->sendsFiles())
+            ->orderBy('is_direct')->orderBy('name')->get($columns);
     }
 
     /** With counts for the Distributors & formats tab. */
     public function withCounts(?array $ids): Collection
     {
-        return $this->scopeToDistributors($this->query(), $ids, 'id')->withCount(['aliases', 'customers', 'imports'])->orderBy('name')->get();
+        return $this->scopeToDistributors($this->query(), $ids, 'id')->sendsFiles()->withCount(['aliases', 'customers', 'imports'])->orderBy('name')->get();
     }
 }

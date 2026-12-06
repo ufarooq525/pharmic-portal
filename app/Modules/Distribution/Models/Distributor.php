@@ -6,6 +6,7 @@ use App\Modules\Distribution\Enums\BonusSource;
 use App\Modules\Imports\Enums\ReportLayout;
 use App\Modules\Imports\Models\Import;
 use App\Modules\Ledger\Models\Payment;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Str;
@@ -21,7 +22,19 @@ class Distributor extends Model
 
     protected function casts(): array
     {
-        return ['opening_balance' => 'float', 'layout' => ReportLayout::class, 'bonus_source' => BonusSource::class];
+        return ['opening_balance' => 'float', 'layout' => ReportLayout::class, 'bonus_source' => BonusSource::class, 'is_direct' => 'boolean'];
+    }
+
+    /** Distributors that send a monthly file: everyone but the built-in "Direct sales" account. */
+    public function scopeSendsFiles(Builder $query): Builder
+    {
+        return $query->where('is_direct', false);
+    }
+
+    /** The built-in account the company's own customers belong to. */
+    public static function direct(): self
+    {
+        return static::where('is_direct', true)->firstOrFail();
     }
 
     public function customers(): HasMany

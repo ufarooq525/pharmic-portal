@@ -111,7 +111,7 @@ class AccessTest extends TestCase
         $clerk = User::factory()->withRole($role)->create();
         $this->actingAs($clerk);
         $this->get('/dashboard')->assertRedirect(route('inventory.index'));
-        $this->get('/inventory')->assertOk()->assertSee('Inventory')->assertDontSee('Distributor ledger');
+        $this->get('/inventory')->assertOk()->assertSee('Inventory')->assertDontSee('flex-1">Ledger<', false);
         $this->get('/ledger')->assertForbidden();
         $this->get('/users')->assertForbidden();
 

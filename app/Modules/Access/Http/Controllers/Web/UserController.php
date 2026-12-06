@@ -43,7 +43,7 @@ class UserController
             'editRolePeople' => $editingRole ? $users->namesWithRole($editingRole) : collect(),
             'rolePermissions' => $roleList->mapWithKeys(fn ($r) => [$r->id => $r->permissionValues()]),
             'permissionGroups' => Permission::grouped(),
-            'distributors' => $distributors->visible(null, ['id', 'name']),
+            'distributors' => $distributors->visible(null, ['id', 'name'], withDirect: true),
             'reps' => $reps->withTerritory(activeOnly: true),
             'actor' => $request->user(),
         ]);

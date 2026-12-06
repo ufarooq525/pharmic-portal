@@ -97,7 +97,7 @@ class DashboardRepository
     /** Distributors in the viewer's scope, narrowed to the picked one. */
     private function distributors()
     {
-        return Distributor::query()
+        return Distributor::query()->sendsFiles()
             ->when($this->scope, fn ($q, $ids) => $q->whereIn('id', $ids))
             ->when($this->filters['distributor'], fn ($q, $id) => $q->whereKey($id));
     }
@@ -273,7 +273,7 @@ class DashboardRepository
             $rows = DB::table('stock_movements')->selectRaw("product_id,
                 SUM(CASE WHEN moved_on <= ? THEN units ELSE 0 END) AS closing,
                 SUM(CASE WHEN moved_on >= ? AND moved_on <= ? AND type IN ('sale', 'return') THEN -units ELSE 0 END) AS out_3m,
-                COUNT(DISTINCT CASE WHEN moved_on >= ? AND moved_on <= ? AND type = 'sale' THEN moved_on END) AS sale_months", [$end, $from, $end, $from, $end])
+                COUNT(DISTINCT CASE WHEN moved_on >= ? AND moved_on <= ? AND type = 'sale' THEN SUBSTR(moved_on, 1, 7) END) AS sale_months", [$end, $from, $end, $from, $end])
                 ->groupBy('product_id')->get()->keyBy('product_id');
 
             return Product::where('is_active', true)->orderBy('name')->get(['id', 'name'])->map(function (Product $p) use ($rows) {

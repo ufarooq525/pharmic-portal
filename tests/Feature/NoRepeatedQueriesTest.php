@@ -35,8 +35,9 @@ class NoRepeatedQueriesTest extends TestCase
                 $import->rows()->create(['customer_code' => "C$c", 'customer_name' => "STORE $c {$d->id}", 'area' => 'AREA', 'trade_price' => 100, 'product_name' => $p->name, 'product_id' => $p->id, 'units' => 5, 'bonus' => 1, 'value' => 500]);
             }
             app(ConfirmImport::class)->handle($import, $owner);
-            foreach (range(1, 3) as $i) $this->actingAs($owner)->post("/ledger/{$d->id}/payments", ['paid_on' => '2026-11-0'.$i, 'amount' => 100, 'method' => 'bank']);
-            $this->post('/invoices', ['to' => 'd:'.$d->id, 'period' => '2026-10']);
+            foreach (range(1, 3) as $i) $this->actingAs($owner)->post('/ledger/payments', ['account' => 'd:'.$d->id, 'paid_on' => '2026-11-0'.$i, 'amount' => 100, 'method' => 'bank']);
+            foreach (range(1, 3) as $i) $this->post('/invoices', ['account' => 'd:'.$d->id, 'kind' => 'invoice', 'issued_on' => '2026-10-1'.$i, 'action' => 'issue',
+                'lines' => $products->map(fn ($p) => ['product_id' => $p->id, 'units' => 4, 'bonus' => 1])->all()]);
         }
         foreach (range(1, 3) as $i) $this->post('/inventory/receipts', ['received_on' => '2026-10-1'.$i, 'reference' => "GRN-$i", 'lines' => [['product_id' => $products[0]->id, 'units' => 10, 'unit_cost' => 5]]]);
         User::factory()->count(4)->create();
@@ -47,7 +48,7 @@ class NoRepeatedQueriesTest extends TestCase
         $irfan = Distributor::orderBy('id')->value('id');
         $import = Import::first()->id;
         $pages = ['/dashboard?period=2026-10', '/imports?period=2026-10', "/imports/$import", '/customers?period=2026-10', '/inventory?period=2026-10',
-            '/reports?period=2026-10', '/reports/customers?period=2026-10', "/invoices?period=2026-10&to=d:$irfan", '/invoices/'.\App\Modules\Billing\Models\Invoice::first()->id.'/print', "/ledger?year=2026&distributor=$irfan",
+            '/reports?period=2026-10', '/reports/customers?period=2026-10', "/invoices?period=2026-10&account=d:$irfan", '/invoices/'.\App\Modules\Billing\Models\Invoice::first()->id.'/print', "/ledger?year=2026&account=d:$irfan",
             '/payroll?period=2026-10', '/payroll/'.$reps[0].'/payslip?period=2026-10', '/inventory/products', '/inventory/receipts', '/inventory/'.$products[0]->id.'/card?period=2026-10', "/distributors?distributor=$irfan", '/medical-reps',
             '/distributors/name-matching', '/users', '/users?tab=roles', '/activity', '/api/v1/customers', '/api/v1/imports?period=2026-10', '/api/v1/dashboard?period=2026-10', '/api/v1/products'];
         foreach ($pages as $url) {

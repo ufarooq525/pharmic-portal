@@ -5,7 +5,7 @@
     $levels = ['out' => ['Out of stock', 'bad'], 'low' => ['Reorder', 'warn'], 'ok' => ['OK', 'ok']];
 @endphp
 <x-layouts.app title="Inventory" description="Stock movement and closing stock for {{ $period->format('F Y') }}.">
-    @include('sales::_inventory-header', ['tab' => 'stock', 'sub' => 'Stock for '.$period->format('F Y').'. Stock receipts add units; confirmed imports take out units sold plus bonus units; returns add stock back. Opening stock comes from the client’s Excel sheet.'])
+    @include('sales::_inventory-header', ['tab' => 'stock', 'sub' => 'Stock for '.$period->format('F Y').'. Stock receipts add units; invoices take out units sold plus bonus units; return invoices bring them back. Opening stock comes from the client’s Excel sheet.'])
 
     <div class="grid grid-cols-[repeat(auto-fit,minmax(190px,1fr))] gap-3.5">
         <x-kpi label="Closing units" :value="fmt_num($sum('closing'))" note="all products" />
@@ -105,7 +105,7 @@
             </table>
         </div>
         {{ $stockPage->links() }}
-        <p class="text-[12px] text-muted">Sales tax and WHT show each product’s rate, and under it the tax on this month’s confirmed sales in Rs. Rates are set per product under Inventory → Products & prices, each with the date it starts. “Lasts” is closing stock divided by average units out per month over the last three months.</p>
+        <p class="text-[12px] text-muted">Sales tax and WHT show each product’s rate, and under it the tax on this month’s invoices in Rs. Rates are set per product under Inventory → Products & prices, each with the date it starts. “Lasts” is closing stock divided by average units out per month over the last three months.</p>
     </section>
 
     @if ($canReceive)

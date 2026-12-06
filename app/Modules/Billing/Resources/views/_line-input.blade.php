@@ -1,0 +1,23 @@
+{{-- One product line on the new-invoice form. $i is the row index, or "__i__" in the template the "Add line" button copies. --}}
+<tr data-row>
+    <td class="min-w-[220px]">
+        <label for="l-{{ $i }}-p" class="sr-only">Product, line {{ is_int($i) ? $i + 1 : '' }}</label>
+        <select id="l-{{ $i }}-p" name="lines[{{ $i }}][product_id]" class="field min-h-10 py-1.5" data-search>
+            <option value="">Choose a product…</option>
+            @foreach ($products as $p)
+                <option value="{{ $p->id }}" @selected((string) ($line['product_id'] ?? '') === (string) $p->id)>{{ $p->name }}{{ $p->currentRate ? ' · TP '.fmt_num($p->currentRate->trade_price) : ' · no price yet' }}</option>
+            @endforeach
+        </select>
+    </td>
+    <td class="w-32">
+        <label for="l-{{ $i }}-u" class="sr-only">Units</label>
+        <input id="l-{{ $i }}-u" name="lines[{{ $i }}][units]" type="number" min="0" step="1" inputmode="numeric" value="{{ $line['units'] ?? '' }}" class="field num min-h-10 py-1.5 text-right" placeholder="0">
+    </td>
+    <td class="w-32">
+        <label for="l-{{ $i }}-b" class="sr-only">Bonus units</label>
+        <input id="l-{{ $i }}-b" name="lines[{{ $i }}][bonus]" type="number" min="0" step="1" inputmode="numeric" value="{{ $line['bonus'] ?? '' }}" class="field num min-h-10 py-1.5 text-right" placeholder="0">
+    </td>
+    <td class="w-12 text-right">
+        <button type="button" class="icon-btn" data-remove-row aria-label="Remove this line" title="Remove this line"><x-icon name="x" :size="16" /></button>
+    </td>
+</tr>

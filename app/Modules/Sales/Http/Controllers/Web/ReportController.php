@@ -33,7 +33,7 @@ class ReportController
             'titles' => ReportType::options(),
             'period' => $period,
             'filters' => $request->filters(),
-            'distributors' => $distributors->visible($request->user()->visibleDistributorIds(), ['id', 'name']),
+            'distributors' => $distributors->visible($request->user()->visibleDistributorIds(), ['id', 'name'], withDirect: true),
             'products' => $products->all(['id', 'name'], orderBy: 'name'),
             'reps' => $reps->all(['id', 'name'], orderBy: 'name'),
         ]);

@@ -2,92 +2,93 @@
 
 namespace App\Modules\Ledger\Repositories;
 
-use App\Modules\Imports\Enums\ImportStatus;
-use App\Modules\Ledger\Enums\PaymentMethod;
+use App\Modules\Billing\Enums\InvoiceKind;
+use App\Modules\Billing\Models\Invoice;
 use App\Modules\Distribution\Models\Distributor;
 use App\Modules\Imports\Models\Import;
 use App\Modules\Ledger\Models\Payment;
-use App\Modules\Sales\Models\SaleLine;
+use App\Modules\Ledger\Support\Account;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
-use Illuminate\Support\Facades\DB;
 
 /**
- * A distributor's account with Pharmic LH: opening balance, plus each confirmed month's invoice
- * (trade-price value + sales tax + withholding tax, as on the invoice) as a debit, minus payments
- * received (credit). Only confirmed imports count, so undoing an import takes its debit out too.
+ * Each account's position with the company: opening balance, plus invoices (debit), less return
+ * invoices, credit notes and payments (credit). An account is a distributor or a direct customer.
+ * Entries are dated by the invoice date and the payment date, so the statement matches the one the
+ * distributor keeps and the two can be checked against each other at month end.
  */
 class LedgerRepository
 {
-    /** What the distributor is billed per sale line: trade-price value plus both taxes. */
-    public const INVOICE_TOTAL = 'sale_lines.value_tp + sale_lines.sales_tax + sale_lines.withholding_tax';
-
     /**
-     * One row per distributor for a month, like the Skyline "Balances" table.
+     * One row per account for a month, like the Skyline "Balances" table.
      *
-     * @return list<array{distributor: Distributor, opening: float, invoiced: float, due: float, received: float, balance: float, status: ?string}>
+     * @return list<array{account: Account, opening: float, invoiced: float, due: float, received: float, balance: float, status: mixed}>
      */
-    public function month(CarbonImmutable $period, ?array $distributorIds = null): array
+    public function month(CarbonImmutable $period, ?array $allowed = null): array
     {
         $start = $period->startOfMonth()->toDateString();
         $end = $period->endOfMonth()->toDateString();
-        $confirmed = fn () => DB::table('sale_lines')->join('imports', 'imports.id', '=', 'sale_lines.import_id')
-            ->where('imports.status', ImportStatus::Confirmed)->groupBy('sale_lines.distributor_id')
-            ->selectRaw('sale_lines.distributor_id, SUM('.self::INVOICE_TOTAL.') as amount');
 
-        $before = $confirmed()->where('sale_lines.period', '<', $start)->pluck('amount', 'distributor_id');
-        $during = $confirmed()->whereBetween('sale_lines.period', [$start, $end])->pluck('amount', 'distributor_id');
-        $paidBefore = Payment::where('paid_on', '<', $start)->groupBy('distributor_id')->selectRaw('distributor_id, SUM(amount) as amount')->pluck('amount', 'distributor_id');
-        $paidDuring = Payment::whereBetween('paid_on', [$start, $end])->groupBy('distributor_id')->selectRaw('distributor_id, SUM(amount) as amount')->pluck('amount', 'distributor_id');
+        $invBefore = $this->invoiceTotals(fn ($q) => $q->where('issued_on', '<', $start));
+        $invDuring = $this->invoiceTotals(fn ($q) => $q->whereBetween('issued_on', [$start, $end]));
+        $paidBefore = $this->paymentTotals(fn ($q) => $q->where('paid_on', '<', $start));
+        $paidDuring = $this->paymentTotals(fn ($q) => $q->whereBetween('paid_on', [$start, $end]));
         $status = Import::whereBetween('period', [$start, $end])->latest('id')->get(['distributor_id', 'status'])->unique('distributor_id')->pluck('status', 'distributor_id');
 
-        return Distributor::orderBy('name')->when($distributorIds !== null, fn ($q) => $q->whereIn('id', $distributorIds))->get()->map(function (Distributor $d) use ($before, $during, $paidBefore, $paidDuring, $status) {
-            $opening = round($d->opening_balance + (float) ($before[$d->id] ?? 0) - (float) ($paidBefore[$d->id] ?? 0), 2);
-            $invoiced = round((float) ($during[$d->id] ?? 0), 2);
-            $received = round((float) ($paidDuring[$d->id] ?? 0), 2);
+        return Account::all($allowed)->map(function (Account $a) use ($invBefore, $invDuring, $paidBefore, $paidDuring, $status) {
+            $k = $a->key();
+            $opening = round($a->openingBalance() + ($invBefore[$k] ?? 0) - ($paidBefore[$k] ?? 0), 2);
+            $invoiced = round($invDuring[$k] ?? 0, 2);
+            $received = round($paidDuring[$k] ?? 0, 2);
 
             return [
-                'distributor' => $d, 'opening' => $opening, 'invoiced' => $invoiced, 'due' => round($opening + $invoiced, 2),
-                'received' => $received, 'balance' => round($opening + $invoiced - $received, 2), 'status' => $status[$d->id] ?? null,
+                'account' => $a, 'opening' => $opening, 'invoiced' => $invoiced, 'due' => round($opening + $invoiced, 2),
+                'received' => $received, 'balance' => round($opening + $invoiced - $received, 2),
+                'status' => $a->isDirectCustomer() ? null : ($status[$a->distributor->id] ?? null),
             ];
-        })->all();
+        })->values()->all();
     }
 
     /** @return array{opening: float, rows: list<array<string, mixed>>, debit: float, credit: float, closing: float} */
-    public function statement(Distributor $distributor, int $year): array
+    public function statement(Account $account, int $year): array
     {
-        $from = CarbonImmutable::create($year)->startOfYear();
-        $to = $from->endOfYear();
+        $from = CarbonImmutable::create($year)->startOfYear()->toDateString();
+        $to = CarbonImmutable::create($year)->endOfYear()->toDateString();
 
-        $opening = $distributor->opening_balance
-            + $this->sales($distributor)->where('period', '<', $from->toDateString())->sum('amount')
-            - Payment::where('distributor_id', $distributor->id)->where('paid_on', '<', $from->toDateString())->sum('amount');
+        $opening = $account->openingBalance()
+            + (float) $account->invoices(Invoice::query())->where('issued_on', '<', $from)->sum('total')
+            - (float) $account->payments(Payment::query())->where('paid_on', '<', $from)->sum('amount');
 
-        $entries = $this->sales($distributor)
-            ->whereBetween('period', [$from->toDateString(), $to->toDateString()])
-            ->map(fn ($s) => [
-                'date' => CarbonImmutable::parse($s->period)->endOfMonth(),
-                'kind' => 'sale',
-                'what' => 'Invoice for '.CarbonImmutable::parse($s->period)->format('F Y'),
-                'detail' => $s->original_name,
-                'import_id' => $s->import_id,
-                'debit' => (float) $s->amount,
-                'credit' => 0.0,
-            ])
-            ->concat(Payment::where('distributor_id', $distributor->id)
-                ->whereBetween('paid_on', [$from->toDateString(), $to->toDateString()])->get()
-                ->map(fn (Payment $p) => [
-                    'date' => CarbonImmutable::parse($p->paid_on),
-                    'kind' => 'payment',
-                    'what' => 'Payment · '.$p->method->label(),
-                    'detail' => trim(($p->reference ? 'Ref '.$p->reference : '').($p->note ? ' · '.$p->note : ''), ' ·'),
-                    'payment_id' => $p->id,
-                    'debit' => 0.0,
-                    'credit' => $p->amount,
-                ]))
-            // Same day: the sale posts before the payment against it.
-            ->sortBy(fn ($e) => $e['date']->format('Ymd').($e['kind'] === 'sale' ? '0' : '1'))
-            ->values();
+        $invoices = $account->invoices(Invoice::query())->whereBetween('issued_on', [$from, $to])
+            ->with(['creditNoteFor:id,number', 'lines:id,invoice_id'])->get()
+            ->map(fn (Invoice $i) => [
+                'date' => CarbonImmutable::parse($i->issued_on),
+                'kind' => 'invoice',
+                'what' => $i->kind->label().' '.$i->number,
+                'detail' => trim(implode(' · ', array_filter([
+                    $i->creditNoteFor ? 'cancels '.$i->creditNoteFor->number : null,
+                    $i->kind !== InvoiceKind::CreditNote ? $i->lines->count().' '.str('product')->plural($i->lines->count()) : null,
+                    $i->reference ? 'Ref '.$i->reference : null,
+                    $i->cancel_reason && $i->isCreditNote() ? $i->cancel_reason : null,
+                ]))),
+                'invoice_id' => $i->id,
+                'debit' => $i->total > 0 ? $i->total : 0.0,
+                'credit' => $i->total < 0 ? -$i->total : 0.0,
+            ]);
+
+        $payments = $account->payments(Payment::query())->whereBetween('paid_on', [$from, $to])->get()
+            ->map(fn (Payment $p) => [
+                'date' => CarbonImmutable::parse($p->paid_on),
+                'kind' => 'payment',
+                'what' => 'Payment · '.$p->method->label(),
+                'detail' => trim(($p->reference ? 'Ref '.$p->reference : '').($p->note ? ' · '.$p->note : ''), ' ·'),
+                'payment_id' => $p->id,
+                'debit' => 0.0,
+                'credit' => $p->amount,
+            ]);
+
+        // Same day: invoices post before the payments against them.
+        $entries = $invoices->concat($payments)->sortBy(fn ($e) => $e['date']->format('Ymd').($e['kind'] === 'invoice' ? '0' : '1'))->values();
 
         $balance = round($opening, 2);
         $rows = $entries->map(function ($e) use (&$balance) {
@@ -105,33 +106,49 @@ class LedgerRepository
         ];
     }
 
-    /** What each distributor owes today. @return Collection<int, float> keyed by distributor id */
-    public function balances(): Collection
+    /** What each account owes today, keyed by account key ("d:5", "c:42"). @return Collection<string, float> */
+    public function balances(?array $allowed = null): Collection
     {
-        $sales = SaleLine::query()->join('imports', 'imports.id', '=', 'sale_lines.import_id')
-            ->where('imports.status', ImportStatus::Confirmed)
-            ->groupBy('sale_lines.distributor_id')->selectRaw('sale_lines.distributor_id, SUM('.self::INVOICE_TOTAL.') as amount')
-            ->pluck('amount', 'distributor_id');
-        $paid = Payment::groupBy('distributor_id')->selectRaw('distributor_id, SUM(amount) as amount')->pluck('amount', 'distributor_id');
+        $invoiced = $this->invoiceTotals();
+        $paid = $this->paymentTotals();
 
-        return Distributor::pluck('opening_balance', 'id')
-            ->map(fn ($opening, $id) => round((float) $opening + (float) ($sales[$id] ?? 0) - (float) ($paid[$id] ?? 0), 2));
+        return Account::all($allowed)->mapWithKeys(fn (Account $a) => [
+            $a->key() => round($a->openingBalance() + ($invoiced[$a->key()] ?? 0) - ($paid[$a->key()] ?? 0), 2),
+        ]);
     }
 
-    /** One row per confirmed import: its month and total Ex-FP value. */
-    private function sales(Distributor $distributor): Collection
+    /** When each account last paid, keyed by account key. */
+    public function lastPaid(): Collection
     {
-        // Plain rows (not models), so period stays a Y-m-d string that compares and sorts as text.
-        return DB::table('sale_lines')->join('imports', 'imports.id', '=', 'sale_lines.import_id')
-            ->where('sale_lines.distributor_id', $distributor->id)
-            ->where('imports.status', ImportStatus::Confirmed)
-            ->groupBy('sale_lines.import_id', 'sale_lines.period', 'imports.original_name')
-            ->selectRaw('sale_lines.import_id, sale_lines.period, imports.original_name, SUM('.self::INVOICE_TOTAL.') as amount')
-            ->get()
-            ->map(function ($row) {
-                $row->period = substr((string) $row->period, 0, 10);
-
-                return $row;
-            });
+        return Payment::groupBy('distributor_id', 'customer_id')->selectRaw('distributor_id, customer_id, MAX(paid_on) AS paid_on')->get()
+            ->mapWithKeys(fn ($r) => [$this->key((int) $r->distributor_id, $r->customer_id) => $r->paid_on]);
     }
+
+    /** @return array<string, float> invoice totals (invoices less returns and credit notes) per account key */
+    private function invoiceTotals(?callable $where = null): array
+    {
+        return Invoice::query()->when($where, $where)->groupBy('distributor_id', 'customer_id')
+            ->selectRaw('distributor_id, customer_id, SUM(total) AS amount')->toBase()->get()
+            ->groupBy(fn ($r) => $this->key((int) $r->distributor_id, $r->customer_id))
+            ->map(fn ($rows) => (float) $rows->sum('amount'))->all();
+    }
+
+    /** @return array<string, float> */
+    private function paymentTotals(?callable $where = null): array
+    {
+        return Payment::query()->when($where, $where)->groupBy('distributor_id', 'customer_id')
+            ->selectRaw('distributor_id, customer_id, SUM(amount) AS amount')->toBase()->get()
+            ->groupBy(fn ($r) => $this->key((int) $r->distributor_id, $r->customer_id))
+            ->map(fn ($rows) => (float) $rows->sum('amount'))->all();
+    }
+
+    /** A direct customer's entries are theirs; anything else of a distributor is the distributor's. */
+    private function key(int $distributorId, mixed $customerId): string
+    {
+        $this->directId ??= (int) (Distributor::where('is_direct', true)->value('id') ?? 0);
+
+        return $customerId && $distributorId === $this->directId ? 'c:'.$customerId : 'd:'.$distributorId;
+    }
+
+    private ?int $directId = null;
 }

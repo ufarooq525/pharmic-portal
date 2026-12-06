@@ -9,8 +9,8 @@ use App\Modules\Billing\Http\Requests\CancelInvoiceRequest;
 use App\Modules\Billing\Http\Requests\IssueInvoiceRequest;
 use App\Modules\Billing\Models\Invoice;
 use App\Modules\Billing\Repositories\InvoiceRepository;
-use App\Modules\Distribution\Repositories\CustomerRepository;
-use App\Modules\Distribution\Repositories\DistributorRepository;
+use App\Modules\Catalog\Repositories\ProductRepository;
+use App\Modules\Ledger\Support\Account;
 use App\Support\Period;
 use DomainException;
 use Illuminate\Http\RedirectResponse;
@@ -19,59 +19,49 @@ use Illuminate\View\View;
 
 class InvoiceController
 {
-    public function __construct(
-        private readonly InvoiceRepository $invoices,
-        private readonly DistributorRepository $distributors,
-        private readonly CustomerRepository $customers,
-    ) {}
+    public function __construct(private readonly InvoiceRepository $invoices) {}
 
-    public function index(Request $request): View
+    /** The new-invoice form, and the month's invoices, return invoices and credit notes. */
+    public function index(Request $request, ProductRepository $products): View
     {
         $period = Period::fromRequest($request);
         $allowed = $request->user()->visibleDistributorIds();
-        $distributors = $this->distributors->visible($allowed);
-        [$distributor, $customer] = $this->invoices->resolveBillTo((string) $request->query('to'), $distributors);
-        if ($customer && $request->filled('of') && $customer->distributor_id !== $request->integer('of')) {
-            [$distributor, $customer] = [null, null];   // another distributor was just picked: choose its customer next
-        }
-        $kind = InvoiceKind::issuableFrom($request->query('kind'));
-        // Who to bill: a distributor's whole account, or one customer (picked after choosing its distributor).
-        $bill = $customer || $request->query('bill') === 'customer' ? 'customer' : 'distributor';
-        $of = $customer ? $distributor : $distributors->firstWhere('id', $request->integer('of'));
-        $issued = $distributor ? $this->invoices->issuedFor($distributor, $customer, $period, $kind)?->load(['issuedBy:id,name', 'creditNote']) : null;
-        $lines = $issued ? $issued->lines->map->toArray()->all() : ($distributor ? $this->invoices->lines($distributor, $customer, $period, $kind) : []);
+        $accounts = Account::all($allowed);
+        $filter = Account::fromKey($request->query('account'), $allowed);
 
         return view('billing::index', [
             'period' => $period,
-            'distributors' => $distributors,
-            'customers' => $this->customers->boughtIn($period, $distributors->pluck('id')->all())->groupBy('distributor_id'),
-            'to' => (string) $request->query('to'),
-            'kind' => $kind,
-            'bill' => $bill,
-            'of' => $of,
-            'covered' => $distributor && ! $issued ? $this->invoices->overlapping($distributor, $customer, $period, $kind) : null,
-            'distributor' => $distributor,
-            'customer' => $customer,
-            'issued' => $issued,
-            'lines' => $lines,
-            'totals' => $issued ? $issued->only(['units', 'bonus', 'value', 'sales_tax', 'withholding_tax', 'total']) : $this->invoices->totals($lines),
-            'month' => $this->invoices->forMonth($period, $allowed),
+            'accounts' => $accounts,
+            'filter' => $filter,
+            'kind' => InvoiceKind::issuableFrom($request->query('kind')),
+            'products' => $products->withCurrentRate()->where('is_active', true)->values(),
+            'month' => $this->invoices->forMonth($period, $allowed, account: $filter),
+            'issued' => ($id = session('issued_invoice')) ? Invoice::with('lines')->find($id) : null,
             'canIssue' => $request->user()->can('invoices.issue'),
             'canCancel' => $request->user()->can('invoices.cancel'),
         ]);
     }
 
+    /** "Check figures" prices the lines without saving; "Issue" saves, numbers and posts it. */
     public function store(IssueInvoiceRequest $request, IssueInvoice $issue): RedirectResponse
     {
-        [$distributor, $customer] = $request->billTo();
+        $account = $request->account();
 
         try {
-            $invoice = $issue->handle($distributor, $customer, $request->period(), $request->user(), $request->kind());
+            if ($request->previewing()) {
+                $lines = $this->invoices->price($request->lines(), $request->invoiceDate(), $request->kind());
+
+                return back()->withInput()->with('invoice_preview', ['lines' => $lines, 'totals' => $this->invoices->totals($lines), 'to' => $account->name()]);
+            }
+
+            $invoice = $issue->handle($account, $request->invoiceDate(), $request->kind(), $request->lines(), $request->user(), $request->safe()->only(['reference', 'note']));
         } catch (DomainException $e) {
-            return back()->withErrors(['invoice' => $e->getMessage()]);
+            return back()->withInput()->withErrors(['invoice' => $e->getMessage()]);
         }
 
-        return back()->with('status', "{$invoice->kind->label()} {$invoice->number} is issued and locked. Corrections now go through a credit note.");
+        return redirect()->route('invoices.index', ['period' => $invoice->period->format('Y-m'), 'kind' => $invoice->kind->value])
+            ->with('issued_invoice', $invoice->id)
+            ->with('status', "{$invoice->kind->label()} {$invoice->number} is issued to {$account->name()}: ".fmt_rs($invoice->total).'. Stock and the ledger are updated.');
     }
 
     public function cancel(CancelInvoiceRequest $request, Invoice $invoice, CancelInvoice $cancel): RedirectResponse
@@ -82,7 +72,7 @@ class InvoiceController
             return back()->withErrors(['invoice' => $e->getMessage()]);
         }
 
-        return back()->with('status', "{$invoice->number} is cancelled. Credit note {$note->number} reverses it; you can now issue a new ".mb_strtolower($invoice->kind->label()).'.');
+        return back()->with('status', "{$invoice->number} is cancelled. Credit note {$note->number} reverses it in the ledger, and its stock movement is undone.");
     }
 
     /** A clean page to print or save as PDF. */
@@ -90,6 +80,6 @@ class InvoiceController
     {
         abort_unless($request->user()->canSeeDistributor($invoice->distributor_id), 403);
 
-        return view('billing::print', ['invoice' => $invoice->load(['lines', 'distributor', 'customer', 'issuedBy:id,name', 'creditNoteFor:id,number'])]);
+        return view('billing::print', ['invoice' => $invoice->load(['lines', 'distributor', 'customer', 'issuedBy:id,name', 'creditNoteFor:id,number', 'creditNote:id,number,credit_note_for_id'])]);
     }
 }

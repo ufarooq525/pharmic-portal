@@ -54,7 +54,7 @@
                         <a href="{{ route('imports.show', $currentImport) }}" class="btn btn-primary">{{ $currentImport->status === $confirmed ? 'Open the customer-wise data' : 'Review and confirm' }}</a>
                         <a href="{{ route('imports.file', $currentImport) }}" class="btn">Open the PDF</a>
                         @if ($currentImport->status === $confirmed && auth()->user()->can('imports.revert'))
-                            <form method="post" data-ajax action="{{ route('imports.reverse', $currentImport) }}" data-confirm="Revert {{ possessive($current->name) }} {{ $period->format('F') }} import and remove the file? Its sales come out, the units go back into stock and any invoice for the month is cancelled with a credit note.">
+                            <form method="post" data-ajax action="{{ route('imports.reverse', $currentImport) }}" data-confirm="Revert {{ possessive($current->name) }} {{ $period->format('F') }} import and remove the file? Its sales come out of reports and incentive. Invoices and stock are not affected.">
                                 @csrf
                                 <input type="hidden" name="remove_file" value="1">
                                 <button class="btn border-transparent bg-bad-soft text-bad" data-busy-label="Reverting…">Revert and remove</button>
@@ -127,7 +127,7 @@
 
                     <div class="flex flex-wrap items-end gap-3" data-upload-controls>
                         <button class="btn btn-primary" data-busy-label="Reading…">Read the file</button>
-                        <span class="text-[13px] text-muted">Up to 10 MB. Nothing changes stock or reports until it is confirmed.</span>
+                        <span class="text-[13px] text-muted">Up to 10 MB. Nothing changes reports until it is confirmed.</span>
                     </div>
                 </form>
             @elseif (! $canUpload && ! $currentImport)

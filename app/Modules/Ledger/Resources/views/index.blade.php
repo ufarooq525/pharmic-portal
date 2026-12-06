@@ -10,23 +10,37 @@
     $broughtForward = $entries && $entries->currentPage() > 1 ? $s['rows'][$entries->firstItem() - 2]['balance'] : null;
     $monthName = $period->format('F');
 @endphp
-<x-layouts.app title="Distributor ledger" description="Opening balance, invoices including both taxes, payments received and what each distributor still owes.">
-    <x-page-header title="Distributor ledger" sub="What each distributor owes today: confirmed monthly invoices (including both taxes) less payments received. Undoing an import takes its invoice back out." />
+<x-layouts.app title="Ledger" description="Each distributor's and direct customer's account: invoices, return invoices, credit notes and payments.">
+    <x-page-header title="Ledger" sub="What each distributor and direct customer owes today: invoices (including both taxes) less return invoices, credit notes and payments. Check a distributor’s statement against theirs at month end." />
 
     {{-- Today's position, plus what the chosen month added: a December payment shows when December is picked --}}
     <div class="grid grid-cols-[repeat(auto-fit,minmax(190px,1fr))] gap-3.5">
-        <x-kpi label="Outstanding today" :value="fmt_rs($distributors->sum(fn ($d) => $balances[$d->id] ?? 0))" :note="$distributors->filter(fn ($d) => ($balances[$d->id] ?? 0) > 0)->count().' of '.$distributors->count().' distributors owe'" />
-        <x-kpi :label="'Invoiced in '.$monthName" :value="fmt_rs($m->sum('invoiced'))" note="confirmed files, incl. both taxes" />
+        <x-kpi label="Outstanding today" :value="fmt_rs($accounts->sum(fn ($a) => $balances[$a->key()] ?? 0))" :note="$accounts->filter(fn ($a) => ($balances[$a->key()] ?? 0) > 0)->count().' of '.$accounts->count().' accounts owe'" />
+        <x-kpi :label="'Invoiced in '.$monthName" :value="fmt_rs($m->sum('invoiced'))" note="less returns, incl. both taxes" />
         <x-kpi :label="'Received in '.$monthName" :value="fmt_rs($m->sum('received'))" note="payments recorded" />
     </div>
 
     <div class="flex flex-wrap items-start gap-5">
-        <nav aria-label="Distributors" class="flex w-full max-w-[340px] flex-[1_1_300px] flex-col gap-1 rounded-[20px] bg-surface p-2.5 shadow-[var(--sky-shadow)]">
-            @foreach ($distributors as $d)
-                @php($due = $balances[$d->id] ?? 0)
-                <a href="{{ route('ledger.index', ['distributor' => $d->id, 'year' => $year, 'period' => $period->format('Y-m')]) }}" @if ($current?->id === $d->id) aria-current="page" @endif
-                   class="flex min-h-14 items-center justify-between gap-2.5 rounded-[14px] border-2 px-3 py-2.5 text-ink no-underline {{ $current?->id === $d->id ? 'border-accent bg-soft' : 'border-transparent hover:bg-sunk' }}">
-                    <span class="flex min-w-0 flex-col"><b class="font-bold">{{ $d->name }}</b><span class="text-[12px] text-muted">{{ $d->city }} · {{ isset($lastPaid[$d->id]) ? 'paid '.\Carbon\Carbon::parse($lastPaid[$d->id])->format('j M') : 'no payment yet' }}</span></span>
+        <nav aria-label="Accounts" class="flex w-full max-w-[340px] flex-[1_1_300px] flex-col gap-1 rounded-[20px] bg-surface p-2.5 shadow-[var(--sky-shadow)]">
+            @if ($accounts->count() > 8)
+                <form method="get" class="px-1 pb-1.5" aria-label="Open an account">
+                    <input type="hidden" name="period" value="{{ $period->format('Y-m') }}">
+                    <input type="hidden" name="year" value="{{ $year }}">
+                    <label for="acc-pick" class="sr-only">Open an account</label>
+                    <select id="acc-pick" name="account" class="field min-h-10 py-1.5" data-autosubmit data-search>
+                        <option value="">Find a distributor or customer…</option>
+                        @foreach ($accounts as $a)
+                            <option value="{{ $a->key() }}">{{ $a->name() }}{{ $a->isDirectCustomer() ? ' (direct)' : '' }}</option>
+                        @endforeach
+                    </select>
+                </form>
+            @endif
+            @foreach ($accounts as $d)
+                @php($due = $balances[$d->key()] ?? 0)
+                @php($isCurrent = $current?->key() === $d->key())
+                <a href="{{ route('ledger.index', ['account' => $d->key(), 'year' => $year, 'period' => $period->format('Y-m')]) }}" @if ($isCurrent) aria-current="page" @endif
+                   class="flex min-h-14 items-center justify-between gap-2.5 rounded-[14px] border-2 px-3 py-2.5 text-ink no-underline {{ $isCurrent ? 'border-accent bg-soft' : 'border-transparent hover:bg-sunk' }}">
+                    <span class="flex min-w-0 flex-col"><b class="font-bold">{{ $d->name() }}</b><span class="text-[12px] text-muted">{{ $d->sub() }} · {{ isset($lastPaid[$d->key()]) ? 'paid '.\Carbon\Carbon::parse($lastPaid[$d->key()])->format('j M') : 'no payment yet' }}</span></span>
                     @php($dueTone = $owed($due))
                     <x-chip :tone="$dueTone" class="num">{{ $due < 0 ? 'Advance ' : '' }}{{ fmt_num(abs($due)) }}</x-chip>
                 </a>
@@ -38,14 +52,14 @@
         @if ($current && $s)
             <div class="flex min-w-0 flex-[999_1_560px] flex-col gap-4">
                 <div class="flex flex-wrap items-end justify-between gap-3">
-                    <h2 class="m-0 text-[22px] font-extrabold tracking-[-0.015em]">{{ $current->name }} · {{ $year }}</h2>
+                    <h2 class="m-0 text-[22px] font-extrabold tracking-[-0.015em]">{{ $current->name() }} · {{ $year }}</h2>
                     <div class="flex flex-wrap items-center gap-2">
                         <nav class="tabs" aria-label="Year">
                             @foreach (range((int) now()->format('Y') - 2, (int) now()->format('Y')) as $y)
-                                <a href="{{ route('ledger.index', ['distributor' => $current->id, 'year' => $y, 'period' => $period->format('Y-m')]) }}" class="tab" @if ($y === $year) aria-current="page" @endif>{{ $y }}</a>
+                                <a href="{{ route('ledger.index', ['account' => $current->key(), 'year' => $y, 'period' => $period->format('Y-m')]) }}" class="tab" @if ($y === $year) aria-current="page" @endif>{{ $y }}</a>
                             @endforeach
                         </nav>
-                        <a href="{{ route('ledger.export', [$current, 'year' => $year]) }}" class="btn btn-sm"><x-icon name="download" :size="15" /> Statement (CSV)</a>
+                        <a href="{{ route('ledger.export', ['account' => $current->key(), 'year' => $year]) }}" class="btn btn-sm"><x-icon name="download" :size="15" /> Statement (CSV)</a>
                         @if ($canRecord)<a href="#pay-form" data-drawer="#pay-form" class="btn btn-primary btn-sm">+ Record payment</a>@endif
                     </div>
                 </div>
@@ -53,7 +67,7 @@
                 <div class="grid grid-cols-[repeat(auto-fit,minmax(150px,1fr))] gap-2.5">
                     <x-kpi label="Opening balance" :value="fmt_rs($s['opening'])" :note="'1 Jan '.$year" />
                     <x-kpi label="Invoiced (debit)" :value="fmt_rs($s['debit'])" note="incl. sales tax and WHT" />
-                    <x-kpi label="Payments (credit)" :value="fmt_rs($s['credit'])" />
+                    <x-kpi label="Credit" :value="fmt_rs($s['credit'])" note="returns, credit notes, payments" />
                     <x-kpi :label="$closingLabel" :value="fmt_rs(abs($s['closing']))" :note="$closingNote" />
                 </div>
 
@@ -81,8 +95,8 @@
                                 <tr>
                                     <td class="whitespace-nowrap text-muted tabular-nums">{{ $r['date']->format('j M') }}</td>
                                     <td>
-                                        @if ($r['kind'] === 'sale')
-                                            <a href="{{ route('imports.show', $r['import_id']) }}" class="font-semibold">{{ $r['what'] }}</a>
+                                        @if ($r['kind'] === 'invoice')
+                                            <a href="{{ route('invoices.print', $r['invoice_id']) }}" target="_blank" rel="noopener" class="font-semibold">{{ $r['what'] }}</a>
                                         @else
                                             <span class="font-semibold">{{ $r['what'] }}</span>
                                         @endif
@@ -116,15 +130,16 @@
                     </div>
                     {{ $entries->links() }}
                     @if (! $s['rows'])
-                        <x-empty>No confirmed sales or payments for {{ $current->name }} in {{ $year }} yet.</x-empty>
+                        <x-empty>No invoices or payments for {{ $current->name() }} in {{ $year }} yet.</x-empty>
                     @endif
                 </section>
 
                 @if ($canRecord)
                     <section id="pay-form" class="card" aria-labelledby="pay-h" data-drawer-source>
-                        <h2 id="pay-h" class="card-title">Record a payment from {{ $current->name }}</h2>
-                        <form method="post" action="{{ route('ledger.payments.store', $current) }}" class="grid gap-4 sm:grid-cols-[repeat(auto-fit,minmax(170px,1fr))]">
+                        <h2 id="pay-h" class="card-title">Record a payment from {{ $current->name() }}</h2>
+                        <form method="post" action="{{ route('ledger.payments.store') }}" class="grid gap-4 sm:grid-cols-[repeat(auto-fit,minmax(170px,1fr))]">
                             @csrf
+                            <input type="hidden" name="account" value="{{ $current->key() }}">
                             <div class="flex flex-col gap-1.5">
                                 <label for="p-date" class="label">Date received</label>
                                 <input id="p-date" name="paid_on" type="date" required max="{{ now()->toDateString() }}" value="{{ old('paid_on', now()->toDateString()) }}" class="field">

@@ -6,8 +6,67 @@
         return ['Inactive', 'bad'];
     };
 @endphp
-<x-layouts.app title="Customers" description="Customer register built from the distributors' monthly files.">
-    <x-page-header title="Customer register" sub="Built from each distributor’s monthly file. New customers are added on confirm; a customer missing from a month is kept and marked, never deleted." />
+<x-layouts.app title="Customers" description="Customer register: distributors' customers from their monthly files, and your own direct customers.">
+    <x-page-header title="Customer register" sub="Distributors’ customers come from their monthly files (added on confirm, never deleted). Direct customers are your own, added here and invoiced directly.">
+        @if ($canAddDirect && ! $addingDirect && ! $editingDirect)
+            <a href="{{ route('customers.index', ['add' => 'direct']) }}#direct-form" data-drawer="#direct-form" class="btn btn-primary"><x-icon name="plus" :size="16" /> Direct customer</a>
+        @endif
+    </x-page-header>
+
+    @if ($canAddDirect)
+        @php($dc = $editingDirect)
+        @php($dcReps = $dc ? $dc->medicalReps->pluck('id')->values() : collect())
+        <section id="direct-form" class="card" aria-labelledby="dc-h" @unless ($addingDirect || $dc) data-drawer-source @endunless>
+            <h2 id="dc-h" class="card-title">{{ $dc ? 'Edit '.$dc->name : 'Add a direct customer' }}</h2>
+            <p class="m-0 text-[13px] text-muted">Your own customer, invoiced directly rather than through a distributor. Their invoices count in reports and towards the rep’s incentive, and they have their own ledger.</p>
+            <form method="post" action="{{ $dc ? route('customers.direct.update', $dc) : route('customers.direct.store') }}" class="grid gap-4 sm:grid-cols-2">
+                @csrf
+                @if ($dc) @method('put') @endif
+                <div class="flex flex-col gap-1.5 sm:col-span-2">
+                    <label for="dc-name" class="label">Name</label>
+                    <input id="dc-name" name="name" required maxlength="255" value="{{ old('name', $dc?->name) }}" class="field" placeholder="e.g. Al Shifa Pharmacy">
+                </div>
+                <div class="flex flex-col gap-1.5">
+                    <label for="dc-area" class="label">Area / city</label>
+                    <input id="dc-area" name="area" maxlength="255" value="{{ old('area', $dc?->area) }}" class="field">
+                </div>
+                <div class="flex flex-col gap-1.5">
+                    <label for="dc-phone" class="label">Phone (for WhatsApp)</label>
+                    <input id="dc-phone" name="phone" maxlength="30" inputmode="tel" value="{{ old('phone', $dc?->phone) }}" class="field">
+                </div>
+                <div class="flex flex-col gap-1.5">
+                    <label for="dc-rep1" class="label">Medical rep</label>
+                    <select id="dc-rep1" name="rep_1" class="field">
+                        <option value="">No rep yet</option>
+                        @foreach ($reps as $r)
+                            <option value="{{ $r->id }}" @selected((int) old('rep_1', $dcReps[0] ?? 0) === $r->id)>{{ $r->name }} · {{ $r->territory->name }}</option>
+                        @endforeach
+                    </select>
+                </div>
+                <div class="flex flex-col gap-1.5">
+                    <label for="dc-rep2" class="label">Second rep, sharing 50/50 (optional)</label>
+                    <select id="dc-rep2" name="rep_2" class="field">
+                        <option value="">No second rep</option>
+                        @foreach ($reps as $r)
+                            <option value="{{ $r->id }}" @selected((int) old('rep_2', $dcReps[1] ?? 0) === $r->id)>{{ $r->name }} · {{ $r->territory->name }}</option>
+                        @endforeach
+                    </select>
+                </div>
+                <div class="flex flex-col gap-1.5">
+                    <label for="dc-code" class="label">Your customer code (optional)</label>
+                    <input id="dc-code" name="code" maxlength="30" value="{{ old('code', $dc?->code) }}" class="field">
+                </div>
+                <div class="flex gap-2 sm:col-span-2">
+                    <button class="btn btn-primary">{{ $dc ? 'Save' : 'Add customer' }}</button>
+                    @if ($addingDirect || $dc)
+                        <a href="{{ route('customers.index') }}" class="btn">Cancel</a>
+                    @else
+                        <button type="button" class="btn" data-drawer-close>Cancel</button>
+                    @endif
+                </div>
+            </form>
+        </section>
+    @endif
 
     <section class="card flex flex-col gap-4" aria-label="Customers" data-select-scope>
         <form method="get" class="flex flex-wrap items-end gap-3">
@@ -74,7 +133,12 @@
                     <tr>
                         @if ($canAssign)<td><label class="sr-only" for="pick-{{ $c->id }}">Tick {{ $c->name }}</label><input id="pick-{{ $c->id }}" type="checkbox" name="customers[]" value="{{ $c->id }}" form="bulk-reps" class="size-4 accent-[var(--sky-accent)]" data-select-row></td>@endif
                         <td><span class="block font-bold">{{ $c->name }}</span><span class="text-[12px] text-muted">{{ $c->code ? 'Code '.$c->code.' · ' : '' }}{{ $c->area ?: 'No area' }}</span></td>
-                        <td>{{ $c->distributor->name }}</td>
+                        <td>
+                            {{ $c->distributor->name }}
+                            @if ($canAddDirect && $c->distributor_id === $directId)
+                                <a href="{{ route('customers.index', ['edit_direct' => $c->id]) }}" class="block text-[12px]">Edit</a>
+                            @endif
+                        </td>
                         <td class="r">{{ $c->month_units !== null ? fmt_num($c->month_units) : '–' }}</td>
                         <td class="r">{{ $c->month_value !== null ? fmt_rs($c->month_value) : '–' }}</td>
                         <td class="whitespace-nowrap">{{ $c->last_seen->format('M Y') }}</td>
@@ -106,7 +170,7 @@
                         </td>
                     </tr>
                 @empty
-                    <tr><td colspan="{{ $canAssign ? 8 : 7 }}"><x-empty>No customers match. Customers appear here once a distributor file is confirmed.</x-empty></td></tr>
+                    <tr><td colspan="{{ $canAssign ? 8 : 7 }}"><x-empty>No customers match. Customers appear here once a distributor file is confirmed, or when you add a direct customer.</x-empty></td></tr>
                 @endforelse
                 </tbody>
             </table>

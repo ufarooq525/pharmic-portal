@@ -35,6 +35,8 @@
         'pencil' => '<path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4Z"/><path d="m13.5 6.5 4 4"/>',
         'eye' => '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/>',
         'plus' => '<path d="M12 5v14M5 12h14"/>',
+        'x' => '<path d="M6 6l12 12M18 6 6 18"/>',
+        'printer' => '<path d="M6 9V3h12v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M6 14h12v7H6z"/>',
         'refresh' =>'<path d="M20 11a8 8 0 0 0-14.7-4.3L3 9"/><path d="M3 4v5h5"/><path d="M4 13a8 8 0 0 0 14.7 4.3L21 15"/><path d="M21 20v-5h-5"/>',
         'file' =>'<path d="M14 3H6v18h12V7l-4-4Z"/><path d="M14 3v4h4"/>',
     ];
