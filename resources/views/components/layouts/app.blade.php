@@ -149,6 +149,13 @@
                     <a href="{{ route('account.show') }}" data-drawer="#password-form" class="btn btn-sm border-transparent bg-bad text-surface">Change password</a>
                 </div>
             @endif
+            @php($closedMonth = isset($period) ? \App\Modules\Sales\Support\MonthLock::find($period) : null)
+            @if ($closedMonth && ! request()->routeIs('dashboard'))
+                <div role="note" class="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-ok-soft px-4 py-3 font-semibold text-ok">
+                    <span>{{ $period->format('F Y') }} is closed, so its figures can’t be changed.</span>
+                    @can('months.close')<a href="{{ route('dashboard', ['period' => $period->format('Y-m')]) }}#month-lock" class="btn btn-sm">Reopen on the dashboard</a>@endcan
+                </div>
+            @endif
             <x-flash />
             {{ $slot }}
         </main>

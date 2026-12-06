@@ -3,6 +3,7 @@
 namespace App\Modules\Imports\Actions;
 
 use App\Modules\Billing\Enums\InvoiceKind;
+use App\Modules\Sales\Support\MonthLock;
 use App\Modules\Billing\Enums\InvoiceStatus;
 use App\Modules\Imports\Bonus\ImportBonus;
 use App\Modules\Imports\Enums\ImportStatus;
@@ -29,6 +30,7 @@ class ConfirmImport extends Action
 
     public function handle(Import $import, User $user): Import
     {
+        MonthLock::assertOpen($import->period, 'a file for it');
         if ($import->status !== ImportStatus::NeedsReview) {
             throw new DomainException($import->isConfirmed() ? 'This import is already confirmed.' : 'This import is blocked by a failed check.');
         }

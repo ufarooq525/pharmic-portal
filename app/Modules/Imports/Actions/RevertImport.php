@@ -3,6 +3,7 @@
 namespace App\Modules\Imports\Actions;
 
 use App\Models\User;
+use App\Modules\Sales\Support\MonthLock;
 use App\Modules\Billing\Actions\CancelInvoice;
 use App\Modules\Billing\Models\Invoice;
 use App\Modules\Billing\Repositories\InvoiceRepository;
@@ -34,6 +35,7 @@ class RevertImport extends Action
      */
     public function handle(Import $import, ?User $user = null, bool $log = true): array
     {
+        MonthLock::assertOpen($import->period, 'its files');
         $done = DB::transaction(function () use ($import, $user) {
             $period = CarbonImmutable::parse($import->period);
             $customerIds = SaleLine::where('import_id', $import->id)->distinct()->pluck('customer_id');

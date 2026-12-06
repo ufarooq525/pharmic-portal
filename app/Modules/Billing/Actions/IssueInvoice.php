@@ -3,6 +3,7 @@
 namespace App\Modules\Billing\Actions;
 
 use App\Models\User;
+use App\Modules\Sales\Support\MonthLock;
 use App\Modules\Billing\Enums\InvoiceKind;
 use App\Modules\Billing\Enums\InvoiceStatus;
 use App\Modules\Billing\Models\Invoice;
@@ -23,6 +24,7 @@ class IssueInvoice extends Action
 
     public function handle(Distributor $distributor, ?Customer $customer, CarbonImmutable $period, User $user, InvoiceKind $kind = InvoiceKind::Invoice): Invoice
     {
+        MonthLock::assertOpen($period, 'its invoices');
         if (! in_array($kind, InvoiceKind::issuable(), true)) {
             throw new DomainException('A credit note is made by cancelling an invoice, not issued on its own.');
         }

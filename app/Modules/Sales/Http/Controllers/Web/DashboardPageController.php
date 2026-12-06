@@ -7,6 +7,7 @@ use App\Modules\Distribution\Repositories\DistributorRepository;
 use App\Modules\Distribution\Repositories\MedicalRepRepository;
 use App\Modules\Sales\Http\Requests\ReportRequest;
 use App\Modules\Sales\Repositories\DashboardRepository;
+use App\Modules\Sales\Support\MonthLock;
 use Illuminate\View\View;
 
 class DashboardPageController
@@ -21,6 +22,7 @@ class DashboardPageController
         return view('sales::dashboard', ['period' => $period]
             + $dashboard->for($period, $scope, $request->filters())
             + ['money' => $dashboard->money($period, $scope, withPayroll: $user->can('payroll.view') && $scope === null)]
+            + ['closedMonth' => MonthLock::find($period), 'canClose' => $user->can('months.close')]
             + ['options' => [
                 'distributor' => ['All distributors', $distributors->visible($scope, ['id', 'name'])],
                 'rep' => ['All medical reps', $reps->all(['id', 'name'], orderBy: 'name')],

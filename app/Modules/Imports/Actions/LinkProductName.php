@@ -3,6 +3,7 @@
 namespace App\Modules\Imports\Actions;
 
 use App\Modules\Catalog\Models\Product;
+use App\Modules\Sales\Support\MonthLock;
 use App\Modules\Distribution\Models\ProductAlias;
 use App\Modules\Imports\Models\Import;
 use App\Support\Actions\Action;
@@ -16,6 +17,7 @@ class LinkProductName extends Action
 {
     public function handle(Import $import, string $nameInFile, Product $product): void
     {
+        MonthLock::assertOpen($import->period, 'this file');
         $this->transaction(function () use ($import, $nameInFile, $product) {
             $codes = $import->rows()->where('product_name', $nameInFile)->whereNotNull('product_code')->distinct()->pluck('product_code');
             // A name from the Sales & Stock report only: keep its item code, which the next report prints too.

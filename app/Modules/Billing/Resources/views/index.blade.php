@@ -7,11 +7,11 @@
     $docLower = mb_strtolower($docName);
 @endphp
 <x-layouts.app title="Invoices" description="Invoices for a distributor or a single customer from confirmed sales, with sales tax and withholding tax.">
-    <x-page-header title="Invoices" sub="Pick a distributor or any single customer. The invoice bills what was sold; the return invoice records what came back. Both fill in from confirmed sales." />
+    <x-page-header title="Invoices" sub="Bill a distributor’s whole account, or one customer. The invoice bills what was sold; the return invoice records what came back. Both fill in from confirmed sales." />
 
     <nav class="tabs" aria-label="Document">
         @foreach (\App\Modules\Billing\Enums\InvoiceKind::issuable() as $k)
-            <a href="{{ route('invoices.index', $q + array_filter(['to' => $to, 'kind' => $k->value])) }}" class="tab" @if ($kind === $k) aria-current="page" @endif>{{ $k->label() }}</a>
+            <a href="{{ route('invoices.index', $q + array_filter(['to' => $to, 'kind' => $k->value, 'bill' => $bill, 'of' => $of?->id])) }}" class="tab" @if ($kind === $k) aria-current="page" @endif>{{ $k->label() }}</a>
         @endforeach
     </nav>
 
@@ -19,26 +19,46 @@
         <x-keep-page-size />
         <input type="hidden" name="period" value="{{ $period->format('Y-m') }}">
         <input type="hidden" name="kind" value="{{ $kind->value }}">
-        <div class="flex min-w-0 flex-col gap-1.5 max-sm:w-full">
-            <label for="bill-to" class="label">Bill to</label>
-            <select id="bill-to" name="to" class="field w-auto min-w-0 max-sm:w-full sm:min-w-[320px]" data-autosubmit>
-                <option value="">Choose a distributor or customer…</option>
-                <optgroup label="Distributor accounts">
+        <input type="hidden" name="bill" value="{{ $bill }}">
+        <div class="flex flex-col gap-1.5">
+            <span class="label">Bill to</span>
+            <nav class="tabs p-0.5" aria-label="Bill a distributor or one customer">
+                <a href="{{ route('invoices.index', $q + ['kind' => $kind->value, 'bill' => 'distributor']) }}" class="tab py-[7px]" @if ($bill === 'distributor') aria-current="page" @endif>A distributor</a>
+                <a href="{{ route('invoices.index', $q + ['kind' => $kind->value, 'bill' => 'customer']) }}" class="tab py-[7px]" @if ($bill === 'customer') aria-current="page" @endif>One customer</a>
+            </nav>
+        </div>
+        @if ($bill === 'distributor')
+            <div class="flex min-w-0 flex-col gap-1.5 max-sm:w-full">
+                <label for="bill-to" class="label">Distributor</label>
+                <select id="bill-to" name="to" class="field w-auto min-w-0 max-sm:w-full sm:min-w-[300px]" data-autosubmit>
+                    <option value="">Choose a distributor…</option>
                     @foreach ($distributors as $d)
                         <option value="d:{{ $d->id }}" @selected($to === 'd:'.$d->id)>{{ $d->name }}, {{ $d->city }}</option>
                     @endforeach
-                </optgroup>
-                @foreach ($distributors as $d)
-                    @if ($customers->has($d->id))
-                        <optgroup label="Customers of {{ $d->name }}">
-                            @foreach ($customers[$d->id] as $c)
-                                <option value="c:{{ $c->id }}" @selected($to === 'c:'.$c->id)>{{ $c->name }}{{ $c->area ? ' · '.$c->area : '' }}</option>
-                            @endforeach
-                        </optgroup>
-                    @endif
-                @endforeach
-            </select>
-        </div>
+                </select>
+            </div>
+        @else
+            <div class="flex min-w-0 flex-col gap-1.5 max-sm:w-full">
+                <label for="bill-of" class="label">Customer of</label>
+                <select id="bill-of" name="of" class="field w-auto min-w-0 max-sm:w-full sm:min-w-[240px]" data-autosubmit>
+                    <option value="">Choose the distributor…</option>
+                    @foreach ($distributors as $d)
+                        <option value="{{ $d->id }}" @selected($of?->id === $d->id)>{{ $d->name }} ({{ $customers->get($d->id)?->count() ?? 0 }})</option>
+                    @endforeach
+                </select>
+            </div>
+            @if ($of)
+                <div class="flex min-w-0 flex-col gap-1.5 max-sm:w-full">
+                    <label for="bill-to" class="label">Customer</label>
+                    <select id="bill-to" name="to" class="field w-auto min-w-0 max-sm:w-full sm:min-w-[320px]" data-autosubmit>
+                        <option value="">{{ $customers->has($of->id) ? 'Choose a customer… (type to jump)' : 'No customer bought in '.$period->format('F Y') }}</option>
+                        @foreach ($customers->get($of->id, collect())->sortBy('name') as $c)
+                            <option value="c:{{ $c->id }}" @selected($to === 'c:'.$c->id)>{{ $c->name }}{{ $c->area ? ' · '.$c->area : '' }}</option>
+                        @endforeach
+                    </select>
+                </div>
+            @endif
+        @endif
         <noscript><button class="btn">Show</button></noscript>
     </form>
 

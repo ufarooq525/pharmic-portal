@@ -31,7 +31,13 @@ class InvoiceController
         $allowed = $request->user()->visibleDistributorIds();
         $distributors = $this->distributors->visible($allowed);
         [$distributor, $customer] = $this->invoices->resolveBillTo((string) $request->query('to'), $distributors);
+        if ($customer && $request->filled('of') && $customer->distributor_id !== $request->integer('of')) {
+            [$distributor, $customer] = [null, null];   // another distributor was just picked: choose its customer next
+        }
         $kind = InvoiceKind::issuableFrom($request->query('kind'));
+        // Who to bill: a distributor's whole account, or one customer (picked after choosing its distributor).
+        $bill = $customer || $request->query('bill') === 'customer' ? 'customer' : 'distributor';
+        $of = $customer ? $distributor : $distributors->firstWhere('id', $request->integer('of'));
         $issued = $distributor ? $this->invoices->issuedFor($distributor, $customer, $period, $kind)?->load(['issuedBy:id,name', 'creditNote']) : null;
         $lines = $issued ? $issued->lines->map->toArray()->all() : ($distributor ? $this->invoices->lines($distributor, $customer, $period, $kind) : []);
 
@@ -41,6 +47,8 @@ class InvoiceController
             'customers' => $this->customers->boughtIn($period, $distributors->pluck('id')->all())->groupBy('distributor_id'),
             'to' => (string) $request->query('to'),
             'kind' => $kind,
+            'bill' => $bill,
+            'of' => $of,
             'covered' => $distributor && ! $issued ? $this->invoices->overlapping($distributor, $customer, $period, $kind) : null,
             'distributor' => $distributor,
             'customer' => $customer,

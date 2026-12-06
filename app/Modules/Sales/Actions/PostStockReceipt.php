@@ -3,6 +3,7 @@
 namespace App\Modules\Sales\Actions;
 
 use App\Models\User;
+use App\Modules\Sales\Support\MonthLock;
 use App\Modules\Sales\Enums\StockMovementType;
 use App\Modules\Sales\Enums\StockReceiptStatus;
 use App\Modules\Sales\Models\StockReceipt;
@@ -23,6 +24,7 @@ class PostStockReceipt extends Action
         if ($lines === []) {
             throw new DomainException('Add at least one product with units.');
         }
+        MonthLock::assertOpen($header['received_on'], 'its stock');
 
         $receipt = DB::transaction(function () use ($header, $lines, $user, $file) {
             $receipt = StockReceipt::create($header + [

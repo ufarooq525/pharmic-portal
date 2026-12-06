@@ -3,6 +3,7 @@
 namespace App\Modules\Imports\Actions;
 
 use App\Modules\Imports\Models\Import;
+use App\Modules\Sales\Support\MonthLock;
 use App\Support\Actions\Action;
 use DomainException;
 use Illuminate\Support\Facades\Storage;
@@ -12,6 +13,7 @@ class DiscardImport extends Action
 {
     public function handle(Import $import): void
     {
+        MonthLock::assertOpen($import->period, 'its files');
         if ($import->isConfirmed()) {
             throw new DomainException('A confirmed import has to be reverted by the owner first.');
         }

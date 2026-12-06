@@ -5,6 +5,7 @@ namespace App\Modules\Payroll\Repositories;
 use App\Modules\Distribution\Models\MedicalRep;
 use App\Modules\Payroll\Models\PayrollAdjustment;
 use App\Modules\Sales\Models\SaleLine;
+use App\Modules\Sales\Support\MonthLock;
 use App\Support\Period;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
@@ -33,6 +34,10 @@ class PayrollRepository
     /** @return list<array<string, mixed>> */
     public function month(CarbonImmutable $period, ?int $repId = null): array
     {
+        if ($frozen = MonthLock::find($period)?->payroll) {
+            return $this->fromSnapshot($frozen, $repId);
+        }
+
         $incentive = $this->incentiveQuery($period)->when($repId, fn ($q) => $q->where('cmr.medical_rep_id', $repId))
             ->groupBy('cmr.medical_rep_id')
             ->selectRaw('cmr.medical_rep_id, SUM(sale_lines.incentive * cmr.share_percent / 100) AS incentive, SUM(sale_lines.value_exfp * cmr.share_percent / 100) AS sales')
@@ -60,6 +65,10 @@ class PayrollRepository
     /** Incentive by customer and product for one rep's payslip. */
     public function breakdown(CarbonImmutable $period, int $repId): array
     {
+        if ($frozen = MonthLock::find($period)?->payroll) {
+            return array_map(fn ($line) => (object) $line, $frozen['breakdown'][$repId] ?? []);
+        }
+
         return $this->incentiveQuery($period)->where('cmr.medical_rep_id', $repId)
             ->join('customers', 'customers.id', '=', 'sale_lines.customer_id')
             ->groupBy('customers.id', 'customers.name', 'customers.area', 'cmr.share_percent')
@@ -107,5 +116,30 @@ class PayrollRepository
             'noRepSales' => (float) (clone $noRep)->sum('value_exfp'),
             'noRepCustomers' => (clone $noRep)->distinct()->count('customer_id'),
         ];
+    }
+
+    /**
+     * Payroll as it stands now, to keep with a month when it is closed: every rep's row and payslip lines.
+     *
+     * @return array{rows: list<array<string, mixed>>, breakdown: array<int, list<array<string, mixed>>>}
+     */
+    public function snapshot(CarbonImmutable $period): array
+    {
+        $rows = $this->month($period);
+
+        return [
+            'rows' => array_map(fn ($r) => ['rep_id' => $r['rep']->id] + array_diff_key($r, ['rep' => true]), $rows),
+            'breakdown' => collect($rows)->mapWithKeys(fn ($r) => [$r['rep']->id => array_map(fn ($l) => (array) $l, $this->breakdown($period, $r['rep']->id))])->all(),
+        ];
+    }
+
+    /** A closed month's frozen rows, with today's rep records for names and territories. */
+    private function fromSnapshot(array $frozen, ?int $repId): array
+    {
+        $rows = collect($frozen['rows'] ?? [])->when($repId, fn ($c) => $c->where('rep_id', $repId));
+        $reps = MedicalRep::with('territory')->findMany($rows->pluck('rep_id'))->keyBy('id');
+
+        return $rows->filter(fn ($r) => $reps->has($r['rep_id']))
+            ->map(fn ($r) => ['rep' => $reps[$r['rep_id']]] + array_diff_key($r, ['rep_id' => true]))->values()->all();
     }
 }

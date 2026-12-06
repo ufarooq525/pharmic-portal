@@ -3,6 +3,7 @@
 namespace App\Modules\Payroll\Actions;
 
 use App\Modules\Distribution\Models\MedicalRep;
+use App\Modules\Sales\Support\MonthLock;
 use App\Modules\Payroll\Models\PayrollAdjustment;
 use App\Support\Actions\Action;
 use Carbon\CarbonImmutable;
@@ -12,6 +13,7 @@ class AdjustPayroll extends Action
 {
     public function handle(MedicalRep $rep, CarbonImmutable $period, float $allowance, float $deductions, ?string $note): PayrollAdjustment
     {
+        MonthLock::assertOpen($period, 'its payroll');
         $adjustment = PayrollAdjustment::updateOrCreate(
             ['medical_rep_id' => $rep->id, 'period' => $period->startOfMonth()->toDateString()],
             ['allowance' => $allowance, 'deductions' => $deductions, 'note' => $note],

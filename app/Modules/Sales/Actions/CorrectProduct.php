@@ -3,6 +3,7 @@
 namespace App\Modules\Sales\Actions;
 
 use App\Modules\Catalog\Models\Product;
+use App\Modules\Sales\Support\MonthLock;
 use App\Modules\Sales\Enums\StockMovementType;
 use App\Modules\Sales\Models\StockMovement;
 use App\Support\Actions\Action;
@@ -29,6 +30,8 @@ class CorrectProduct extends Action
             $product->update($details);
 
             if (array_key_exists('opening', $data)) {
+                // Starting stock flows into every month after it, so no closed month may follow it.
+                MonthLock::assertOpenFrom(StockMovement::where('product_id', $product->id)->where('type', StockMovementType::Opening)->min('moved_on') ?? $period, 'the starting stock');
                 // The first opening entry: the same one the Inventory row shows.
                 $opening = StockMovement::where('product_id', $product->id)->where('type', StockMovementType::Opening)->orderBy('id')->first();
                 $was = (float) ($opening->units ?? 0);

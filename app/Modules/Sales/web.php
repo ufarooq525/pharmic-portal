@@ -3,6 +3,7 @@
 use App\Modules\Sales\Enums\ReportType;
 use App\Modules\Sales\Http\Controllers\Web\DashboardPageController;
 use App\Modules\Sales\Http\Controllers\Web\InventoryController;
+use App\Modules\Sales\Http\Controllers\Web\MonthLockController;
 use App\Modules\Sales\Http\Controllers\Web\ReportController;
 use App\Modules\Sales\Http\Controllers\Web\StockReceiptController;
 use Illuminate\Support\Facades\Route;
@@ -26,4 +27,10 @@ Route::middleware('auth')->prefix('inventory/receipts')->name('inventory.receipt
     Route::get('template', 'template')->middleware('permission:stock.view')->name('template');
     Route::post('/', 'store')->middleware('permission:stock.receive')->name('store');
     Route::post('{receipt}/revert', 'revert')->middleware('permission:stock.revert')->name('revert');
+});
+
+// Month end: closing a month locks everything that would change its figures; reopening needs a reason.
+Route::middleware(['auth', 'permission:months.close'])->prefix('months/{month}')->where(['month' => '\d{4}-\d{2}'])->name('months.')->controller(MonthLockController::class)->group(function () {
+    Route::post('close', 'close')->name('close');
+    Route::post('reopen', 'reopen')->name('reopen');
 });

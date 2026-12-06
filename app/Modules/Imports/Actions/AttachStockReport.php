@@ -3,6 +3,7 @@
 namespace App\Modules\Imports\Actions;
 
 use App\Modules\Imports\Models\Import;
+use App\Modules\Sales\Support\MonthLock;
 use App\Modules\Imports\Parsers\StockReportParser;
 use App\Support\Actions\Action;
 use Carbon\CarbonImmutable;
@@ -22,6 +23,7 @@ class AttachStockReport extends Action
 
     public function handle(Import $import, UploadedFile $file): Import
     {
+        MonthLock::assertOpen($import->period, 'this file');
         if ($import->isConfirmed()) {
             throw new DomainException('This import is already confirmed. Revert it first to change its Sales & Stock report.');
         }

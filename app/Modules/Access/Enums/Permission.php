@@ -14,6 +14,7 @@ enum Permission: string
     use HasOptions;
 
     case DashboardView = 'dashboard.view';
+    case MonthsClose = 'months.close';
 
     case ImportsView = 'imports.view';
     case ImportsUpload = 'imports.upload';
@@ -55,6 +56,7 @@ enum Permission: string
     {
         return match ($this) {
             self::DashboardView => 'View dashboard and reports',
+            self::MonthsClose => 'Close and reopen months',
             self::ImportsView => 'View imports',
             self::ImportsUpload => 'Upload, check and discard files',
             self::ImportsConfirm => 'Confirm an import',
@@ -88,6 +90,7 @@ enum Permission: string
     public function hint(): ?string
     {
         return match ($this) {
+            self::MonthsClose => 'A closed month’s imports, stock, invoices, payments and payroll can’t be changed until it is reopened.',
             self::ImportsUpload => 'Includes linking product names while reviewing a file.',
             self::ImportsConfirm => 'Posts the file’s sales to stock and customers.',
             self::StockView => 'Includes downloading the stock-file template.',
@@ -101,6 +104,7 @@ enum Permission: string
     {
         return match (explode('.', $this->value)[0]) {
             'dashboard' => 'Dashboard & reports',
+            'months' => 'Month end',
             'imports' => 'Imports',
             'customers' => 'Customers',
             'distributors' => 'Distributors',
@@ -120,6 +124,7 @@ enum Permission: string
         return match ($this) {
             self::ImportsUpload, self::ImportsConfirm, self::ImportsRevert => self::ImportsView,
             self::CustomersAssign => self::CustomersView,
+            self::MonthsClose => self::DashboardView,
             self::DistributorsEdit, self::DistributorsUnlink => self::DistributorsView,
             self::RepsEdit => self::RepsView,
             self::ProductsRates => self::ProductsView,

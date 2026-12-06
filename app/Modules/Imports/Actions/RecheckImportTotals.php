@@ -3,6 +3,7 @@
 namespace App\Modules\Imports\Actions;
 
 use App\Modules\Catalog\Models\Product;
+use App\Modules\Sales\Support\MonthLock;
 use App\Modules\Imports\Enums\ImportStatus;
 use Carbon\CarbonImmutable;
 use App\Modules\Imports\Models\Import;
@@ -58,6 +59,7 @@ class RecheckImportTotals extends Action
     /** Corrections are made before confirming; a confirmed file is reverted first. */
     public static function ensureEditable(Import $import): void
     {
+        MonthLock::assertOpen($import->period, 'this file');
         if ($import->isConfirmed()) {
             throw new DomainException('This file is already confirmed. Revert it first to correct what was read, then confirm it again.');
         }

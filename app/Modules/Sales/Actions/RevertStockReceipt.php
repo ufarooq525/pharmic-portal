@@ -3,6 +3,7 @@
 namespace App\Modules\Sales\Actions;
 
 use App\Models\User;
+use App\Modules\Sales\Support\MonthLock;
 use App\Modules\Sales\Enums\StockReceiptStatus;
 use App\Modules\Sales\Models\StockReceipt;
 use App\Modules\Sales\Repositories\StockReceiptRepository;
@@ -20,6 +21,7 @@ class RevertStockReceipt extends Action
         if (! $receipt->isPosted()) {
             throw new DomainException('This receipt is already reverted.');
         }
+        MonthLock::assertOpen($receipt->received_on, 'its stock');
 
         DB::transaction(function () use ($receipt, $user) {
             $short = [];

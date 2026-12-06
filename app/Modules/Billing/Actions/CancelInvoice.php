@@ -3,6 +3,7 @@
 namespace App\Modules\Billing\Actions;
 
 use App\Models\User;
+use App\Modules\Sales\Support\MonthLock;
 use App\Modules\Billing\Enums\InvoiceKind;
 use App\Modules\Billing\Enums\InvoiceStatus;
 use App\Modules\Billing\Models\Invoice;
@@ -20,6 +21,7 @@ class CancelInvoice extends Action
 
     public function handle(Invoice $invoice, string $reason, User $user): Invoice
     {
+        MonthLock::assertOpen($invoice->period, 'its invoices');
         if ($invoice->isCreditNote() || $invoice->status !== InvoiceStatus::Issued) {
             throw new DomainException('Only an issued invoice can be cancelled.');
         }

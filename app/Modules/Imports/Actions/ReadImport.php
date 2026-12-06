@@ -3,6 +3,7 @@
 namespace App\Modules\Imports\Actions;
 
 use App\Modules\Imports\Enums\ImportStatus;
+use App\Modules\Sales\Support\MonthLock;
 use App\Modules\Imports\Enums\ReportLayout;
 use App\Models\User;
 use App\Modules\Distribution\Models\Distributor;
@@ -22,6 +23,7 @@ class ReadImport extends Action
 
     public function handle(Distributor $distributor, CarbonImmutable $period, UploadedFile $file, User $user): Import
     {
+        MonthLock::assertOpen($period, 'its files');
         $path = $file->store('imports/'.$period->format('Y-m'));
         $parsed = $this->reader->read(Storage::path($path));
         $checks = $this->checks($parsed, $distributor, $period);
