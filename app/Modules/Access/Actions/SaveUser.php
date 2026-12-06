@@ -39,6 +39,7 @@ class SaveUser extends Action
         $extras = ($role === null || $role->is_owner) ? [] : array_values(array_diff(Permission::normalise([...$roleValues, ...$extras]), $roleValues));
 
         $this->guard->assertCanManagePerson($actor, $user, $role);
+        $this->guard->assertScopeWithin($actor, $attributes['distributor_ids'], $type === LoginType::Staff);
         if ($role && $user?->role_id !== $role->id) {
             $this->guard->assertCanGrant($actor, $roleValues);
         }

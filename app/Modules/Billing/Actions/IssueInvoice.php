@@ -13,26 +13,43 @@ use App\Support\Actions\Action;
 use Carbon\CarbonImmutable;
 use DomainException;
 
-/** Freezes a month's confirmed sales for a distributor or one customer into a numbered invoice. */
+/**
+ * Freezes a month's confirmed sales for a distributor or one customer into a numbered document:
+ * an invoice for what was sold, or a return invoice for what came back.
+ */
 class IssueInvoice extends Action
 {
     public function __construct(private readonly InvoiceRepository $invoices) {}
 
-    public function handle(Distributor $distributor, ?Customer $customer, CarbonImmutable $period, User $user): Invoice
+    public function handle(Distributor $distributor, ?Customer $customer, CarbonImmutable $period, User $user, InvoiceKind $kind = InvoiceKind::Invoice): Invoice
     {
-        $lines = $this->invoices->lines($distributor, $customer, $period);
-        if ($lines === []) {
-            throw new DomainException('There are no confirmed sales to invoice for '.$period->format('F Y').'.');
+        if (! in_array($kind, InvoiceKind::issuable(), true)) {
+            throw new DomainException('A credit note is made by cancelling an invoice, not issued on its own.');
         }
 
-        $invoice = $this->transaction(function () use ($distributor, $customer, $period, $user, $lines) {
-            if ($this->invoices->issuedFor($distributor, $customer, $period)) {
-                throw new DomainException('An invoice for this account and month is already issued. Cancel it with a credit note first.');
+        $lines = $this->invoices->lines($distributor, $customer, $period, $kind);
+        if ($lines === []) {
+            throw new DomainException($kind === InvoiceKind::ReturnInvoice
+                ? 'There are no returns to put on a return invoice for '.$period->format('F Y').'.'
+                : 'There are no confirmed sales to invoice for '.$period->format('F Y').'.');
+        }
+
+        $invoice = $this->transaction(function () use ($distributor, $customer, $period, $user, $lines, $kind) {
+            // One issue at a time per distributor, so two clicks cannot both pass the check below.
+            Distributor::whereKey($distributor->id)->lockForUpdate()->first();
+
+            if ($existing = $this->invoices->overlapping($distributor, $customer, $period, $kind)) {
+                $what = mb_strtolower($kind->label());
+                throw new DomainException(match (true) {
+                    $existing->customer_id === null && $customer !== null => "{$existing->number} already covers every customer of {$distributor->name} for {$period->format('F Y')}. Cancel it with a credit note before issuing a {$what} for one customer.",
+                    $existing->customer_id !== null && $customer === null => "{$existing->number} is already issued to {$existing->customer->name}, so a distributor-wide {$what} would bill those sales twice. Cancel the customer {$what}s first, or keep issuing per customer.",
+                    default => "A {$what} for this account and month is already issued ({$existing->number}). Cancel it with a credit note first.",
+                });
             }
 
             $invoice = $this->invoices->create($this->invoices->totals($lines) + [
-                'number' => $this->invoices->nextNumber(InvoiceKind::Invoice, $period),
-                'kind' => InvoiceKind::Invoice,
+                'number' => $this->invoices->nextNumber($kind, $period),
+                'kind' => $kind,
                 'distributor_id' => $distributor->id,
                 'customer_id' => $customer?->id,
                 'period' => $period->startOfMonth(),
@@ -45,7 +62,7 @@ class IssueInvoice extends Action
             return $invoice;
         });
 
-        $this->log('Issued invoice', "{$invoice->number} to {$invoice->billTo()}, ".fmt_rs($invoice->total));
+        $this->log('Issued '.mb_strtolower($kind->label()), "{$invoice->number} to {$invoice->billTo()}, ".fmt_rs($invoice->total));
 
         return $invoice;
     }

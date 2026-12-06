@@ -37,6 +37,9 @@ class Navigation
         ],
     ];
 
+    /** Pages that cover every distributor at once (see EnsureAllDistributors): hidden from users limited to some. */
+    private const ALL_DISTRIBUTORS = ['payroll.index', 'activity.index'];
+
     /**
      * Pages with tabs, in order: [key, route, label, permission]. The sidebar item opens the first tab
      * the person can see, and shows only if they can see at least one.
@@ -65,7 +68,7 @@ class Navigation
             foreach ($items as [$route, $label, $patterns, $permission, $badge]) {
                 if (str_starts_with($route, 'tabs:')) {
                     $route = self::tabs(substr($route, 5), $user)[0][1] ?? null;
-                } elseif (! $user->hasPermission($permission)) {
+                } elseif (! $user->hasPermission($permission) || (in_array($route, self::ALL_DISTRIBUTORS, true) && $user->visibleDistributorIds() !== null)) {
                     $route = null;
                 }
                 if ($route) {

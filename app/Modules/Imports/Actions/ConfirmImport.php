@@ -10,6 +10,7 @@ use App\Modules\Sales\Enums\StockMovementType;
 use App\Models\User;
 use App\Modules\Catalog\Models\Product;
 use App\Modules\Distribution\Models\Customer;
+use App\Modules\Distribution\Models\Distributor;
 use App\Modules\Imports\Models\Import;
 use App\Modules\Sales\Models\SaleLine;
 use App\Modules\Sales\Models\StockMovement;
@@ -37,6 +38,12 @@ class ConfirmImport extends Action
         }
 
         $confirmed = DB::transaction(function () use ($import, $user) {
+            // Two confirms at the same moment (double click, two tabs, web and API) must not post twice:
+            // lock the distributor (one month-file posts at a time) and the import, then check again.
+            Distributor::whereKey($import->distributor_id)->lockForUpdate()->first();
+            if (Import::whereKey($import->id)->lockForUpdate()->first(['id', 'status'])?->status !== ImportStatus::NeedsReview) {
+                throw new DomainException('This import was just confirmed by someone else. Refresh the page.');
+            }
             $period = CarbonImmutable::parse($import->period);
 
             // Re-importing a month replaces the earlier confirmed file; it never doubles it.

@@ -1,7 +1,8 @@
 @php
     $lines = $invoice->lines->map->toArray()->all();
     $totals = $invoice->only(['units', 'bonus', 'value', 'sales_tax', 'withholding_tax', 'total']);
-    $title = ($invoice->isCreditNote() ? 'Credit note ' : 'Invoice ').$invoice->number;
+    $title = $invoice->kind->label().' '.$invoice->number;
+    $isReturn = $invoice->kind === \App\Modules\Billing\Enums\InvoiceKind::ReturnInvoice;
 @endphp
 <!doctype html>
 <html lang="en" data-theme="light">
@@ -27,7 +28,7 @@
                 @endforeach
             </div>
             <div class="flex flex-col items-end gap-1 text-right">
-                <span class="label">{{ $invoice->isCreditNote() ? 'Credit note' : 'Invoice' }}{{ $invoice->status === \App\Modules\Billing\Enums\InvoiceStatus::Cancelled ? ' · Cancelled' : '' }}</span>
+                <span class="label">{{ $invoice->kind->label() }}{{ $invoice->status === \App\Modules\Billing\Enums\InvoiceStatus::Cancelled ? ' · Cancelled' : '' }}</span>
                 <span class="num text-[22px] font-extrabold">{{ $invoice->number }}</span>
                 <span class="text-muted">Issued {{ $invoice->issued_at?->format('j M Y') }}</span>
             </div>
@@ -42,7 +43,7 @@
         </dl>
         @include('billing::_lines')
         <div class="flex justify-end text-[22px] font-extrabold">Total {{ fmt_rs($invoice->total) }}</div>
-        <p class="m-0 text-[12px] text-muted">Bonus units are at zero value. Returns reduce the invoice. Sales tax and withholding tax are worked out per product at the rate in force for {{ $invoice->period->format('F Y') }}.</p>
+        <p class="m-0 text-[12px] text-muted">{{ $isReturn ? 'Goods returned, at the rate they were sold for; the amounts reduce what is owed.' : 'Bonus units are at zero value. Returns are on a separate return invoice.' }} Sales tax and withholding tax are worked out per product at the rate in force for {{ $invoice->period->format('F Y') }}.</p>
     </main>
 </body>
 </html>

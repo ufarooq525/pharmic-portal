@@ -24,7 +24,7 @@ Route::middleware(['auth', 'permission:users.manage'])->prefix('users')->name('u
     Route::delete('roles/{role}', [RoleController::class, 'destroy'])->name('roles.destroy');
 });
 
-Route::get('activity', ActivityController::class)->middleware(['auth', 'permission:activity.view'])->name('activity.index');
+Route::get('activity', ActivityController::class)->middleware(['auth', 'permission:activity.view', 'all-distributors'])->name('activity.index');
 
 Route::middleware('auth')->prefix('account')->name('account.')->controller(AccountController::class)->group(function () {
     Route::get('/', 'show')->name('show');

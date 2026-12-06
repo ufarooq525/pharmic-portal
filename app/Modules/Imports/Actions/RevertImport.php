@@ -26,7 +26,7 @@ class RevertImport extends Action
      * Undo a confirmed import cleanly, all or nothing:
      *  - its sale lines and stock movements are removed (sold and bonus units go back into stock);
      *  - any invoice already issued for that distributor and month is cancelled with a credit note;
-     *  - customers this file added, that have no other sales or invoices, leave the register again;
+     *  - customers this file added, that have no other sales, invoices or rep, leave the register again;
      *  - every other customer's "last seen" month is worked out again from their remaining sales.
      * The import goes back to review, so it can be fixed and confirmed again, or discarded.
      *
@@ -52,12 +52,13 @@ class RevertImport extends Action
             // Two grouped queries for all the file's customers, not two per customer.
             $lastSales = SaleLine::whereIn('customer_id', $customerIds)->groupBy('customer_id')->selectRaw('customer_id, MAX(period) AS last')->pluck('last', 'customer_id');
             $invoiced = Invoice::whereIn('customer_id', $customerIds)->distinct()->pluck('customer_id')->flip();
+            // A customer someone already gave a rep keeps its place, so re-confirming the month keeps the rep and the incentive.
+            $withRep = DB::table('customer_medical_rep')->whereIn('customer_id', $customerIds)->distinct()->pluck('customer_id')->flip();
 
             $removed = 0;
             foreach (Customer::whereIn('id', $customerIds)->get() as $customer) {
                 $lastSale = $lastSales[$customer->id] ?? null;
-                if ($lastSale === null && $customer->first_seen->isSameMonth($period) && ! $invoiced->has($customer->id)) {
-                    $customer->medicalReps()->detach();
+                if ($lastSale === null && $customer->first_seen->isSameMonth($period) && ! $invoiced->has($customer->id) && ! $withRep->has($customer->id)) {
                     $customer->delete();
                     $removed++;
                 } else {

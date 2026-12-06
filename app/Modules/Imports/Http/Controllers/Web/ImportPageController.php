@@ -25,8 +25,7 @@ use App\Modules\Imports\Http\Requests\RevertImportRequest;
 use App\Modules\Imports\Http\Requests\StoreImportRequest;
 use App\Modules\Imports\Http\Resources\ImportReadResource;
 use App\Modules\Imports\Models\Import;
-use App\Modules\Imports\Parsers\CustomerRegion;
-use App\Modules\Imports\Parsers\PdfText;
+use App\Modules\Imports\Repositories\ImportPdfRepository;
 use App\Modules\Imports\Repositories\ImportRepository;
 use App\Modules\Imports\Repositories\ImportReviewRepository;
 use App\Support\Period;
@@ -35,7 +34,6 @@ use DomainException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\View\View;
 use RuntimeException;
@@ -43,7 +41,7 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class ImportPageController
 {
-    public function __construct(private readonly ImportRepository $imports) {}
+    public function __construct(private readonly ImportRepository $imports, private readonly ImportPdfRepository $pdf) {}
 
     /** "Import review" in the menu: opens the next file of the month that still needs someone. */
     public function review(Request $request): RedirectResponse
@@ -315,14 +313,14 @@ class ImportPageController
         $canEdit = $request->user()->can('imports.upload') && ! $import->isConfirmed();
         $hasFile = Storage::exists($import->file_path);
         // The page its lines were read from; files read before pages were recorded fall back to a text search.
-        $page = collect($customer['lines'])->pluck('source_page')->filter()->min() ?? ($hasFile ? $this->pageOf($import, $import->customers[$index]['original'] ?? $customer) : null);
+        $page = collect($customer['lines'])->pluck('source_page')->filter()->min() ?? ($hasFile ? $this->pdf->pageOf($import, $import->customers[$index]['original'] ?? $customer) : null);
 
         return view('imports::customer', [
             'import' => $import,
             'customer' => $customer,
             'page' => $page,
             'hasFile' => $hasFile,
-            'bands' => $hasFile && $page ? count($this->bandsOf($import, $index, $page)) : 0,
+            'bands' => $hasFile && $page ? count($this->pdf->bandsOf($import, $index, $page)) : 0,
             'reps' => $customer['customer_id'] && $request->user()->can('customers.assign') ? $reps->withTerritory(activeOnly: true) : null,
             // Correcting what was read: only before confirming, by those who may upload.
             'canEdit' => $canEdit,
@@ -336,41 +334,9 @@ class ImportPageController
     {
         $this->guard($request, $import);
         abort_unless(Storage::exists($import->file_path) && isset($import->customers[$index]), 404);
-        $page = (int) $request->query('page', 1);
-        $box = $this->bandsOf($import, $index, $page)[$band] ?? abort(404);
-
-        try {
-            $png = PdfText::renderBand(Storage::path($import->file_path), $page, $box['x0'], $box['top'], $box['x1'], $box['bottom']);
-        } catch (RuntimeException) {
-            abort(404);
-        }
+        $png = $this->pdf->bandImage($import, $index, (int) $request->query('page', 1), $band) ?? abort(404);
 
         return response($png, 200, ['Content-Type' => 'image/png', 'Cache-Control' => 'private, max-age=600']);
-    }
-
-    /** Where the customer sits on its page; read once per file and customer, kept for a day. */
-    private function bandsOf(Import $import, int $index, int $page): array
-    {
-        $key = "import:{$import->id}:customer:{$index}:p{$page}:bands";
-        if (Cache::has($key)) {
-            return Cache::get($key);
-        }
-
-        // Found by how the PDF prints them: a corrected customer by what was read.
-        $all = collect($import->customers)->map(fn ($c) => ['name' => ($c['original'] ?? $c)['name'], 'code' => ($c['original'] ?? $c)['code'] ?? null]);
-        $me = $all[$index];
-        try {
-            $bands = CustomerRegion::bands(Storage::path($import->file_path), $page, $import->layout->value, $me['name'], $me['code'], $all->forget($index)->values()->all());
-        } catch (RuntimeException) {
-            return [];   // not kept: a file that couldn't be read is tried again next time
-        }
-
-        // Only a found customer is kept, so a later fix (or a missing binary installed) shows straight away.
-        if ($bands !== []) {
-            Cache::put($key, $bands, now()->addDay());
-        }
-
-        return $bands;
     }
 
     /** The PDF shown inside the page (the drawer); only this site may frame it. */
@@ -384,33 +350,6 @@ class ImportPageController
             'X-Frame-Options' => 'SAMEORIGIN',
             'Cache-Control' => 'private, max-age=600',
         ], 'inline');
-    }
-
-    /**
-     * The page a customer appears on (by its code, otherwise its name), or null. The page text is read
-     * once per file and kept for a day; a file that can't be read just opens on page 1.
-     */
-    private function pageOf(Import $import, array $customer): ?int
-    {
-        $normal = fn (string $s) => preg_replace('/\s+/', ' ', mb_strtolower($s));
-        $pages = Cache::remember("import:{$import->id}:pages", now()->addDay(), function () use ($import, $normal) {
-            try {
-                return Storage::exists($import->file_path) ? array_map($normal, PdfText::pages(Storage::path($import->file_path))) : [];
-            } catch (RuntimeException) {
-                return [];
-            }
-        });
-
-        foreach (array_filter([$customer['code'] ?? null, $customer['name'] ?? null]) as $needle) {
-            $needle = $normal((string) $needle);
-            foreach ($pages as $i => $text) {
-                if ($needle !== '' && preg_match('/(?<![\p{L}\d])'.preg_quote($needle, '/').'(?![\p{L}\d])/u', $text)) {
-                    return $i + 1;
-                }
-            }
-        }
-
-        return null;
     }
 
     /** A user limited to some distributors cannot open another distributor's file. */

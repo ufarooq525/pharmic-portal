@@ -78,8 +78,8 @@ class DashboardRepository
         $this->scope = $scope;
         $this->filters = array_merge($this->filters, array_intersect_key($filters, $this->filters));
 
-        // Cached per month, scope and filters; any upload, confirm or stock change produces a new key.
-        $stamp = implode('|', [Import::max('updated_at'), DB::table('stock_movements')->max('id'), DB::table('customer_medical_rep')->max('updated_at'), json_encode($scope), json_encode($this->filters)]);
+        // Cached per month, scope and filters; any upload, confirm or stock change (new or edited) produces a new key.
+        $stamp = implode('|', [Import::max('updated_at'), json_encode(DB::table('stock_movements')->selectRaw('MAX(id) AS id, MAX(updated_at) AS at')->first()), DB::table('customer_medical_rep')->max('updated_at'), json_encode($scope), json_encode($this->filters)]);
 
         return Cache::remember('dashboard:'.$period->format('Y-m').':'.md5($stamp), now()->addMinutes(10), fn () => $this->build($period));
     }

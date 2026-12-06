@@ -22,6 +22,7 @@ class ModuleServiceProvider extends ServiceProvider
     {
         $router->aliasMiddleware('permission', EnsurePermission::class);
         $router->aliasMiddleware('home', SendToHomePage::class);
+        $router->aliasMiddleware('all-distributors', \App\Modules\Access\Http\Middleware\EnsureAllDistributors::class);
 
         foreach (glob(app_path('Modules/*'), GLOB_ONLYDIR) as $module) {
             $name = Str::kebab(basename($module));

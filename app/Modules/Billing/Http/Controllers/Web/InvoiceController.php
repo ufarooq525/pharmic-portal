@@ -4,6 +4,7 @@ namespace App\Modules\Billing\Http\Controllers\Web;
 
 use App\Modules\Billing\Actions\CancelInvoice;
 use App\Modules\Billing\Actions\IssueInvoice;
+use App\Modules\Billing\Enums\InvoiceKind;
 use App\Modules\Billing\Http\Requests\CancelInvoiceRequest;
 use App\Modules\Billing\Http\Requests\IssueInvoiceRequest;
 use App\Modules\Billing\Models\Invoice;
@@ -30,14 +31,17 @@ class InvoiceController
         $allowed = $request->user()->visibleDistributorIds();
         $distributors = $this->distributors->visible($allowed);
         [$distributor, $customer] = $this->invoices->resolveBillTo((string) $request->query('to'), $distributors);
-        $issued = $distributor ? $this->invoices->issuedFor($distributor, $customer, $period)?->load(['issuedBy:id,name', 'creditNote']) : null;
-        $lines = $issued ? $issued->lines->map->toArray()->all() : ($distributor ? $this->invoices->lines($distributor, $customer, $period) : []);
+        $kind = InvoiceKind::issuableFrom($request->query('kind'));
+        $issued = $distributor ? $this->invoices->issuedFor($distributor, $customer, $period, $kind)?->load(['issuedBy:id,name', 'creditNote']) : null;
+        $lines = $issued ? $issued->lines->map->toArray()->all() : ($distributor ? $this->invoices->lines($distributor, $customer, $period, $kind) : []);
 
         return view('billing::index', [
             'period' => $period,
             'distributors' => $distributors,
             'customers' => $this->customers->boughtIn($period, $distributors->pluck('id')->all())->groupBy('distributor_id'),
             'to' => (string) $request->query('to'),
+            'kind' => $kind,
+            'covered' => $distributor && ! $issued ? $this->invoices->overlapping($distributor, $customer, $period, $kind) : null,
             'distributor' => $distributor,
             'customer' => $customer,
             'issued' => $issued,
@@ -54,12 +58,12 @@ class InvoiceController
         [$distributor, $customer] = $request->billTo();
 
         try {
-            $invoice = $issue->handle($distributor, $customer, $request->period(), $request->user());
+            $invoice = $issue->handle($distributor, $customer, $request->period(), $request->user(), $request->kind());
         } catch (DomainException $e) {
             return back()->withErrors(['invoice' => $e->getMessage()]);
         }
 
-        return back()->with('status', "Invoice {$invoice->number} is issued and locked. Corrections now go through a credit note.");
+        return back()->with('status', "{$invoice->kind->label()} {$invoice->number} is issued and locked. Corrections now go through a credit note.");
     }
 
     public function cancel(CancelInvoiceRequest $request, Invoice $invoice, CancelInvoice $cancel): RedirectResponse
@@ -70,7 +74,7 @@ class InvoiceController
             return back()->withErrors(['invoice' => $e->getMessage()]);
         }
 
-        return back()->with('status', "{$invoice->number} is cancelled. Credit note {$note->number} reverses it; you can now issue a new invoice.");
+        return back()->with('status', "{$invoice->number} is cancelled. Credit note {$note->number} reverses it; you can now issue a new ".mb_strtolower($invoice->kind->label()).'.');
     }
 
     /** A clean page to print or save as PDF. */

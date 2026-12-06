@@ -4,6 +4,7 @@ namespace App\Modules\Payroll\Repositories;
 
 use App\Modules\Distribution\Models\MedicalRep;
 use App\Modules\Payroll\Models\PayrollAdjustment;
+use App\Modules\Sales\Models\SaleLine;
 use App\Support\Period;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
@@ -91,5 +92,20 @@ class PayrollRepository
                 COALESCE(SUM(sale_lines.value_exfp * cmr.share_percent / 100), 0) AS sales,
                 COALESCE(SUM(sale_lines.incentive * cmr.share_percent / 100), 0) AS incentive')
             ->get();
+    }
+
+    /**
+     * Why a month can show no incentive: no confirmed sales at all, or sales whose customers have no rep yet.
+     * @return array{monthSales: float, noRepSales: float, noRepCustomers: int}
+     */
+    public function coverage(CarbonImmutable $period): array
+    {
+        $noRep = SaleLine::whereDate('period', $period)->whereDoesntHave('customer.medicalReps');
+
+        return [
+            'monthSales' => (float) SaleLine::whereDate('period', $period)->sum('value_exfp'),
+            'noRepSales' => (float) (clone $noRep)->sum('value_exfp'),
+            'noRepCustomers' => (clone $noRep)->distinct()->count('customer_id'),
+        ];
     }
 }

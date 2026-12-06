@@ -11,6 +11,9 @@ use DomainException;
  * The rules that keep access safe when roles and people are changed:
  *  - nobody can give a permission they do not have themselves (the owner has them all);
  *  - the Owner role cannot be changed, and only an owner can make or change an owner;
+ *  - a person who is not an owner manages only people with no more access than themselves (no more
+ *    permissions, no wider distributor scope), cannot change their own access, and cannot widen anyone's
+ *    scope past their own; otherwise resetting a stronger person's password would hand over that access;
  *  - there is always at least one active owner.
  * Each rule throws a DomainException with a message for the person making the change.
  */
@@ -48,6 +51,40 @@ class AccessGuard
         if ($newRole?->is_owner) {
             throw new DomainException('Only an owner can make someone an owner.');
         }
+        if ($person && $person->is($actor)) {
+            throw new DomainException('You can’t change your own access. Ask the owner. Your password is changed under My account.');
+        }
+        if ($person && ! $person->isMedicalRep()) {
+            $stronger = array_diff($person->permissionValues(), $actor->permissionValues());
+            if ($stronger !== [] || ! self::scopeWithin($person->visibleDistributorIds(), $actor->visibleDistributorIds())) {
+                throw new DomainException("{$person->name} has access you don’t have, so only the owner can change their account.");
+            }
+        }
+    }
+
+    /**
+     * The distributors a person may be given: within the actor's own. A person limited to some
+     * distributors cannot give anyone "all distributors". @param list<int>|null $ids null = all
+     */
+    public function assertScopeWithin(User $actor, ?array $ids, bool $isStaff): void
+    {
+        if ($actor->isOwner() || ! $isStaff) {
+            return;
+        }
+
+        if (! self::scopeWithin($ids, $actor->visibleDistributorIds())) {
+            throw new DomainException('You can only give access to the distributors you can see yourself. Tick some of them.');
+        }
+    }
+
+    /** Is scope $inner (null = all) inside scope $outer (null = all)? */
+    private static function scopeWithin(?array $inner, ?array $outer): bool
+    {
+        if ($outer === null) {
+            return true;
+        }
+
+        return $inner !== null && array_diff($inner, $outer) === [];
     }
 
     /** Refuses a change that would leave no active owner. */

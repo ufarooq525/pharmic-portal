@@ -2,13 +2,23 @@
     $q = ['period' => $period->format('Y-m')];
     $billTo = $customer ? $customer->name.($customer->area ? ', '.$customer->area : '') : ($distributor ? $distributor->name.', '.$distributor->city : null);
     $cancelled = \App\Modules\Billing\Enums\InvoiceStatus::Cancelled;
+    $isReturn = $kind === \App\Modules\Billing\Enums\InvoiceKind::ReturnInvoice;
+    $docName = $kind->label();
+    $docLower = mb_strtolower($docName);
 @endphp
 <x-layouts.app title="Invoices" description="Invoices for a distributor or a single customer from confirmed sales, with sales tax and withholding tax.">
-    <x-page-header title="Invoices" sub="Pick a distributor or any single customer. Lines, bonus, sales tax and withholding tax fill in from confirmed sales." />
+    <x-page-header title="Invoices" sub="Pick a distributor or any single customer. The invoice bills what was sold; the return invoice records what came back. Both fill in from confirmed sales." />
+
+    <nav class="tabs" aria-label="Document">
+        @foreach (\App\Modules\Billing\Enums\InvoiceKind::issuable() as $k)
+            <a href="{{ route('invoices.index', $q + array_filter(['to' => $to, 'kind' => $k->value])) }}" class="tab" @if ($kind === $k) aria-current="page" @endif>{{ $k->label() }}</a>
+        @endforeach
+    </nav>
 
     <form method="get" class="toolbar" aria-label="Bill to">
         <x-keep-page-size />
         <input type="hidden" name="period" value="{{ $period->format('Y-m') }}">
+        <input type="hidden" name="kind" value="{{ $kind->value }}">
         <div class="flex min-w-0 flex-col gap-1.5 max-sm:w-full">
             <label for="bill-to" class="label">Bill to</label>
             <select id="bill-to" name="to" class="field w-auto min-w-0 max-sm:w-full sm:min-w-[320px]" data-autosubmit>
@@ -36,8 +46,8 @@
         <section class="card gap-5" aria-labelledby="doc-h">
             <div class="flex flex-wrap items-start justify-between gap-4">
                 <div class="flex flex-col gap-1">
-                    <span class="label">{{ $issued ? ($issued->status === $cancelled ? 'Cancelled invoice' : 'Invoice') : 'Draft, not issued yet' }}</span>
-                    <h2 id="doc-h" class="m-0 text-[24px] font-extrabold tracking-[-0.02em]">{{ $issued?->number ?? 'INV-'.$period->format('ym').'-····' }}</h2>
+                    <span class="label">{{ $issued ? ($issued->status === $cancelled ? 'Cancelled '.$docLower : $docName) : $docName.' · draft, not issued yet' }}</span>
+                    <h2 id="doc-h" class="m-0 text-[24px] font-extrabold tracking-[-0.02em]">{{ $issued?->number ?? $kind->prefix().'-'.$period->format('ym').'-····' }}</h2>
                     <span class="text-muted">{{ config('pharmic.company') }}{{ config('pharmic.ntn') ? ' · NTN '.config('pharmic.ntn') : '' }}{{ config('pharmic.strn') ? ' · STRN '.config('pharmic.strn') : '' }}</span>
                 </div>
                 <dl class="m-0 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-[14px]">
@@ -53,22 +63,23 @@
             @if ($lines)
                 @include('billing::_lines')
                 <div class="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-soft px-[18px] py-3.5 text-softfg">
-                    <span class="font-semibold">Bonus units are at zero value. Returns reduce the invoice. An issued invoice is locked; corrections go through a credit note.</span>
+                    <span class="font-semibold">{{ $isReturn ? 'Goods returned by the customer, at the rate they were sold for. It reduces what is owed.' : 'Bonus units are at zero value. Returns go on the return invoice.' }} An issued {{ $docLower }} is locked; corrections go through a credit note.</span>
                     <span class="text-[22px] font-extrabold">{{ fmt_rs($totals['total']) }}</span>
                 </div>
 
                 <div class="flex flex-wrap gap-2">
-                    @if (! $issued && $canIssue)
+                    @if (! $issued && $canIssue && ! $covered)
                         <form method="post" data-ajax action="{{ route('invoices.store') }}">
                             @csrf
                             <input type="hidden" name="to" value="{{ $to }}">
                             <input type="hidden" name="period" value="{{ $period->format('Y-m') }}">
-                            <button class="btn btn-primary" data-busy-label="Issuing…">Issue invoice</button>
+                            <input type="hidden" name="kind" value="{{ $kind->value }}">
+                            <button class="btn btn-primary" data-busy-label="Issuing…">Issue {{ $docLower }}</button>
                         </form>
                     @endif
                     @if ($issued)
                         <a href="{{ route('invoices.print', $issued) }}" target="_blank" rel="noopener" class="btn btn-primary">Print / save as PDF</a>
-                        <a href="{{ whatsapp_url($customer ? null : $distributor->phone, config('pharmic.company')." invoice {$issued->number}\nBill to: {$billTo}\nPeriod: ".$period->format('F Y')."\nUnits ".fmt_num($issued->units).' + bonus '.fmt_num($issued->bonus)."\nTotal: ".fmt_rs($issued->total)) }}" target="_blank" rel="noopener" class="btn">Share on WhatsApp</a>
+                        <a href="{{ whatsapp_url($customer ? null : $distributor->phone, config('pharmic.company')." {$docLower} {$issued->number}\nBill to: {$billTo}\nPeriod: ".$period->format('F Y')."\nUnits ".fmt_num($issued->units).' + bonus '.fmt_num($issued->bonus)."\nTotal: ".fmt_rs($issued->total)) }}" target="_blank" rel="noopener" class="btn">Share on WhatsApp</a>
                         @if ($canCancel && $issued->status === \App\Modules\Billing\Enums\InvoiceStatus::Issued)
                             <a href="#cancel-form" data-drawer="#cancel-form" data-drawer-title="Cancel {{ $issued->number }} with a credit note" class="btn btn-sm">Cancel with a credit note</a>
                             <section id="cancel-form" class="card" aria-labelledby="cn-h" data-drawer-source>
@@ -89,11 +100,19 @@
                         @endif
                     @endif
                 </div>
-                @if (! $issued)
+                @if ($covered)
+                    <p class="m-0 rounded-[12px] bg-warn-soft px-3.5 py-2.5 text-[13px] text-warn" role="note">
+                        @if ($covered->customer_id === null)
+                            {{ $covered->number }} already covers every customer of {{ $distributor->name }} for {{ $period->format('F Y') }}, so these sales are billed. Cancel it with a credit note to bill customers one by one.
+                        @else
+                            {{ $covered->number }} is already issued to {{ $covered->customer?->name }}. A distributor-wide {{ $docLower }} would bill those sales twice; keep issuing per customer, or cancel the customer {{ $docLower }}s first.
+                        @endif
+                    </p>
+                @elseif (! $issued)
                     <p class="m-0 text-[12px] text-muted">This is a draft from the confirmed sales. Issuing gives it a number and freezes it, so later changes to rates or imports do not change it.</p>
                 @endif
             @else
-                <x-empty>No confirmed sales for {{ $billTo }} in {{ $period->format('F Y') }}.</x-empty>
+                <x-empty>{{ $isReturn ? 'No returns' : 'No confirmed sales' }} for {{ $billTo }} in {{ $period->format('F Y') }}.</x-empty>
             @endif
         </section>
     @endif

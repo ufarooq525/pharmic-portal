@@ -350,7 +350,8 @@ class PortalTest extends TestCase
         $this->post('/invoices', ['to' => $to, 'period' => '2026-10'])->assertSessionHasNoErrors();
         $invoice = \App\Modules\Billing\Models\Invoice::firstOrFail();
         $this->assertSame('INV-2610-0001', $invoice->number);
-        $this->assertEqualsWithDelta(3336 + 16.68, $invoice->total, 0.01);
+        // The invoice bills what was sold (10 units, Rs 4,170 + 0.5% WHT); the return of 2 goes on a return invoice.
+        $this->assertEqualsWithDelta(4170 + 20.85, $invoice->total, 0.01);
         $this->post('/invoices', ['to' => $to, 'period' => '2026-10'])->assertSessionHasErrors('invoice');
 
         $this->get("/invoices/{$invoice->id}/print")->assertOk()->assertSee('INV-2610-0001');

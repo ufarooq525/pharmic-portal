@@ -23,10 +23,12 @@ class InvoiceRepository extends Repository
     }
 
     /** @return list<array<string, mixed>> */
-    public function lines(Distributor $distributor, ?Customer $customer, CarbonImmutable $period): array
+    public function lines(Distributor $distributor, ?Customer $customer, CarbonImmutable $period, InvoiceKind $kind = InvoiceKind::Invoice): array
     {
         return DB::table('sale_lines')->join('products', 'products.id', '=', 'sale_lines.product_id')
             ->where('sale_lines.distributor_id', $distributor->id)
+            // Sold lines (and bonus-only lines) go on the invoice; returned lines (negative units) on the return invoice.
+            ->where('sale_lines.units', $kind === InvoiceKind::ReturnInvoice ? '<' : '>=', 0)
             ->when($customer, fn ($q) => $q->where('sale_lines.customer_id', $customer->id))
             ->whereBetween('sale_lines.period', [$period->startOfMonth()->toDateString(), $period->endOfMonth()->toDateString()])
             ->groupBy('sale_lines.product_id', 'products.name', 'sale_lines.sales_tax_rate', 'sale_lines.withholding_tax_rate')
@@ -59,11 +61,24 @@ class InvoiceRepository extends Repository
         return ['units' => $sum('units'), 'bonus' => $sum('bonus'), 'value' => $sum('value'), 'sales_tax' => $sum('sales_tax'), 'withholding_tax' => $sum('withholding_tax'), 'total' => $sum('total')];
     }
 
-    public function issuedFor(Distributor $distributor, ?Customer $customer, CarbonImmutable $period): ?Invoice
+    public function issuedFor(Distributor $distributor, ?Customer $customer, CarbonImmutable $period, InvoiceKind $kind = InvoiceKind::Invoice): ?Invoice
     {
-        return Invoice::where('kind', InvoiceKind::Invoice)->where('status', InvoiceStatus::Issued)
+        return Invoice::where('kind', $kind)->where('status', InvoiceStatus::Issued)
             ->where('distributor_id', $distributor->id)->where('customer_id', $customer?->id)
             ->whereBetween('period', [$period->startOfMonth()->toDateString(), $period->endOfMonth()->toDateString()])->with('lines')->first();
+    }
+
+    /**
+     * An issued document of the same kind that already covers these sales: a distributor-wide one covers
+     * every customer of that distributor, and a customer's own one is covered by the distributor-wide one.
+     * Without this check the same sales could be billed twice. Call inside a transaction.
+     */
+    public function overlapping(Distributor $distributor, ?Customer $customer, CarbonImmutable $period, InvoiceKind $kind): ?Invoice
+    {
+        return Invoice::where('kind', $kind)->where('status', InvoiceStatus::Issued)->where('distributor_id', $distributor->id)
+            ->whereBetween('period', [$period->startOfMonth()->toDateString(), $period->endOfMonth()->toDateString()])
+            ->when($customer, fn ($q) => $q->where(fn ($w) => $w->whereNull('customer_id')->orWhere('customer_id', $customer->id)))
+            ->with('customer:id,name')->first();
     }
 
     /** Invoices and credit notes of a month, for the list under the invoice. */
@@ -86,10 +101,10 @@ class InvoiceRepository extends Repository
         return ['count' => (int) $row->n, 'total' => (float) $row->total];
     }
 
-    /** Issued invoices for a distributor and month, e.g. to cancel them when an import is reverted. */
+    /** Issued invoices and return invoices for a distributor and month, e.g. to cancel them when an import is reverted. */
     public function issuedForDistributorMonth(int $distributorId, CarbonImmutable $period)
     {
-        return $this->query()->where('kind', InvoiceKind::Invoice)->where('status', InvoiceStatus::Issued)
+        return $this->query()->whereIn('kind', InvoiceKind::issuable())->where('status', InvoiceStatus::Issued)
             ->where('distributor_id', $distributorId)->whereDate('period', $period->startOfMonth())->with('lines')->get();
     }
 
@@ -109,7 +124,7 @@ class InvoiceRepository extends Repository
         return [null, null];
     }
 
-    /** Next running number for the month: INV-2610-0001, CN-2610-0001. Call inside a transaction. */
+    /** Next running number for the month: INV-2610-0001, RET-2610-0001, CN-2610-0001. Call inside a transaction. */
     public function nextNumber(InvoiceKind $kind, CarbonImmutable $period): string
     {
         $base = $kind->prefix().'-'.$period->format('ym').'-';
