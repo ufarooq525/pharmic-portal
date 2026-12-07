@@ -40,7 +40,7 @@
                 <table class="data">
                     <thead><tr><th scope="col">Role</th><th scope="col" class="r">People</th><th scope="col">What it can do</th><th scope="col"><span class="sr-only">Actions</span></th></tr></thead>
                     <tbody>
-                    @if ($rolesPage->isEmpty())
+                    @if ($rolesPage->isEmpty() && ! str_contains('medical rep', mb_strtolower($search)))
                         <tr><td colspan="4" class="py-6 text-center text-muted">No role matches “{{ $search }}”. <a href="{{ route('users.index', ['tab' => 'roles']) }}" class="font-bold text-accent hover:underline">Clear the search</a></td></tr>
                     @endif
                     @foreach ($rolesPage as $r)
@@ -80,6 +80,17 @@
                             </td>
                         </tr>
                     @endforeach
+                    @if ($rolesPage->onLastPage() && ($search === '' || str_contains('medical rep', mb_strtolower($search))))
+                        <tr>
+                            <td>
+                                <span class="font-bold">Medical rep</span>
+                                <span class="block text-[12.5px] text-muted">Built in. Pick “Medical rep” as the role when adding the person, then choose which rep they are.</span>
+                            </td>
+                            <td class="num r">{{ $medicalRepLogins }}</td>
+                            <td class="max-w-[520px] text-[12.5px] text-muted">Sees only their own territory: their customers, sales, incentive and payslip.</td>
+                            <td class="text-right whitespace-nowrap"><span class="text-[12px] text-muted">Can’t be changed</span></td>
+                        </tr>
+                    @endif
                     </tbody>
                 </table>
             </div>
@@ -143,7 +154,7 @@
 
         @php
             $type = old('login_type', $editUser?->login_type?->value ?? 'staff');
-            $chosen = $type === LoginType::MedicalRep->value ? 'medical_rep' : (string) old('role_id', $editUser?->role_id ?? $roles->firstWhere('name', 'Viewer')?->id ?? $roles->firstWhere('is_owner', false)?->id);
+            $chosen = $type === LoginType::MedicalRep->value ? 'medical_rep' : (string) old('role_id', $editUser?->role_id ?? $roles->firstWhere('name', 'Salesman')?->id ?? $roles->firstWhere('is_owner', false)?->id);
             $ownerRoleIds = $roles->where('is_owner', true)->pluck('id')->map(fn ($id) => (string) $id)->all();
         @endphp
         <section id="user-form" class="card scroll-mt-4" aria-labelledby="uf-h" data-drawer-source>

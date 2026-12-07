@@ -36,7 +36,7 @@ class AccessGuard
     public function assertRoleEditable(Role $role): void
     {
         if ($role->is_owner) {
-            throw new DomainException('The Owner role always has every permission and cannot be changed or deleted.');
+            throw new DomainException('The Super admin role always has every permission and cannot be changed or deleted.');
         }
     }
 
@@ -46,18 +46,18 @@ class AccessGuard
             return;
         }
         if ($person?->isOwner()) {
-            throw new DomainException('Only an owner can change an owner’s account.');
+            throw new DomainException('Only a Super admin can change a Super admin’s account.');
         }
         if ($newRole?->is_owner) {
-            throw new DomainException('Only an owner can make someone an owner.');
+            throw new DomainException('Only a Super admin can make someone a Super admin.');
         }
         if ($person && $person->is($actor)) {
-            throw new DomainException('You can’t change your own access. Ask the owner. Your password is changed under My account.');
+            throw new DomainException('You can’t change your own access. Ask a Super admin. Your password is changed under My account.');
         }
         if ($person && ! $person->isMedicalRep()) {
             $stronger = array_diff($person->permissionValues(), $actor->permissionValues());
             if ($stronger !== [] || ! self::scopeWithin($person->visibleDistributorIds(), $actor->visibleDistributorIds())) {
-                throw new DomainException("{$person->name} has access you don’t have, so only the owner can change their account.");
+                throw new DomainException("{$person->name} has access you don’t have, so only a Super admin can change their account.");
             }
         }
     }
@@ -102,7 +102,7 @@ class AccessGuard
             ->exists();
 
         if (! $others) {
-            throw new DomainException('There must always be at least one active owner. Make someone else an owner first.');
+            throw new DomainException('There must always be at least one active Super admin. Make someone else a Super admin first.');
         }
     }
 }

@@ -79,7 +79,7 @@ class AuditFixesTest extends TestCase
         $role->permissionRows()->create(['permission' => 'users.manage']);
         $manager = User::forceCreate(['name' => 'M', 'email' => 'm@example.com', 'password' => bcrypt('password-123'), 'is_active' => true,
             'login_type' => LoginType::Staff, 'role_id' => $role->id, 'distributor_ids' => [$irfan]]);
-        $accountsRole = Role::where('name', 'Accounts')->firstOrFail();
+        $accountsRole = Role::where('name', 'Accountant')->firstOrFail();
         $accounts = User::forceCreate(['name' => 'A', 'email' => 'a@example.com', 'password' => bcrypt('password-123'), 'is_active' => true,
             'login_type' => LoginType::Staff, 'role_id' => $accountsRole->id]);
 
@@ -102,7 +102,7 @@ class AuditFixesTest extends TestCase
     public function test_payroll_and_the_activity_log_need_access_to_every_distributor(): void
     {
         $irfan = Distributor::where('name', 'Irfan Enterprises')->value('id');
-        $accountsRole = Role::where('name', 'Accounts')->firstOrFail();
+        $accountsRole = Role::where('name', 'Accountant')->firstOrFail();
         $limited = User::forceCreate(['name' => 'L', 'email' => 'l@example.com', 'password' => bcrypt('password-123'), 'is_active' => true,
             'login_type' => LoginType::Staff, 'role_id' => $accountsRole->id, 'distributor_ids' => [$irfan]]);
         $this->assertTrue($limited->can('payroll.view'));

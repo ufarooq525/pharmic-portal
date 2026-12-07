@@ -37,16 +37,32 @@ class UserFactory extends Factory
         ];
     }
 
-    /** One of the roles the install starts with: owner, accounts, data_entry, viewer, or medical_rep (a login type). */
+    /** A role the install starts with (owner/super_admin, accounts/accountant, salesman), a legacy one (data_entry, viewer), or medical_rep (a login type). */
     public function role(string $role): static
     {
         if ($role === 'medical_rep') {
             return $this->state(fn () => ['login_type' => 'medical_rep', 'role_id' => null]);
         }
 
-        $name = ['owner' => 'Owner', 'accounts' => 'Accounts', 'data_entry' => 'Data entry', 'viewer' => 'Viewer'][$role] ?? $role;
+        $name = ['owner' => 'Super admin', 'super_admin' => 'Super admin', 'accounts' => 'Accountant', 'accountant' => 'Accountant', 'salesman' => 'Salesman'][$role] ?? null;
 
-        return $this->state(fn () => ['login_type' => 'staff', 'role_id' => Role::where('name', $name)->value('id')]);
+        return $this->state(fn () => ['login_type' => 'staff', 'role_id' => $name ? Role::where('name', $name)->value('id') : self::legacyRole($role)->id]);
+    }
+
+    /** The narrower roles older installs had, kept for tests that need "a role without X". */
+    public static function legacyRole(string $role): Role
+    {
+        [$name, $permissions] = [
+            'data_entry' => ['Data entry', ['dashboard.view', 'imports.view', 'imports.upload', 'customers.view', 'customers.assign', 'distributors.view', 'reps.view', 'products.view', 'stock.view']],
+            'viewer' => ['Viewer', ['dashboard.view', 'imports.view', 'customers.view', 'distributors.view', 'reps.view', 'products.view', 'stock.view', 'ledger.view']],
+        ][$role] ?? throw new \InvalidArgumentException("Unknown role {$role}");
+
+        $model = Role::firstOrCreate(['name' => $name]);
+        if ($model->wasRecentlyCreated) {
+            $model->permissionRows()->createMany(array_map(fn ($p) => ['permission' => $p], $permissions));
+        }
+
+        return $model;
     }
 
     /** Staff with a given role model and, optionally, extra permissions (added after create). */

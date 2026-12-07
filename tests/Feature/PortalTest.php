@@ -115,8 +115,8 @@ class PortalTest extends TestCase
         $this->get('/inventory?period=2026-10')->assertOk()->assertSee('Gynofol Tab');
         $this->get('/inventory/products?period=2026-10')->assertOk()->assertSee('withholding tax rate');
         $this->get('/users')->assertOk()->assertSee('Limit to some distributors')->assertSee('They will be able to')->assertSee('Medical rep – sees only');
-        $this->get('/users?tab=roles')->assertOk()->assertSee('Data entry')->assertSee('What this role can do')->assertSee('What it can do');
-        $this->get('/users?tab=roles&role='.\App\Modules\Access\Models\Role::where('name', 'Accounts')->value('id'))->assertOk()->assertSee('Edit Accounts');
+        $this->get('/users?tab=roles')->assertOk()->assertSee('Salesman')->assertSee('Medical rep')->assertSee('What this role can do')->assertSee('What it can do');
+        $this->get('/users?tab=roles&role='.\App\Modules\Access\Models\Role::where('name', 'Accountant')->value('id'))->assertOk()->assertSee('Edit Accountant');
         $this->get('/invoices?period=2026-10')->assertOk()->assertSee('Gynofol Tab')->assertSee('New invoice')->assertSee('Check figures')->assertSee('Direct customers');
         $this->get('/payroll?period=2026-10')->assertOk()->assertSee('Uzma Bibi');
         $this->get('/activity')->assertOk()->assertSee('Who did what and when');

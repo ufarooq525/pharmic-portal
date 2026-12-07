@@ -31,7 +31,10 @@ class AccessTest extends TestCase
 
     private function role(string $name): Role
     {
-        return Role::where('name', $name)->firstOrFail();
+        return match ($name) {
+            'Viewer', 'Data entry' => \Database\Factories\UserFactory::legacyRole($name === 'Viewer' ? 'viewer' : 'data_entry'),
+            default => Role::where('name', ['Owner' => 'Super admin', 'Accounts' => 'Accountant'][$name] ?? $name)->firstOrFail(),
+        };
     }
 
     /** A role with exactly these permissions. */
@@ -74,8 +77,12 @@ class AccessTest extends TestCase
             $needs = array_map(fn ($m) => substr($m, strlen('permission:')), array_filter($routes[$key]->gatherMiddleware(), fn ($m) => is_string($m) && str_starts_with($m, 'permission:')));
             $this->assertNotEmpty($needs, "Route $key lost its permission check.");
 
+            // Agreed later: the Accountant may also cancel invoices, remove payments and close months.
+            $accountantAdditions = array_intersect($needs, ['invoices.cancel', 'ledger.remove', 'months.close']) !== [];
+
             foreach ($people as $role => $user) {
-                $expected = $role === 'owner' || in_array($role, $allowedBefore, true) || in_array($role, $intended[$key] ?? [], true);
+                $expected = $role === 'owner' || in_array($role, $allowedBefore, true) || in_array($role, $intended[$key] ?? [], true)
+                    || ($role === 'accounts' && $accountantAdditions);
                 $actual = collect($needs)->every(fn ($p) => $user->hasPermission($p));
                 $this->assertSame($expected, $actual, "$role on $key: expected ".($expected ? 'allowed' : 'refused'));
             }
@@ -126,7 +133,7 @@ class AccessTest extends TestCase
 
         $this->actingAs($this->owner())->put("/users/{$viewer->id}", ['is_active' => 1, 'role_id' => $this->role('Accounts')->id])
             ->assertRedirect(route('users.index'));
-        $this->assertSame('Accounts', $viewer->fresh()->roleLabel());
+        $this->assertSame('Accountant', $viewer->fresh()->roleLabel());
         $this->assertDatabaseHas('activity_logs', ['action' => 'Changed user']);
 
         $this->actingAs($viewer->fresh())->get('/invoices')->assertOk();
@@ -171,7 +178,7 @@ class AccessTest extends TestCase
 
         $this->put("/users/roles/{$owner->id}", ['name' => 'Boss', 'permissions' => []])->assertSessionHasErrors('access');
         $this->delete("/users/roles/{$owner->id}")->assertSessionHasErrors('access');
-        $this->assertSame('Owner', $owner->fresh()->name);
+        $this->assertSame('Super admin', $owner->fresh()->name);
 
         User::factory()->role('viewer')->create();
         $this->delete('/users/roles/'.$this->role('Viewer')->id)->assertSessionHasErrors('access');
@@ -182,7 +189,7 @@ class AccessTest extends TestCase
         $this->assertDatabaseMissing('roles', ['name' => 'Temporary']);
         $this->assertDatabaseMissing('role_permission', ['role_id' => $unused->id]);
 
-        $this->post('/users/roles', ['name' => 'Accounts'])->assertSessionHasErrors('name');
+        $this->post('/users/roles', ['name' => 'Accountant'])->assertSessionHasErrors('name');
     }
 
     public function test_changing_a_role_is_logged_with_what_was_added_and_removed(): void
@@ -226,7 +233,7 @@ class AccessTest extends TestCase
         $this->assertSame('owner', DB::table('users')->where('email', 'owner@example.com')->value('role'));
 
         Artisan::call('migrate');
-        $this->assertSame('Accounts', User::find($accounts->id)->role->name);
+        $this->assertSame('Accountant', User::find($accounts->id)->role->name);
         $this->assertTrue(User::find($rep->id)->isMedicalRep());
         $this->assertTrue($this->owner()->isOwner());
     }

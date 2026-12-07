@@ -115,7 +115,7 @@ class MonthLockTest extends TestCase
     public function test_only_people_allowed_can_close_or_reopen_and_future_months_cannot_close(): void
     {
         $accounts = User::forceCreate(['name' => 'A', 'email' => 'a@example.com', 'password' => bcrypt('password-123'), 'is_active' => true,
-            'login_type' => LoginType::Staff, 'role_id' => Role::where('name', 'Accounts')->value('id')]);
+            'login_type' => LoginType::Staff, 'role_id' => Role::where('name', 'Salesman')->value('id')]);
         $this->actingAs($accounts->fresh())->post('/months/2026-10/close')->assertForbidden();
         $this->assertSame(0, ClosedMonth::count());
 

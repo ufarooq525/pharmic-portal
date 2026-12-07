@@ -4,6 +4,7 @@ namespace App\Modules\Access\Http\Controllers\Web;
 
 use App\Models\User;
 use App\Modules\Access\Actions\SaveUser;
+use App\Modules\Access\Enums\LoginType;
 use App\Modules\Access\Enums\Permission;
 use App\Modules\Access\Http\Requests\SaveUserRequest;
 use App\Modules\Access\Repositories\RoleRepository;
@@ -39,6 +40,7 @@ class UserController
             'editUser' => $users->forEdit($request->integer('edit') ?: null),
             'roles' => $roleList,
             'rolesPage' => Paginate::collection($matchingRoles, 25, 'roles_page'),
+            'medicalRepLogins' => $tab === 'roles' ? $users->query()->where('login_type', LoginType::MedicalRep)->count() : 0,
             'editRole' => $roleList->firstWhere('id', $editingRole),
             'editRolePeople' => $editingRole ? $users->namesWithRole($editingRole) : collect(),
             'rolePermissions' => $roleList->mapWithKeys(fn ($r) => [$r->id => $r->permissionValues()]),
