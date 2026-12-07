@@ -5,14 +5,12 @@ namespace App\Models;
 use App\Modules\Access\Enums\LoginType;
 use App\Modules\Access\Enums\Permission;
 use App\Modules\Access\Models\Role;
-use App\Modules\Access\Models\UserPermission;
 use App\Modules\Distribution\Models\MedicalRep;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Laravel\Sanctum\HasApiTokens;
@@ -30,11 +28,6 @@ class User extends Authenticatable
     public function role(): BelongsTo
     {
         return $this->belongsTo(Role::class);
-    }
-
-    public function extraPermissionRows(): HasMany
-    {
-        return $this->hasMany(UserPermission::class);
     }
 
     public function medicalRep(): BelongsTo
@@ -59,8 +52,8 @@ class User extends Authenticatable
     }
 
     /**
-     * Owner: everything. Medical rep: nothing (they only get My territory). Staff: their role's
-     * permissions plus any extras given to them. @return list<string>
+     * Owner: everything. Medical rep: nothing (they only get My territory). Everyone else: exactly
+     * what their role can do. @return list<string>
      */
     public function permissionValues(): array
     {
@@ -75,16 +68,7 @@ class User extends Authenticatable
             return $this->permissionCache = Permission::values();
         }
 
-        return $this->permissionCache = Permission::normalise([
-            ...($this->role?->permissionValues() ?? []),
-            ...$this->extraPermissionValues(),
-        ]);
-    }
-
-    /** Permissions given to this person on top of their role. @return list<string> */
-    public function extraPermissionValues(): array
-    {
-        return $this->extraPermissionRows->pluck('permission')->all();
+        return $this->permissionCache = Permission::normalise($this->role?->permissionValues() ?? []);
     }
 
     public function hasPermission(Permission|string $permission): bool
@@ -94,11 +78,11 @@ class User extends Authenticatable
         return in_array($value, $this->permissionValues(), true);
     }
 
-    /** Call after changing someone's role or extras in the same request. */
+    /** Call after changing someone's role in the same request. */
     public function forgetPermissions(): static
     {
         $this->permissionCache = null;
-        $this->unsetRelation('role')->unsetRelation('extraPermissionRows');
+        $this->unsetRelation('role');
 
         return $this;
     }

@@ -16,9 +16,17 @@ class CorrectProductRequest extends FormRequest
         $user = $this->user();
         $details = $this->hasAny(['name', 'code']);
 
-        return ($details || $this->has('opening'))
-            && (! $details || $user->can('products.rates'))
+        return (! $details || $user->can('products.rates'))
             && (! $this->has('opening') || $user->can('stock.receive'));
+    }
+
+    public function after(): array
+    {
+        return [function ($validator) {
+            if (! $this->hasAny(['name', 'code', 'opening'])) {
+                $validator->errors()->add('name', 'Nothing to change.');
+            }
+        }];
     }
 
     public function rules(): array

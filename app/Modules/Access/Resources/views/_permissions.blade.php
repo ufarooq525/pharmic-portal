@@ -12,6 +12,9 @@
 @endphp
 <fieldset class="m-0 flex flex-col gap-3 border-0 p-0" data-permissions data-mode="{{ $mode }}">
     <legend class="label mb-1">{{ $mode === 'role' ? 'What this role can do' : 'What they can do' }}</legend>
+    @if ($mode === 'role')
+        <p class="m-0 text-[12.5px] text-muted">Tick what people with this role may open and do. “View” is needed to open a page; the other ticks let them change things there. Everyone with the role gets exactly these.</p>
+    @endif
     <p class="m-0 text-[12.5px] text-muted" data-owner-note @unless ($isOwnerRole) hidden @endunless>Owners can do everything, so there is nothing to tick.</p>
     @if ($mode === 'person')
         <p class="m-0 text-[12.5px] text-muted" data-extras-note @if ($isOwnerRole) hidden @endif>Ticks from the role are locked. Tick anything else to give this person an extra permission.</p>
@@ -27,9 +30,9 @@
     <div class="perm-groups">
         @foreach (Permission::grouped() as $group => $permissions)
             @php $bodyId = 'perm-'.$mode.'-'.$loop->index; @endphp
-            <div class="perm-group" data-perm-group data-open="0">
+            <div class="perm-group" data-perm-group data-open="{{ $mode === 'role' ? '1' : '0' }}">
                 <div class="flex items-center justify-between gap-2">
-                    <button type="button" class="perm-group-toggle" aria-expanded="false" aria-controls="{{ $bodyId }}" data-perm-group-toggle>
+                    <button type="button" class="perm-group-toggle" aria-expanded="{{ $mode === 'role' ? 'true' : 'false' }}" aria-controls="{{ $bodyId }}" data-perm-group-toggle>
                         <svg class="perm-chevron" viewBox="0 0 20 20" width="14" height="14" aria-hidden="true"><path d="M7 5l5 5-5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
                         <span class="perm-group-name">{{ $group }}</span>
                         <span class="perm-count" data-perm-count></span>
@@ -38,7 +41,7 @@
                         <button type="button" class="link-btn" data-select-group aria-label="Tick all in {{ $group }}">All</button>
                     @endif
                 </div>
-                <div id="{{ $bodyId }}" class="flex flex-col gap-1" data-perm-group-body hidden>
+                <div id="{{ $bodyId }}" class="flex flex-col gap-1" data-perm-group-body @if ($mode !== 'role') hidden @endif>
                 @foreach ($permissions as $p)
                     @php
                         $inherited = $mode === 'person' && ($isOwnerRole || in_array($p->value, $fromRole, true));

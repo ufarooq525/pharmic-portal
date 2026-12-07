@@ -8,10 +8,22 @@ use App\Support\Http\Requests\FormRequest;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Password;
 
-/** Adding a person (name, email, password) or changing one (login type, role, extras, data limits, status). */
+/**
+ * Adding a person (name, email, password) or changing one (role, data limits, status). The role
+ * decides what they can do. "role_id" is a role's id, or "medical_rep" for a rep's own login.
+ */
 class SaveUserRequest extends FormRequest
 {
     protected ?Permission $permission = Permission::UsersManage;
+
+    protected function prepareForValidation(): void
+    {
+        if ($this->input('role_id') === LoginType::MedicalRep->value) {
+            $this->merge(['login_type' => LoginType::MedicalRep->value, 'role_id' => null]);
+        } elseif (! $this->filled('login_type')) {
+            $this->merge(['login_type' => LoginType::Staff->value]);
+        }
+    }
 
     public function rules(): array
     {
@@ -24,8 +36,6 @@ class SaveUserRequest extends FormRequest
             'is_active' => [Rule::requiredIf(! $creating), 'boolean'],
             'login_type' => ['required', Rule::enum(LoginType::class)],
             'role_id' => ['nullable', 'required_if:login_type,staff', 'integer', 'exists:roles,id'],
-            'permissions' => ['nullable', 'array'],
-            'permissions.*' => ['string', Rule::in(Permission::values())],
             'medical_rep_id' => ['nullable', 'required_if:login_type,medical_rep', 'integer', 'exists:medical_reps,id'],
             'distributor_ids' => ['nullable', 'array'],
             'distributor_ids.*' => ['integer', 'exists:distributors,id'],
@@ -40,7 +50,7 @@ class SaveUserRequest extends FormRequest
         ];
     }
 
-    /** Login type, role and data limits; SaveUser clears what does not apply to the login type. */
+    /** Login type, role and data limits; SaveUser clears what does not apply. */
     public function access(): array
     {
         $ids = $this->validated('distributor_ids');
@@ -51,11 +61,5 @@ class SaveUserRequest extends FormRequest
             'medical_rep_id' => $this->validated('medical_rep_id') ? (int) $this->validated('medical_rep_id') : null,
             'distributor_ids' => empty($ids) ? null : array_map('intval', $ids),
         ];
-    }
-
-    /** @return list<string> */
-    public function extras(): array
-    {
-        return array_values($this->validated('permissions') ?? []);
     }
 }

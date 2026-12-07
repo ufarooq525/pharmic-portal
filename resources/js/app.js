@@ -731,38 +731,14 @@ async function backgroundSubmit(form, inDrawer = false) {
 }
 
 /*
- * Roles and people: the permission checklist stays consistent while you tick.
- * - Ticking an action ticks the "view" it needs; unticking a view unticks its actions.
- * - On a person, the role's permissions show ticked and locked; changing the role re-ticks at once,
- *   and the boxes the person had ticked themself (their extras) are remembered.
- * - Choosing "Medical rep" hides the role and permissions, which don't apply to them.
+ * The role form: the permission checklist stays consistent while you tick (ticking an action ticks
+ * the "view" it needs; unticking a view unticks its actions).
  */
 function refreshPermissions(form) {
     const box = form.querySelector('[data-permissions]');
-    form.querySelectorAll('[data-for-type]').forEach((section) => {
-        section.hidden = section.dataset.forType !== (form.querySelector('[data-login-type]:checked')?.value || 'staff');
-    });
     if (!box) return;
 
     const boxes = [...box.querySelectorAll('[data-perm]')];
-    let inheritedCount = 0;
-    if (box.dataset.mode === 'person') {
-        const roleId = form.querySelector('[data-role-select]')?.value || '';
-        const isOwner = JSON.parse(form.dataset.ownerRoles || '[]').map(String).includes(roleId);
-        const fromRole = new Set(JSON.parse(form.dataset.rolePermissions || '{}')[roleId] || []);
-        boxes.forEach((cb) => {
-            const inherited = isOwner || fromRole.has(cb.value);
-            cb.checked = inherited || cb.dataset.extra === '1';
-            cb.disabled = inherited || cb.hasAttribute('data-locked');
-            cb.closest('.perm').querySelector('[data-from-role]').hidden = !inherited;
-            if (inherited) inheritedCount++;
-        });
-        box.querySelector('[data-owner-note]').hidden = !isOwner;
-        const extrasNote = box.querySelector('[data-extras-note]');
-        if (extrasNote) extrasNote.hidden = isOwner;
-        const limits = form.querySelector('[data-hide-for-owner]');
-        if (limits) limits.hidden = isOwner;
-    }
     // An action someone could tick before the role changed still needs its view.
     boxes.filter((cb) => cb.checked && cb.dataset.requires).forEach((cb) => tickPermission(box, cb.dataset.requires, true));
 
@@ -777,9 +753,7 @@ function refreshPermissions(form) {
     const ticked = boxes.filter((cb) => cb.checked).length;
     const summary = box.querySelector('[data-perm-summary]');
     if (summary) {
-        summary.textContent = box.dataset.mode === 'person'
-            ? `Can do ${ticked} of ${boxes.length}: ${inheritedCount} from the role${ticked > inheritedCount ? `, ${ticked - inheritedCount} extra` : ''}.`
-            : `${ticked} of ${boxes.length} ticked.`;
+        summary.textContent = `${ticked} of ${boxes.length} ticked.`;
     }
 }
 
@@ -815,6 +789,23 @@ document.addEventListener('click', (event) => {
 });
 
 document.querySelectorAll('[data-permission-form]').forEach(refreshPermissions);
+
+/*
+ * The person form: the role decides everything. Picking one shows what it can do; "Medical rep" asks
+ * which rep it is; owners and reps have no distributor limit to set.
+ */
+function refreshPerson(form) {
+    const value = form.querySelector('[data-role-select]')?.value || '';
+    const owner = JSON.parse(form.dataset.ownerRoles || '[]').includes(value);
+    form.querySelectorAll('[data-role-summary]').forEach((el) => { el.hidden = el.dataset.roleSummary !== value; });
+    form.querySelectorAll('[data-for-type]').forEach((el) => { el.hidden = el.dataset.forType !== (value === 'medical_rep' ? 'medical_rep' : 'staff'); });
+    const limits = form.querySelector('[data-hide-for-owner]');
+    if (limits) limits.hidden = owner || value === 'medical_rep';
+}
+document.addEventListener('change', (event) => {
+    const form = event.target.closest?.('[data-person-form]');
+    if (form && event.target.matches('[data-role-select]')) refreshPerson(form);
+});
 
 /*
  * Permission groups collapse (closed by default; each header shows "2 of 4" ticked) and the list can

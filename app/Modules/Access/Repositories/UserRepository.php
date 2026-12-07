@@ -14,7 +14,7 @@ class UserRepository extends Repository
         return User::class;
     }
 
-    private const WITH = ['medicalRep.territory', 'role.permissionRows', 'extraPermissionRows'];
+    private const WITH = ['medicalRep.territory', 'role.permissionRows'];
 
     /** People for the admin list, active first, with everything the table shows eager-loaded. Search matches name, email or role. */
     public function forAdmin(int $perPage = 25, string $search = ''): LengthAwarePaginator

@@ -5,7 +5,6 @@ namespace Tests\Feature;
 use App\Models\User;
 use App\Modules\Access\Enums\Permission;
 use App\Modules\Access\Models\Role;
-use App\Modules\Access\Models\UserPermission;
 use App\Modules\Distribution\Models\MedicalRep;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -83,20 +82,20 @@ class AccessTest extends TestCase
         }
     }
 
-    public function test_permissions_come_from_the_role_extras_or_being_owner(): void
+    public function test_permissions_come_from_the_role_alone_or_being_owner(): void
     {
         $viewer = User::factory()->role('viewer')->create();
         $this->assertTrue($viewer->hasPermission(Permission::LedgerView));
         $this->assertFalse($viewer->hasPermission(Permission::LedgerRecord));
 
-        UserPermission::insert(['user_id' => $viewer->id, 'permission' => 'ledger.record']);
-        $this->assertTrue($viewer->fresh()->hasPermission(Permission::LedgerRecord), 'an extra adds to the role');
+        // Changing the role changes it for everyone who has it.
+        $this->role('Viewer')->permissionRows()->create(['permission' => 'ledger.record']);
+        $this->assertTrue($viewer->fresh()->hasPermission(Permission::LedgerRecord));
         $this->assertTrue($viewer->fresh()->can('ledger.record'), 'gate abilities read the same permissions');
 
         $this->assertSame(Permission::values(), $this->owner()->permissionValues());
 
         $rep = User::factory()->role('medical_rep')->create(['medical_rep_id' => MedicalRep::first()->id]);
-        UserPermission::insert(['user_id' => $rep->id, 'permission' => 'ledger.view']);
         $this->assertSame([], $rep->fresh()->permissionValues(), 'a medical rep login never gets staff permissions');
     }
 
@@ -119,17 +118,18 @@ class AccessTest extends TestCase
         $this->actingAs($empty)->get('/dashboard')->assertForbidden();
     }
 
-    public function test_an_extra_permission_is_saved_on_the_person_only(): void
+    public function test_a_person_is_given_a_role_and_changing_it_changes_what_they_can_do(): void
     {
         $viewer = User::factory()->role('viewer')->create();
-        $this->actingAs($this->owner())->put("/users/{$viewer->id}", [
-            'is_active' => 1, 'login_type' => 'staff', 'role_id' => $this->role('Viewer')->id,
-            'permissions' => ['ledger.record', 'ledger.view'], // ledger.view comes from the role, so only the extra is stored
-        ])->assertRedirect(route('users.index'));
+        $this->actingAs($viewer)->get('/ledger')->assertOk();
+        $this->get('/invoices')->assertForbidden();
 
-        $this->assertSame(['ledger.record'], $viewer->fresh()->extraPermissionValues());
-        $this->assertNotContains('ledger.record', $this->role('Viewer')->permissionValues());
+        $this->actingAs($this->owner())->put("/users/{$viewer->id}", ['is_active' => 1, 'role_id' => $this->role('Accounts')->id])
+            ->assertRedirect(route('users.index'));
+        $this->assertSame('Accounts', $viewer->fresh()->roleLabel());
         $this->assertDatabaseHas('activity_logs', ['action' => 'Changed user']);
+
+        $this->actingAs($viewer->fresh())->get('/invoices')->assertOk();
     }
 
     public function test_nobody_can_give_more_than_they_have(): void
@@ -143,7 +143,6 @@ class AccessTest extends TestCase
         $person = ['name' => 'New', 'email' => 'new@example.com', 'password' => 'long-enough-pass', 'login_type' => 'staff'];
         $this->post('/users', $person + ['role_id' => $this->role('Owner')->id])->assertSessionHasErrors('access');
         $this->post('/users', $person + ['role_id' => $this->role('Accounts')->id])->assertSessionHasErrors('access');
-        $this->post('/users', $person + ['role_id' => $this->role('Cashier')->id, 'permissions' => ['payroll.view']])->assertSessionHasErrors('access');
         $this->post('/users', $person + ['role_id' => $this->role('Cashier')->id])->assertSessionHasNoErrors();
 
         $this->put('/users/'.$this->owner()->id, ['is_active' => 0, 'login_type' => 'staff', 'role_id' => $this->role('Owner')->id])->assertSessionHasErrors('access');
@@ -202,14 +201,13 @@ class AccessTest extends TestCase
     {
         $this->actingAs($this->owner())->post('/users', [
             'name' => 'Uzma', 'email' => 'uzma@example.com', 'password' => 'long-enough-pass',
-            'login_type' => 'medical_rep', 'medical_rep_id' => MedicalRep::first()->id,
-            'role_id' => $this->role('Accounts')->id, 'permissions' => ['ledger.view'], // ignored for a medical rep
+            'role_id' => 'medical_rep', 'medical_rep_id' => MedicalRep::first()->id,
         ])->assertSessionHasNoErrors();
 
         $uzma = User::where('email', 'uzma@example.com')->firstOrFail();
         $this->assertTrue($uzma->isMedicalRep());
         $this->assertNull($uzma->role_id);
-        $this->assertSame([], $uzma->extraPermissionValues());
+        $this->assertSame([], $uzma->permissionValues());
 
         $this->actingAs($uzma)->get('/dashboard')->assertRedirect(route('my.index'));
         $this->get('/ledger')->assertForbidden();

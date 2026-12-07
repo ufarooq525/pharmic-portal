@@ -11,11 +11,15 @@
         return $ids === null ? 'All distributors' : collect($ids)->map(fn ($id) => $distributorNames[$id] ?? '?')->join(', ');
     };
     $total = count(\App\Modules\Access\Enums\Permission::cases());
+    $groups = \App\Modules\Access\Enums\Permission::grouped();
+    // "Imports: View, Upload" per area the role can work in, for the roles list and the person form.
+    $canDo = fn (array $values) => collect($groups)->map(fn ($ps, $g) => [$g, collect($ps)->filter(fn ($p) => in_array($p->value, $values, true))->map->label()->values()])
+        ->filter(fn ($row) => $row[1]->isNotEmpty())->values();
     $mine = $actor->permissionValues();
     $canGive = fn (string $p) => $actor->isOwner() || in_array($p, $mine, true);
 @endphp
 <x-layouts.app title="Users & roles" description="Who can sign in, what each role can do, and which data each person sees.">
-    <x-page-header title="Users and roles" sub="A role is a set of permissions. Each person gets one role, plus any extra permissions you tick for them." />
+    <x-page-header title="Users and roles" sub="1. Make a role and tick what it can do (Roles tab).  2. Add a person and give them that role (People tab). What the role can do is exactly what they can do; change the role and it changes for everyone who has it." />
 
     <nav class="tabs" aria-label="Users and roles">
         <a href="{{ route('users.index') }}" class="tab" @if ($tab === 'people') aria-current="page" @endif>People <span class="text-muted">{{ $peopleCount }}</span></a>
@@ -34,7 +38,7 @@
             @include('access::_list-search', ['tabValue' => 'roles', 'placeholder' => 'Role name or what it’s for'])
             <div class="table-wrap">
                 <table class="data">
-                    <thead><tr><th scope="col">Role</th><th scope="col" class="r">People</th><th scope="col">Permissions</th><th scope="col"><span class="sr-only">Actions</span></th></tr></thead>
+                    <thead><tr><th scope="col">Role</th><th scope="col" class="r">People</th><th scope="col">What it can do</th><th scope="col"><span class="sr-only">Actions</span></th></tr></thead>
                     <tbody>
                     @if ($rolesPage->isEmpty())
                         <tr><td colspan="4" class="py-6 text-center text-muted">No role matches “{{ $search }}”. <a href="{{ route('users.index', ['tab' => 'roles']) }}" class="font-bold text-accent hover:underline">Clear the search</a></td></tr>
@@ -47,11 +51,17 @@
                                 @if ($r->description)<span class="block text-[12.5px] text-muted">{{ $r->description }}</span>@endif
                             </td>
                             <td class="num r">{{ $r->users_count }}</td>
-                            <td>
+                            <td class="max-w-[520px]">
                                 @if ($r->is_owner)
                                     <x-chip tone="ok">Everything</x-chip>
+                                @elseif ($count === 0)
+                                    <x-chip tone="mute">Nothing yet: edit to tick what it can do</x-chip>
                                 @else
-                                    <x-chip :tone="$count ? 'info' : 'mute'">{{ $count }} of {{ $total }}</x-chip>
+                                    <span class="flex flex-wrap gap-x-3 gap-y-1 text-[12.5px]">
+                                        @foreach ($canDo($rolePermissions[$r->id]) as [$group, $labels])
+                                            <span><b>{{ $group }}:</b> <span class="text-muted">{{ $labels->join(', ') }}</span></span>
+                                        @endforeach
+                                    </span>
                                 @endif
                             </td>
                             <td class="text-right whitespace-nowrap">
@@ -110,15 +120,11 @@
                         <tr><td colspan="6" class="py-6 text-center text-muted">Nobody matches “{{ $search }}”. <a href="{{ route('users.index') }}" class="font-bold text-accent hover:underline">Clear the search</a></td></tr>
                     @endif
                     @foreach ($users as $u)
-                        @php $extras = count($u->extraPermissionValues()); @endphp
                         <tr>
                             <td class="font-bold">{{ $u->name }}</td>
                             <td class="num text-[13px]">{{ $u->email }}</td>
                             <td>
-                                <span class="flex flex-wrap items-center gap-1.5">
-                                    <x-chip :tone="$u->isOwner() ? 'ok' : ($u->isMedicalRep() ? 'warn' : 'info')">{{ $u->roleLabel() }}</x-chip>
-                                    @if ($extras)<span class="text-[12px] font-semibold text-muted">+ {{ $extras }} extra</span>@endif
-                                </span>
+                                <x-chip :tone="$u->isOwner() ? 'ok' : ($u->isMedicalRep() ? 'warn' : 'info')">{{ $u->roleLabel() }}</x-chip>
                             </td>
                             <td class="text-[13px]">{{ $dataOf($u) }}</td>
                             <td><x-chip :tone="$u->is_active ? 'ok' : 'mute'">{{ $u->is_active ? 'Active' : 'Deactivated' }}</x-chip></td>
@@ -137,11 +143,12 @@
 
         @php
             $type = old('login_type', $editUser?->login_type?->value ?? 'staff');
-            $roleId = (int) old('role_id', $editUser?->role_id ?? $roles->firstWhere('name', 'Viewer')?->id ?? $roles->firstWhere('is_owner', false)?->id);
+            $chosen = $type === LoginType::MedicalRep->value ? 'medical_rep' : (string) old('role_id', $editUser?->role_id ?? $roles->firstWhere('name', 'Viewer')?->id ?? $roles->firstWhere('is_owner', false)?->id);
+            $ownerRoleIds = $roles->where('is_owner', true)->pluck('id')->map(fn ($id) => (string) $id)->all();
         @endphp
         <section id="user-form" class="card scroll-mt-4" aria-labelledby="uf-h" data-drawer-source>
             <h2 id="uf-h" class="card-title">{{ $editUser ? 'Edit '.$editUser->name : 'Add a person' }}</h2>
-            <form method="post" action="{{ $editUser ? route('users.update', $editUser) : route('users.store') }}" class="flex flex-col gap-5" data-permission-form data-role-permissions='@json($rolePermissions)' data-owner-roles='@json($roles->where('is_owner', true)->pluck('id')->values())'>
+            <form method="post" action="{{ $editUser ? route('users.update', $editUser) : route('users.store') }}" class="flex flex-col gap-5" data-person-form data-owner-roles='@json($ownerRoleIds)'>
                 @csrf
                 @if ($editUser) @method('put') @endif
 
@@ -165,52 +172,45 @@
                     @endunless
                 </div>
 
-                <fieldset class="m-0 flex flex-col gap-2 border-0 p-0">
-                    <legend class="label mb-1">Type of login</legend>
-                    <div class="grid gap-2 sm:grid-cols-2">
-                        @foreach (LoginType::cases() as $lt)
-                            <label class="choice">
-                                <input type="radio" name="login_type" value="{{ $lt->value }}" @checked($type === $lt->value) data-login-type>
-                                <span><b>{{ $lt->label() }}</b><span class="block text-[12.5px] text-muted">{{ $lt === LoginType::Staff ? 'Gets a role and works in the portal.' : 'Sees only their own customers, sales and payslip.' }}</span></span>
-                            </label>
-                        @endforeach
-                    </div>
-                </fieldset>
-
-                <div class="flex flex-col gap-5" data-for-type="staff" @if ($type !== 'staff') hidden @endif>
-                    <div class="flex flex-col gap-1.5">
-                        <label for="u-r" class="label">Role</label>
-                        <select id="u-r" name="role_id" class="field" data-role-select>
+                <div class="flex flex-col gap-1.5">
+                    <label for="u-r" class="label">Role</label>
+                    <select id="u-r" name="role_id" class="field" data-role-select data-native>
+                        <optgroup label="Roles">
                             @foreach ($roles as $r)
                                 @if (! $r->is_owner || $actor->isOwner())
-                                    <option value="{{ $r->id }}" @selected($roleId === $r->id)>{{ $r->name }}{{ $r->description ? ' – '.$r->description : '' }}</option>
+                                    <option value="{{ $r->id }}" @selected($chosen === (string) $r->id)>{{ $r->name }}{{ $r->description ? ' – '.$r->description : '' }}</option>
                                 @endif
                             @endforeach
-                        </select>
-                        <a href="{{ route('users.index', ['tab' => 'roles']) }}" class="self-start text-[12.5px]">Change what roles can do</a>
-                    </div>
-
-                    @include('access::_permissions', [
-                        'mode' => 'person',
-                        'ticked' => old('permissions', $editUser?->extraPermissionValues() ?? []),
-                        'fromRole' => $rolePermissions[$roleId] ?? [],
-                        'isOwnerRole' => (bool) $roles->firstWhere('id', $roleId)?->is_owner,
-                        'canGive' => $canGive,
-                    ])
-
-                    <fieldset class="m-0 flex flex-col gap-2 border-0 p-0" data-hide-for-owner @if ($roles->firstWhere('id', $roleId)?->is_owner) hidden @endif>
-                        <legend class="label mb-1">Which distributors they see</legend>
-                        <p class="m-0 text-[12.5px] text-muted">Leave all unticked to see every distributor.</p>
-                        <div class="flex flex-wrap gap-x-5 gap-y-2">
-                            @php $picked = array_map('intval', old('distributor_ids', $editUser?->distributor_ids ?? [])); @endphp
-                            @foreach ($distributors as $d)
-                                <label class="flex min-h-9 items-center gap-2"><input type="checkbox" name="distributor_ids[]" value="{{ $d->id }}" @checked(in_array($d->id, $picked, true)) class="size-4"> {{ $d->name }}</label>
-                            @endforeach
-                        </div>
-                    </fieldset>
+                        </optgroup>
+                        <optgroup label="Medical reps">
+                            <option value="medical_rep" @selected($chosen === 'medical_rep')>Medical rep – sees only their own customers, sales and payslip</option>
+                        </optgroup>
+                    </select>
+                    <a href="{{ route('users.index', ['tab' => 'roles']) }}" class="self-start text-[12.5px]">Make a new role, or change what a role can do</a>
                 </div>
 
-                <div class="flex flex-col gap-1.5" data-for-type="medical_rep" @if ($type !== 'medical_rep') hidden @endif>
+                {{-- What the chosen role can do (read-only; change it on the Roles tab). --}}
+                <div class="rounded-2xl bg-sunk px-4 py-3">
+                    <span class="label">They will be able to</span>
+                    @foreach ($roles as $r)
+                        <div class="mt-1.5 flex flex-col gap-1 text-[13px]" data-role-summary="{{ $r->id }}" @if ($chosen !== (string) $r->id) hidden @endif>
+                            @if ($r->is_owner)
+                                <span>Do everything, including managing people and roles, for every distributor.</span>
+                            @elseif ($rolePermissions[$r->id] === [])
+                                <span class="text-muted">Nothing yet. Tick what this role can do on the Roles tab.</span>
+                            @else
+                                @foreach ($canDo($rolePermissions[$r->id]) as [$group, $labels])
+                                    <span><b>{{ $group }}:</b> {{ $labels->join(', ') }}</span>
+                                @endforeach
+                            @endif
+                        </div>
+                    @endforeach
+                    <div class="mt-1.5 text-[13px]" data-role-summary="medical_rep" @if ($chosen !== 'medical_rep') hidden @endif>
+                        Open “My territory” only: their own customers, sales, incentive and payslip.
+                    </div>
+                </div>
+
+                <div class="flex flex-col gap-1.5" data-for-type="medical_rep" @if ($chosen !== 'medical_rep') hidden @endif>
                     <label for="u-rep" class="label">Which medical rep is this?</label>
                     <select id="u-rep" name="medical_rep_id" class="field">
                         <option value="">Choose a rep…</option>
@@ -220,6 +220,18 @@
                     </select>
                 </div>
 
+                @php $picked = array_map('intval', old('distributor_ids', $editUser?->distributor_ids ?? [])); @endphp
+                <details class="rounded-2xl border border-line px-4 py-3" data-hide-for-owner @if ($chosen === 'medical_rep' || in_array($chosen, $ownerRoleIds, true)) hidden @endif @if ($picked) open @endif>
+                    <summary class="cursor-pointer font-semibold">Limit to some distributors <span class="font-normal text-muted">(optional · {{ $picked ? count($picked).' ticked' : 'sees all' }})</span></summary>
+                    <p class="m-0 mt-2 text-[12.5px] text-muted">Leave all unticked to see every distributor. Ticked: they see only those distributors’ files, customers, invoices and ledger.</p>
+                    <div class="mt-2 flex flex-wrap gap-x-5 gap-y-2">
+                        @foreach ($distributors as $d)
+                            <label class="flex min-h-9 items-center gap-2"><input type="checkbox" name="distributor_ids[]" value="{{ $d->id }}" @checked(in_array($d->id, $picked, true)) class="size-4"> {{ $d->name }}</label>
+                        @endforeach
+                    </div>
+                </details>
+
+                @error('access')<p class="m-0 rounded-[12px] bg-bad-soft px-3.5 py-2.5 text-bad" role="alert">{{ $message }}</p>@enderror
                 <div class="flex gap-2">
                     <button class="btn btn-primary" data-busy-label="Saving…">{{ $editUser ? 'Save' : 'Add person' }}</button>
                     <button type="button" class="btn" data-drawer-close>Cancel</button>

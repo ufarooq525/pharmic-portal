@@ -95,7 +95,7 @@ enum Permission: string
             self::MonthsClose => 'A closed month’s imports, stock, invoices, payments and payroll can’t be changed until it is reopened.',
             self::ImportsUpload => 'Includes linking product names while reviewing a file.',
             self::CustomersAdd => 'Your own customers, invoiced directly rather than through a distributor.',
-            self::ImportsConfirm => 'Posts the file’s sales to stock and customers.',
+            self::ImportsConfirm => 'Posts the file’s sales to customers, reports and incentive.',
             self::StockView => 'Includes downloading the stock-file template.',
             self::PayrollView => 'Also shows payroll totals on the dashboard.',
             self::UsersManage => 'Can add people and change roles. They can only give permissions they have themselves.',

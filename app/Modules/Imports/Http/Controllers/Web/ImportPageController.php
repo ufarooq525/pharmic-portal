@@ -294,6 +294,7 @@ class ImportPageController
     public function file(Request $request, Import $import): StreamedResponse
     {
         $this->guard($request, $import);
+        abort_unless(Storage::exists($import->file_path), 404, 'The original PDF of this import is no longer on the server.');
 
         return Storage::download($import->file_path, $import->original_name);
     }

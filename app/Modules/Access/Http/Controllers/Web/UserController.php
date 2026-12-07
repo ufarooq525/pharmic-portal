@@ -51,7 +51,7 @@ class UserController
 
     public function store(SaveUserRequest $request, SaveUser $save): RedirectResponse
     {
-        $user = $this->save(fn () => $save->handle($request->safe()->only(['name', 'email', 'password']) + $request->access(), $request->extras(), $request->user()));
+        $user = $this->save(fn () => $save->handle($request->safe()->only(['name', 'email', 'password']) + $request->access(), $request->user()));
 
         return redirect()->route('users.index')->with('status', "{$user->name} can now sign in.");
     }
@@ -59,7 +59,7 @@ class UserController
     public function update(SaveUserRequest $request, User $user, SaveUser $save): RedirectResponse
     {
         $attributes = $request->access() + ['is_active' => $request->boolean('is_active')] + array_filter(['password' => $request->validated('password')]);
-        $this->save(fn () => $save->handle($attributes, $request->extras(), $request->user(), $user));
+        $this->save(fn () => $save->handle($attributes, $request->user(), $user));
 
         return redirect()->route('users.index')->with('status', "{$user->name} updated.");
     }

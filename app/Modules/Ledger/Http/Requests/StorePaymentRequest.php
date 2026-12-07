@@ -13,11 +13,6 @@ class StorePaymentRequest extends FormRequest
 {
     protected ?Permission $permission = Permission::LedgerRecord;
 
-    public function authorize(): bool
-    {
-        return parent::authorize() && $this->account() !== null;
-    }
-
     public function rules(): array
     {
         return [
@@ -28,6 +23,16 @@ class StorePaymentRequest extends FormRequest
             'reference' => ['nullable', 'string', 'max:100'],
             'note' => ['nullable', 'string', 'max:255'],
         ];
+    }
+
+    /** An account the user can't see is treated like no account chosen. */
+    public function after(): array
+    {
+        return [function ($validator) {
+            if (! $validator->errors()->has('account') && $this->account() === null) {
+                $validator->errors()->add('account', 'Choose which distributor or customer paid.');
+            }
+        }];
     }
 
     public function account(): ?Account
