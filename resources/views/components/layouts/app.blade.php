@@ -54,6 +54,7 @@
         'aliases.index' => '<path d="M3 6h11v10H3z"/><path d="M14 9h4l3 3v4h-7"/><circle cx="7" cy="17.5" r="1.8"/><circle cx="17" cy="17.5" r="1.8"/>',
         'reps.index' => '<circle cx="12" cy="7.5" r="3.5"/><path d="M5 20c.9-3.6 3.6-5.5 7-5.5s6.1 1.9 7 5.5"/><path d="M12 14.5v3"/>',
         'products.index' => '<path d="M21 8 12 3 3 8v8l9 5 9-5V8Z"/><path d="m3 8 9 5 9-5"/><path d="M12 13v8"/>',  // Inventory, for people who see products but not stock
+        'openings.index' => '<path d="M4 20h16"/><path d="M6 16V9M10 16V5M14 16v-5M18 16V8"/>',
         'users.index' => '<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4.2-6 8-6s7 2 8 6"/><path d="m17.5 3.5 1.5 1.5 3-3"/>',
         'activity.index' => '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
         'my.index' => '<path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21Z"/><circle cx="12" cy="9.5" r="2.5"/>',

@@ -15,6 +15,7 @@ enum Permission: string
 
     case DashboardView = 'dashboard.view';
     case MonthsClose = 'months.close';
+    case MonthsOpenings = 'months.openings';
 
     case ImportsView = 'imports.view';
     case ImportsUpload = 'imports.upload';
@@ -58,6 +59,7 @@ enum Permission: string
         return match ($this) {
             self::DashboardView => 'View dashboard and reports',
             self::MonthsClose => 'Close and reopen months',
+            self::MonthsOpenings => 'Set opening balances and starting stock',
             self::ImportsView => 'View imports',
             self::ImportsUpload => 'Upload, check and discard files',
             self::ImportsConfirm => 'Confirm an import',
@@ -93,6 +95,7 @@ enum Permission: string
     {
         return match ($this) {
             self::MonthsClose => 'A closed month’s imports, stock, invoices, payments and payroll can’t be changed until it is reopened.',
+            self::MonthsOpenings => 'Go-live figures: what each account owed and each product’s stock on day one.',
             self::ImportsUpload => 'Includes linking product names while reviewing a file.',
             self::CustomersAdd => 'Your own customers, invoiced directly rather than through a distributor.',
             self::ImportsConfirm => 'Posts the file’s sales to customers, reports and incentive.',

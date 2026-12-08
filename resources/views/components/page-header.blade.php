@@ -13,6 +13,7 @@
         str_starts_with($route, 'invoices.') => ['Stock & money', 'receipt'],
         str_starts_with($route, 'ledger.') => ['Stock & money', 'book'],
         str_starts_with($route, 'payroll.') => ['Stock & money', 'wallet'],
+        str_starts_with($route, 'openings.') => ['Setup', 'database'],
         str_starts_with($route, 'users.') => ['Setup', 'user-check'],
         str_starts_with($route, 'activity.') => ['Setup', 'clock'],
         str_starts_with($route, 'account.') => ['Your account', 'key'],

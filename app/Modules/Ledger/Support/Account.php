@@ -39,7 +39,7 @@ final class Account
 
     public function openingBalance(): float
     {
-        return $this->customer ? 0.0 : (float) $this->distributor->opening_balance;
+        return (float) ($this->customer ? $this->customer->opening_balance : $this->distributor->opening_balance);
     }
 
     public function phone(): ?string
