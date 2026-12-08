@@ -101,4 +101,32 @@ class OpeningsTest extends TestCase
         $this->actingAs(User::factory()->role('salesman')->create())->get('/openings')->assertForbidden();
         $this->actingAs(User::factory()->role('accountant')->create())->get('/openings')->assertOk();
     }
+
+    public function test_a_super_admin_can_clear_test_data_and_setup_stays(): void
+    {
+        $irfan = Distributor::where('name', 'Irfan Enterprises')->firstOrFail();
+        $irfan->update(['opening_balance' => 5000]);
+        $this->actingAs($this->owner());
+        $this->post('/openings/stock', ['starts_on' => '2026-10-01', 'file' => $this->csv("product,product_name,units\nGYN,Gynofol,500\n")]);
+        $this->post('/months/2026-10/close');
+        $products = Product::count();
+
+        $this->post('/openings/clear', ['confirm' => 'clear'])->assertSessionHasErrors('confirm');
+        $this->assertGreaterThan(0, StockMovement::count());
+
+        $this->post('/openings/clear', ['confirm' => 'CLEAR'])->assertSessionHasNoErrors()->assertSessionHas('status');
+        $this->assertSame(0, StockMovement::count());
+        $this->assertSame(0, \App\Modules\Sales\Models\ClosedMonth::count());
+        $this->assertSame(0.0, $irfan->fresh()->opening_balance);
+        $this->assertSame($products, Product::count());
+        $this->assertDatabaseHas('activity_logs', ['action' => 'Cleared test data']);
+        $this->get('/openings')->assertOk()->assertSee('Clear test data');
+    }
+
+    public function test_only_a_super_admin_can_clear_test_data(): void
+    {
+        $accountant = User::factory()->role('accountant')->create();
+        $this->actingAs($accountant)->get('/openings')->assertOk()->assertDontSee('Clear test data');
+        $this->post('/openings/clear', ['confirm' => 'CLEAR'])->assertForbidden();
+    }
 }

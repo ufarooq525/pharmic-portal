@@ -19,4 +19,6 @@ Route::middleware(['auth', 'permission:months.openings'])->prefix('openings')->n
     Route::get('stock/template', 'stockTemplate')->name('stock.template');
     Route::post('balances', 'balances')->name('balances');
     Route::post('stock', 'stock')->name('stock');
+    // Super admin only (checked by the request): wipes what was entered while testing.
+    Route::post('clear', 'clear')->name('clear');
 });

@@ -3,7 +3,9 @@
 namespace App\Modules\Ledger\Http\Controllers\Web;
 
 use App\Modules\Catalog\Models\Product;
+use App\Modules\Ledger\Actions\ClearTestData;
 use App\Modules\Ledger\Actions\SetOpeningBalances;
+use App\Modules\Ledger\Http\Requests\ClearTestDataRequest;
 use App\Modules\Ledger\Http\Requests\UploadOpeningsRequest;
 use App\Modules\Ledger\Support\Account;
 use App\Modules\Sales\Actions\SetStartingStock;
@@ -12,6 +14,7 @@ use App\Modules\Sales\Models\StockMovement;
 use App\Support\Csv;
 use DomainException;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
@@ -33,6 +36,11 @@ class OpeningsController
             'balanceTotal' => $accounts->sum(fn (Account $a) => $a->openingBalance()),
             'productCount' => Product::count(),
             'stock' => $stock,
+            'testData' => [
+                'imports' => DB::table('imports')->count(),
+                'invoices' => DB::table('invoices')->count(),
+                'payments' => DB::table('payments')->count(),
+            ],
         ]);
     }
 
@@ -74,6 +82,14 @@ class OpeningsController
         return back()->with('status', $r['changed']
             ? 'Starting stock saved from '.$request->startsOn()->format('j M Y').': '.$r['changed'].' '.str('product')->plural($r['changed']).' changed, '.fmt_num($r['units']).' units in the file.'
             : 'Nothing changed: every product in the file already had that starting stock on that date.');
+    }
+
+    public function clear(ClearTestDataRequest $request, ClearTestData $clear): RedirectResponse
+    {
+        $removed = $clear->handle();
+
+        return back()->with('status', 'Test data cleared: '.($removed['imports'] ?? 0).' imports, '.($removed['invoices'] ?? 0).' invoices and credit notes, '
+            .($removed['payments'] ?? 0).' payments and '.($removed['stock_movements'] ?? 0).' stock entries removed. Opening balances are back to zero. Upload the real opening balances and starting stock next.');
     }
 
     /** Plain number for Excel: no thousands separator, blank for zero. */

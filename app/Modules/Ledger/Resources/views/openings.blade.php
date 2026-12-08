@@ -57,5 +57,25 @@
         </section>
     </div>
 
+    @if (auth()->user()->isOwner())
+        <section class="card flex flex-col gap-3 border border-bad/30" aria-labelledby="ct-h">
+            <div>
+                <h2 id="ct-h" class="card-title">Clear test data</h2>
+                <p class="m-0 text-[13px] text-muted">Before go-live, remove everything entered while testing: {{ $testData['imports'] }} {{ str('import')->plural($testData['imports']) }} and their files, {{ $testData['invoices'] }} {{ str('invoice')->plural($testData['invoices']) }} and credit notes, {{ $testData['payments'] }} {{ str('payment')->plural($testData['payments']) }}, all stock (receipts, invoiced units and starting stock), payroll adjustments, closed months and opening balances.</p>
+                <p class="m-0 mt-1 text-[13px] text-muted"><b class="text-ink">Kept:</b> products and rates, distributors and file formats, product-name links, medical reps, customers and their reps, users, roles and the activity log.</p>
+            </div>
+            @error('confirm')<div role="alert" class="rounded-2xl bg-bad-soft px-4 py-3 text-bad">{{ $message }}</div>@enderror
+            <form method="post" action="{{ route('openings.clear') }}" class="flex flex-wrap items-end gap-3" data-confirm="Clear all test data? This can’t be undone.">
+                @csrf
+                <div class="flex flex-col gap-1.5">
+                    <label for="ct-confirm" class="label">Type CLEAR to confirm</label>
+                    <input id="ct-confirm" name="confirm" required autocomplete="off" class="field max-w-48" @error('confirm') aria-invalid="true" @enderror>
+                </div>
+                <button class="btn bg-bad text-white" data-busy-label="Clearing…">Clear test data</button>
+            </form>
+            <p class="m-0 text-[12px] text-muted">This can’t be undone. Only a Super admin sees this, and it is written to the activity log.</p>
+        </section>
+    @endif
+
     <p class="text-[12.5px] text-muted">Opening balances can’t be changed once any month is closed, and starting stock can’t be changed in or before a closed month: reopen the month first. Every upload is written to the activity log.</p>
 </x-layouts.app>

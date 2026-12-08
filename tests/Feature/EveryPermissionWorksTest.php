@@ -28,6 +28,9 @@ use Tests\TestCase;
  */
 class EveryPermissionWorksTest extends TestCase
 {
+    /** Routes that need the Super admin role on top of their permission (see OpeningsTest). */
+    private const SUPER_ADMIN_ONLY = ['openings.clear'];
+
     use RefreshDatabase;
 
     public function test_each_permission_opens_exactly_its_pages_and_actions(): void
@@ -61,6 +64,9 @@ class EveryPermissionWorksTest extends TestCase
                 $without = array_values(array_filter(Permission::cases(), fn ($p) => ! in_array($p, $group, true) && ! in_array($p->requires(), $group, true)));
                 $denied = $this->hit($method, $url, $this->personWith($without));
                 $this->assertSame(403, $denied, "{$method} {$route->uri()} should be refused without ".implode(' or ', array_map(fn ($p) => $p->value, $group)));
+            }
+            if (in_array($route->getName(), self::SUPER_ADMIN_ONLY, true)) {
+                continue; // also needs the Super admin role: tested in its own test
             }
             $others = fn (int $skip) => $groups->except($skip)->map(fn ($g) => $g[0])->all();
             foreach ($groups as $i => $group) foreach ($group as $permission) {
