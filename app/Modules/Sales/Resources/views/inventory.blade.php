@@ -5,7 +5,7 @@
     $levels = ['out' => ['Out of stock', 'bad'], 'low' => ['Reorder', 'warn'], 'ok' => ['OK', 'ok']];
 @endphp
 <x-layouts.app title="Inventory" description="Stock movement and closing stock for {{ $period->format('F Y') }}.">
-    @include('sales::_inventory-header', ['tab' => 'stock', 'sub' => 'Stock for '.$period->format('F Y').'. Stock receipts add units; invoices take out units sold plus bonus units; return invoices bring them back. Opening stock comes from the client’s Excel sheet.'])
+    @include('sales::_inventory-header', ['tab' => 'stock', 'sub' => 'Stock for '.$period->format('F Y').'. Stock receipts add units; invoices take out units sold plus bonus units; return invoices bring them back; transfers out write off expired, old or damaged stock. Opening stock comes from the client’s Excel sheet.'])
 
     <div class="grid grid-cols-[repeat(auto-fit,minmax(190px,1fr))] gap-3.5">
         <x-kpi label="Closing units" :value="fmt_num($sum('closing'))" note="all products" />
@@ -37,7 +37,7 @@
                 <thead>
                 <tr>
                     <th scope="col">Product</th><th scope="col" class="r">{{ $editRows && $canReceive ? 'Starting stock' : 'Opening' }}</th><th scope="col" class="r">Received</th><th scope="col" class="r" title="Units sold before returns">Sold (gross)</th><th scope="col" class="r">Bonus</th>
-                    <th scope="col" class="r">Returns</th><th scope="col" class="r">Closing</th><th scope="col" class="r">Value at cost</th><th scope="col" class="r">Value at Ex-FP</th>
+                    <th scope="col" class="r">Returns</th><th scope="col" class="r">Transfer out</th><th scope="col" class="r">Closing</th><th scope="col" class="r">Value at cost</th><th scope="col" class="r">Value at Ex-FP</th>
                     <th scope="col" class="r">Sales tax</th><th scope="col" class="r">WHT</th><th scope="col" class="r">Lasts</th><th scope="col">Stock</th>
                     <th scope="col" class="sticky-end"><span class="sr-only">Actions</span></th>
                 </tr>
@@ -70,6 +70,7 @@
                         <td class="r">{{ fmt_num($r['sold']) }}</td>
                         <td class="r">{{ fmt_num($r['bonus']) }}</td>
                         <td class="r">{{ fmt_num($r['returned']) }}</td>
+                        <td class="r">{{ fmt_num($r['transferred']) }}</td>
                         <td class="r font-extrabold">{{ fmt_num($r['closing']) }}</td>
                         <td class="r">{{ fmt_num($r['value_cost']) }}</td>
                         <td class="r">{{ fmt_num($r['value_exfp']) }}</td>
@@ -98,7 +99,7 @@
                 <tfoot>
                 <tr>
                     <td>Total</td><td class="r">{{ fmt_num($sum('opening')) }}</td><td class="r">{{ fmt_num($sum('purchases')) }}</td><td class="r">{{ fmt_num($sum('sold')) }}</td><td class="r">{{ fmt_num($sum('bonus')) }}</td>
-                    <td class="r">{{ fmt_num($sum('returned')) }}</td><td class="r">{{ fmt_num($sum('closing')) }}</td><td class="r">{{ fmt_num($sum('value_cost')) }}</td>
+                    <td class="r">{{ fmt_num($sum('returned')) }}</td><td class="r">{{ fmt_num($sum('transferred')) }}</td><td class="r">{{ fmt_num($sum('closing')) }}</td><td class="r">{{ fmt_num($sum('value_cost')) }}</td>
                     <td class="r">{{ fmt_num($sum('value_exfp')) }}</td><td class="r">{{ fmt_num($sum('sales_tax')) }}</td><td class="r">{{ fmt_num($sum('withholding_tax')) }}</td><td></td><td></td><td class="sticky-end"></td>
                 </tr>
                 </tfoot>

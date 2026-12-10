@@ -56,6 +56,36 @@ class InvoiceRepository extends Repository
         }, $input);
     }
 
+    /**
+     * Prices a transfer out: units at each product's trade price on the date, no bonus, and no sales tax
+     * or withholding tax (nothing is sold). The value shows what was written off.
+     *
+     * @param  list<array{product_id: int, units: float}>  $input
+     * @return list<array<string, mixed>>
+     *
+     * @throws DomainException when a product has no rate on that date
+     */
+    public function priceTransferOut(array $input, CarbonImmutable $date): array
+    {
+        $products = Product::with('rates')->findMany(array_column($input, 'product_id'))->keyBy('id');
+
+        return array_map(function (array $line) use ($products, $date) {
+            $product = $products[$line['product_id']];
+            $rate = $product->rateOn($date)
+                ?? throw new DomainException("No price is set for {$product->name} on {$date->format('j M Y')}. Add a rate starting on or before that date under Inventory → Products & prices.");
+            $units = abs((float) $line['units']);
+            $value = round($units * $rate->trade_price, 2);
+
+            return [
+                'product_id' => $product->id, 'product_name' => $product->name,
+                'units' => $units, 'bonus' => 0.0, 'rate' => (float) $rate->trade_price, 'value' => $value,
+                'sales_tax_rate' => 0.0, 'sales_tax' => 0.0, 'withholding_tax_rate' => 0.0, 'withholding_tax' => 0.0,
+                'total' => $value,
+                'exfp_price' => (float) $rate->exfp_price, 'cost_price' => (float) $rate->cost_price, 'incentive_rate' => 0.0,
+            ];
+        }, $input);
+    }
+
     /** @param list<array<string, mixed>> $lines */
     public function totals(array $lines): array
     {
@@ -86,7 +116,7 @@ class InvoiceRepository extends Repository
         return ['count' => (int) $row->n, 'total' => (float) $row->total];
     }
 
-    /** Next running number for the month: INV-2610-0001, RET-2610-0001, CN-2610-0001. Call inside a transaction. */
+    /** Next running number for the month: INV-2610-0001, RET-2610-0001, CN-2610-0001, TO-2610-0001. Call inside a transaction. */
     public function nextNumber(InvoiceKind $kind, CarbonImmutable $period): string
     {
         $base = $kind->prefix().'-'.$period->format('ym').'-';

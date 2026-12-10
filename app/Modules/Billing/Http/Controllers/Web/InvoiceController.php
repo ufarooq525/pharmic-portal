@@ -4,9 +4,11 @@ namespace App\Modules\Billing\Http\Controllers\Web;
 
 use App\Modules\Billing\Actions\CancelInvoice;
 use App\Modules\Billing\Actions\IssueInvoice;
+use App\Modules\Billing\Actions\IssueTransferOut;
 use App\Modules\Billing\Enums\InvoiceKind;
 use App\Modules\Billing\Http\Requests\CancelInvoiceRequest;
 use App\Modules\Billing\Http\Requests\IssueInvoiceRequest;
+use App\Modules\Billing\Http\Requests\TransferOutRequest;
 use App\Modules\Billing\Models\Invoice;
 use App\Modules\Billing\Repositories\InvoiceRepository;
 use App\Modules\Catalog\Repositories\ProductRepository;
@@ -33,11 +35,12 @@ class InvoiceController
             'period' => $period,
             'accounts' => $accounts,
             'filter' => $filter,
-            'kind' => InvoiceKind::issuableFrom($request->query('kind')),
+            'kind' => $this->kindFrom($request->query('kind'), $request->user()->can('invoices.transfer_out')),
             'products' => $products->withCurrentRate()->where('is_active', true)->values(),
             'month' => $this->invoices->forMonth($period, $allowed, account: $filter),
             'issued' => ($id = session('issued_invoice')) ? Invoice::with('lines')->find($id) : null,
             'canIssue' => $request->user()->can('invoices.issue'),
+            'canTransferOut' => $request->user()->can('invoices.transfer_out'),
             'canCancel' => $request->user()->can('invoices.cancel'),
         ]);
     }
@@ -64,6 +67,26 @@ class InvoiceController
             ->with('status', "{$invoice->kind->label()} {$invoice->number} is issued to {$account->name()}: ".fmt_rs($invoice->total).'. Stock and the ledger are updated.');
     }
 
+    /** A transfer out: "Check figures" prices it without saving; "Issue" saves it and takes the stock out. */
+    public function storeTransferOut(TransferOutRequest $request, IssueTransferOut $issue): RedirectResponse
+    {
+        try {
+            if ($request->previewing()) {
+                $lines = $this->invoices->priceTransferOut($request->lines(), $request->transferDate());
+
+                return back()->withInput()->with('invoice_preview', ['lines' => $lines, 'totals' => $this->invoices->totals($lines), 'to' => 'the transfer out']);
+            }
+
+            $invoice = $issue->handle($request->transferDate(), $request->lines(), $request->comment(), $request->user(), $request->validated('reference'));
+        } catch (DomainException $e) {
+            return back()->withInput()->withErrors(['invoice' => $e->getMessage()]);
+        }
+
+        return redirect()->route('invoices.index', ['period' => $invoice->period->format('Y-m'), 'kind' => $invoice->kind->value])
+            ->with('issued_invoice', $invoice->id)
+            ->with('status', "Transfer out {$invoice->number} is issued: ".fmt_num($invoice->units).' units ('.fmt_rs($invoice->total).') left stock. No ledger was charged.');
+    }
+
     public function cancel(CancelInvoiceRequest $request, Invoice $invoice, CancelInvoice $cancel): RedirectResponse
     {
         try {
@@ -78,8 +101,14 @@ class InvoiceController
     /** A clean page to print or save as PDF. */
     public function print(Request $request, Invoice $invoice): View
     {
-        abort_unless($request->user()->canSeeDistributor($invoice->distributor_id), 403);
+        abort_unless($invoice->distributor_id === null || $request->user()->canSeeDistributor($invoice->distributor_id), 403);
 
         return view('billing::print', ['invoice' => $invoice->load(['lines', 'distributor', 'customer', 'issuedBy:id,name', 'creditNoteFor:id,number', 'creditNote:id,number,credit_note_for_id'])]);
+    }
+
+    /** The kind the form opens on: Transfer out only for those allowed to make one. */
+    private function kindFrom(?string $value, bool $canTransferOut): InvoiceKind
+    {
+        return $canTransferOut && $value === InvoiceKind::TransferOut->value ? InvoiceKind::TransferOut : InvoiceKind::issuableFrom($value);
     }
 }

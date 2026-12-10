@@ -1,4 +1,5 @@
-{{-- One product line on the new-invoice form. $i is the row index, or "__i__" in the template the "Add line" button copies. --}}
+{{-- One product line on the new-invoice form. $i is the row index, or "__i__" in the template the "Add line" button copies. $noBonus hides bonus (a transfer out has none). --}}
+@php($noBonus = $noBonus ?? false)
 <tr data-row>
     <td class="min-w-[220px]">
         <label for="l-{{ $i }}-p" class="sr-only">Product, line {{ is_int($i) ? $i + 1 : '' }}</label>
@@ -13,9 +14,9 @@
         <label for="l-{{ $i }}-u" class="sr-only">Units</label>
         <input id="l-{{ $i }}-u" name="lines[{{ $i }}][units]" type="number" min="0" step="1" inputmode="numeric" value="{{ $line['units'] ?? '' }}" class="field num min-h-10 py-1.5 text-right" placeholder="0">
     </td>
-    <td class="w-32">
+    <td class="w-32" data-account-only @if ($noBonus) hidden @endif>
         <label for="l-{{ $i }}-b" class="sr-only">Bonus units</label>
-        <input id="l-{{ $i }}-b" name="lines[{{ $i }}][bonus]" type="number" min="0" step="1" inputmode="numeric" value="{{ $line['bonus'] ?? '' }}" class="field num min-h-10 py-1.5 text-right" placeholder="0">
+        <input id="l-{{ $i }}-b" name="lines[{{ $i }}][bonus]" type="number" min="0" step="1" inputmode="numeric" value="{{ $line['bonus'] ?? '' }}" @disabled($noBonus) class="field num min-h-10 py-1.5 text-right" placeholder="0">
     </td>
     <td class="w-12 text-right">
         <button type="button" class="icon-btn" data-remove-row aria-label="Remove this line" title="Remove this line"><x-icon name="x" :size="16" /></button>

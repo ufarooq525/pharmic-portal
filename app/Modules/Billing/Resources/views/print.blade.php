@@ -3,6 +3,7 @@
     $totals = $invoice->only(['units', 'bonus', 'value', 'sales_tax', 'withholding_tax', 'total']);
     $title = $invoice->kind->label().' '.$invoice->number;
     $isReturn = $invoice->kind === \App\Modules\Billing\Enums\InvoiceKind::ReturnInvoice;
+    $isTransfer = $invoice->isTransferOut();
 @endphp
 <!doctype html>
 <html lang="en" data-theme="light">
@@ -34,8 +35,13 @@
             </div>
         </div>
         <dl class="m-0 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1">
-            <dt class="text-muted">Bill to</dt><dd class="m-0 font-bold">{{ $invoice->billTo() }}</dd>
-            <dt class="text-muted">Account</dt><dd class="m-0">{{ $invoice->customer ? ($invoice->distributor->is_direct ? 'Direct customer' : 'Customer of '.$invoice->distributor->name) : 'Distributor' }}</dd>
+            @if ($isTransfer)
+                <dt class="text-muted">Type</dt><dd class="m-0 font-bold">Stock transferred out. No account, no ledger, no tax.</dd>
+                <dt class="text-muted">Comment</dt><dd class="m-0">{{ $invoice->note ?? $invoice->creditNoteFor?->note }}</dd>
+            @else
+                <dt class="text-muted">Bill to</dt><dd class="m-0 font-bold">{{ $invoice->billTo() }}</dd>
+                <dt class="text-muted">Account</dt><dd class="m-0">{{ $invoice->customer ? ($invoice->distributor->is_direct ? 'Direct customer' : 'Customer of '.$invoice->distributor->name) : 'Distributor' }}</dd>
+            @endif
             @if ($invoice->reference)
                 <dt class="text-muted">Reference</dt><dd class="m-0">{{ $invoice->reference }}</dd>
             @endif
@@ -48,10 +54,14 @@
         </dl>
         @include('billing::_lines')
         <div class="flex justify-end text-[22px] font-extrabold">Total {{ fmt_rs($invoice->total) }}</div>
-        @if ($invoice->note)
+        @if ($invoice->note && ! $isTransfer)
             <p class="m-0">{{ $invoice->note }}</p>
         @endif
+        @if ($isTransfer)
+            <p class="m-0 text-[12px] text-muted">Valued at trade price on the date. The units left stock; nothing was sold or charged.</p>
+        @else
         <p class="m-0 text-[12px] text-muted">{{ $isReturn ? 'Goods returned; the amounts reduce what is owed.' : 'Bonus units are at zero value.' }} Sales tax and withholding tax are worked out per product at the rate in force on the invoice date.</p>
+        @endif
     </main>
 </body>
 </html>

@@ -1103,11 +1103,33 @@ document.addEventListener('click', (event) => {
     }
 });
 
-// Invoice or return invoice: the heading and the Issue button say which one is being made.
+// Invoice, return invoice or transfer out: the heading and the Issue button say which one is being made.
+// A transfer out posts to its own address and has no "Bill to" or bonus, and its comment is required.
+function applyInvoiceKind(form) {
+    const radio = form?.querySelector('input[data-kind-label]:checked');
+    if (!radio) return;
+    const transfer = radio.dataset.transfer === '1';
+    if (radio.dataset.action) form.action = radio.dataset.action;
+    form.querySelectorAll('[data-account-only]').forEach((el) => {
+        el.hidden = transfer;
+        el.querySelectorAll('input, select').forEach((f) => { f.disabled = transfer; transfer ? f.tomselect?.disable() : f.tomselect?.enable(); });
+    });
+    form.querySelectorAll('[data-transfer-only]').forEach((el) => { el.hidden = !transfer; });
+    form.querySelectorAll('[data-transfer-required]').forEach((f) => {
+        f.required = transfer;
+        f.placeholder = transfer ? (f.dataset.transferPlaceholder || '') : '';
+    });
+    form.querySelectorAll('[data-confirm-transfer]').forEach((b) => { b.dataset.confirm = transfer ? b.dataset.confirmTransfer : b.dataset.confirmAccount; });
+}
+document.addEventListener('click', (event) => {
+    const add = event.target.closest?.('[data-add-row]');
+    if (add?.form || add?.closest('form')) setTimeout(() => applyInvoiceKind(add.closest('form')), 0);
+});
 document.addEventListener('change', (event) => {
     const radio = event.target.closest?.('input[data-kind-label]');
     if (!radio) return;
     const form = radio.form;
+    applyInvoiceKind(form);
     form?.closest('section')?.querySelectorAll('[data-kind-text]').forEach((el) => { el.textContent = (el.dataset.kindPrefix || '') + radio.dataset.kindLabel; });
     form?.querySelectorAll('input[data-kind-label]').forEach((r) => {
         const box = r.closest('label');

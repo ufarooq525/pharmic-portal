@@ -127,7 +127,8 @@ class LedgerRepository
     /** @return array<string, float> invoice totals (invoices less returns and credit notes) per account key */
     private function invoiceTotals(?callable $where = null): array
     {
-        return Invoice::query()->when($where, $where)->groupBy('distributor_id', 'customer_id')
+        // Transfers out (and their credit notes) belong to no account.
+        return Invoice::query()->whereNotNull('distributor_id')->when($where, $where)->groupBy('distributor_id', 'customer_id')
             ->selectRaw('distributor_id, customer_id, SUM(total) AS amount')->toBase()->get()
             ->groupBy(fn ($r) => $this->key((int) $r->distributor_id, $r->customer_id))
             ->map(fn ($rows) => (float) $rows->sum('amount'))->all();

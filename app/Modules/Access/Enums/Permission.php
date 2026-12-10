@@ -47,6 +47,7 @@ enum Permission: string
     case InvoicesView = 'invoices.view';
     case InvoicesIssue = 'invoices.issue';
     case InvoicesCancel = 'invoices.cancel';
+    case InvoicesTransferOut = 'invoices.transfer_out';
 
     case PayrollView = 'payroll.view';
     case PayrollAdjust = 'payroll.adjust';
@@ -83,6 +84,7 @@ enum Permission: string
             self::InvoicesView => 'View and print invoices',
             self::InvoicesIssue => 'Issue an invoice',
             self::InvoicesCancel => 'Cancel an invoice',
+            self::InvoicesTransferOut => 'Transfer out stock',
             self::PayrollView => 'View payroll',
             self::PayrollAdjust => 'Adjust payroll',
             self::ActivityView => 'View activity log',
@@ -97,6 +99,7 @@ enum Permission: string
             self::MonthsClose => 'A closed month’s imports, stock, invoices, payments and payroll can’t be changed until it is reopened.',
             self::MonthsOpenings => 'Go-live figures: what each account owed and each product’s stock on day one.',
             self::ImportsUpload => 'Includes linking product names while reviewing a file.',
+            self::InvoicesTransferOut => 'Writes off expired, very old or damaged stock, with a comment. No account, ledger or tax.',
             self::CustomersAdd => 'Your own customers, invoiced directly rather than through a distributor.',
             self::ImportsConfirm => 'Posts the file’s sales to customers, reports and incentive.',
             self::StockView => 'Includes downloading the stock-file template.',
@@ -136,7 +139,7 @@ enum Permission: string
             self::ProductsRates => self::ProductsView,
             self::StockReceive, self::StockRevert => self::StockView,
             self::LedgerRecord, self::LedgerRemove => self::LedgerView,
-            self::InvoicesIssue, self::InvoicesCancel => self::InvoicesView,
+            self::InvoicesIssue, self::InvoicesCancel, self::InvoicesTransferOut => self::InvoicesView,
             self::PayrollAdjust => self::PayrollView,
             default => null,
         };

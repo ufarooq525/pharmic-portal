@@ -79,10 +79,11 @@ class InventoryRepository
             SUM(CASE WHEN {$in} AND type = 'sale' THEN -units ELSE 0 END) AS sold,
             SUM(CASE WHEN {$in} AND type = 'return' THEN units ELSE 0 END) AS returned,
             SUM(CASE WHEN {$in} AND type = 'adjustment' THEN units ELSE 0 END) AS adjusted,
+            SUM(CASE WHEN {$in} AND type = 'transfer_out' THEN -units ELSE 0 END) AS transferred,
             SUM(CASE WHEN moved_on <= ? THEN units ELSE 0 END) AS closing,
             SUM(CASE WHEN {$in} AND type IN ('sale', 'return') THEN -units ELSE 0 END) AS out_3m,
             COUNT(DISTINCT CASE WHEN {$in} AND type = 'sale' THEN SUBSTR(moved_on, 1, 7) END) AS sale_months",
-            [$start, $end, $start, $end, $start, $end, $start, $end, $start, $end, $end, $from3, $end, $from3, $end])
+            [$start, $end, $start, $end, $start, $end, $start, $end, $start, $end, $start, $end, $end, $from3, $end, $from3, $end])
             ->groupBy('product_id')->get()->keyBy('product_id');
 
         // Sold and bonus split, and the taxes invoiced this month, per product: from the invoices issued
@@ -114,6 +115,7 @@ class InventoryRepository
                 'withholding_tax' => (float) ($s->withholding_tax ?? 0),
                 'returned' => (float) ($m->returned ?? 0),
                 'adjusted' => (float) ($m->adjusted ?? 0),
+                'transferred' => (float) ($m->transferred ?? 0),
                 'closing' => $closing,
                 'value_cost' => $closing * ($rate->cost_price ?? 0),
                 'value_exfp' => $closing * ($rate->exfp_price ?? 0),
