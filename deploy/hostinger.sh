@@ -42,6 +42,13 @@ chmod -R ug+rwX storage bootstrap/cache
 
 grep -q '^APP_KEY=base64:' .env || "$PHP" artisan key:generate --force --no-interaction
 
+# PDF imports need poppler's pdftotext. Hostinger has none, so the build ships one: use it unless
+# .env already points somewhere else.
+if [ -x "$APP/tools/pdftotext-linux/pdftotext" ] && ! grep -q '^PDFTOTEXT_PATH=.\+' .env; then
+    sed -i "s|^PDFTOTEXT_PATH=.*|PDFTOTEXT_PATH=$APP/tools/pdftotext-linux/pdftotext|" .env
+    grep -q '^PDFTOTEXT_PATH=' .env || echo "PDFTOTEXT_PATH=$APP/tools/pdftotext-linux/pdftotext" >> .env
+fi
+
 # Report whether PDF imports can run here (they need proc_open and poppler's pdftotext).
 "$PHP" -r 'echo "proc_open: ".(function_exists("proc_open") ? "yes" : "NO")."\n";'
 PDF="$(grep '^PDFTOTEXT_PATH=' .env | cut -d= -f2-)"
