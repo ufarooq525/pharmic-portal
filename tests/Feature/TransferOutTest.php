@@ -37,7 +37,7 @@ class TransferOutTest extends TestCase
 
     private function personWith(array $permissions): User
     {
-        $role = Role::create(['name' => 'Stock clerk']);
+        $role = Role::create(['name' => 'Test role '.implode(' ', $permissions)]);
         DB::table('role_permission')->insert(array_map(fn ($p) => ['role_id' => $role->id, 'permission' => $p], $permissions));
 
         return User::factory()->withRole($role)->create();
