@@ -59,6 +59,14 @@ jobs:
           # The subdomain runs PHP 8.4 while the main site stays on its own version (Hostinger / LiteSpeed).
           printf '\n<FilesMatch "\\.php$">\n    SetHandler application/x-lsphp84\n</FilesMatch>\n' >> public/.htaccess
 
+      - name: Bundle pdftotext for Hostinger (AlmaLinux 9 packages, glibc 2.34)
+        run: |
+          docker run --rm -v "$PWD:/w" -w /w almalinux:9 bash deploy/bundle-pdftotext.sh tools/pdftotext-linux
+          sudo chown -R "$(id -u):$(id -g)" tools/pdftotext-linux
+          # Prove it runs on a clean server image with no poppler installed, on a real distributor-style PDF.
+          python3 deploy/sample-pdf.py /tmp/sample.pdf
+          docker run --rm -v "$PWD:/w" -v /tmp/sample.pdf:/tmp/sample.pdf -w /w almalinux:9 bash -c 'tools/pdftotext-linux/pdftotext -v && tools/pdftotext-linux/pdftotext -layout /tmp/sample.pdf - | grep -q "GYNOFOL TAB 120" && tools/pdftotext-linux/pdftotext -bbox /tmp/sample.pdf - | grep -q "<word" && echo "pdftotext OK"'
+
       - name: Commit to the production branch
         run: |
           SRC="$GITHUB_WORKSPACE"
