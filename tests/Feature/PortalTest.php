@@ -186,15 +186,23 @@ class PortalTest extends TestCase
         $this->assertSame(ImportStatus::Confirmed, $import->fresh()->status);
     }
 
-    public function test_two_reps_share_a_customer_fifty_fifty(): void
+    public function test_a_customer_has_exactly_one_rep_who_gets_all_of_it(): void
     {
         app(ConfirmImport::class)->handle($this->import(), $this->owner());
         [$a, $b] = MedicalRep::orderBy('id')->take(2)->pluck('id')->all();
         $customer = Customer::firstOrFail();
+        $this->actingAs($this->owner());
 
-        $this->actingAs($this->owner())->put("/customers/{$customer->id}/reps", ['rep_1' => $a, 'rep_2' => $b])->assertSessionHasNoErrors();
+        $this->put("/customers/{$customer->id}/reps", ['rep' => $a])->assertSessionHasNoErrors();
+        $this->assertSame([[$a, 100]], $customer->medicalReps()->get()->map(fn ($r) => [$r->id, (int) $r->pivot->share_percent])->all());
 
-        $this->assertSame([50, 50], $customer->medicalReps()->pluck('share_percent')->map(fn ($v) => (int) $v)->all());
+        // Choosing another rep moves the customer; it is never shared.
+        $this->put("/customers/{$customer->id}/reps", ['rep' => $b])->assertSessionHasNoErrors();
+        $this->assertSame([$b], $customer->medicalReps()->pluck('medical_reps.id')->all());
+
+        // The database refuses a second rep too.
+        $this->expectException(\Illuminate\Database\QueryException::class);
+        \Illuminate\Support\Facades\DB::table('customer_medical_rep')->insert(['customer_id' => $customer->id, 'medical_rep_id' => $a, 'share_percent' => 100]);
     }
 
     public function test_one_rep_is_assigned_to_many_ticked_customers_at_once(): void
@@ -205,9 +213,9 @@ class PortalTest extends TestCase
         $this->actingAs($this->owner());
 
         $this->get('/customers?period=2026-10')->assertSee('data-select-row', false)->assertSee('Tick customers');
-        $this->put('/customers/reps', ['rep_1' => $rep])->assertSessionHasErrors('customers');
+        $this->put('/customers/reps', ['rep' => $rep])->assertSessionHasErrors('customers');
 
-        $this->put('/customers/reps', ['customers' => $ids, 'rep_1' => $rep])->assertSessionHasNoErrors();
+        $this->put('/customers/reps', ['customers' => $ids, 'rep' => $rep])->assertSessionHasNoErrors();
         foreach ($ids as $id) {
             $this->assertSame([$rep], Customer::find($id)->medicalReps()->pluck('medical_reps.id')->all());
         }
@@ -419,7 +427,7 @@ class PortalTest extends TestCase
 
         app(ConfirmImport::class)->handle($this->import(), $this->owner());
         $customer = Customer::firstOrFail();
-        $this->putJson("/api/v1/customers/{$customer->id}/reps", ['reps' => [['medical_rep_id' => $rep, 'share_percent' => 100]]])->assertForbidden();
+        $this->putJson("/api/v1/customers/{$customer->id}/reps", ['medical_rep_id' => $rep])->assertForbidden();
         $this->assertSame(0, $customer->medicalReps()->count());
 
         // The web name-matching form shares the request, so it is closed to this user as well.

@@ -43,7 +43,7 @@ class NoRepeatedQueriesTest extends TestCase
         User::factory()->count(4)->create();
         User::factory()->role('medical_rep')->create(['medical_rep_id' => MedicalRep::first()->id]);
         $reps = MedicalRep::pluck('id');
-        foreach (\App\Modules\Distribution\Models\Customer::all() as $i => $cu) $this->put("/customers/{$cu->id}/reps", ['rep_1' => $reps[$i % count($reps)]]);
+        foreach (\App\Modules\Distribution\Models\Customer::all() as $i => $cu) $this->put("/customers/{$cu->id}/reps", ['rep' => $reps[$i % count($reps)]]);
 
         $irfan = Distributor::orderBy('id')->value('id');
         $import = Import::first()->id;

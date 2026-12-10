@@ -36,19 +36,10 @@
                 </div>
                 <div class="flex flex-col gap-1.5">
                     <label for="dc-rep1" class="label">Medical rep</label>
-                    <select id="dc-rep1" name="rep_1" class="field">
+                    <select id="dc-rep1" name="rep" class="field">
                         <option value="">No rep yet</option>
                         @foreach ($reps as $r)
-                            <option value="{{ $r->id }}" @selected((int) old('rep_1', $dcReps[0] ?? 0) === $r->id)>{{ $r->name }} · {{ $r->territory->name }}</option>
-                        @endforeach
-                    </select>
-                </div>
-                <div class="flex flex-col gap-1.5">
-                    <label for="dc-rep2" class="label">Second rep, sharing 50/50 (optional)</label>
-                    <select id="dc-rep2" name="rep_2" class="field">
-                        <option value="">No second rep</option>
-                        @foreach ($reps as $r)
-                            <option value="{{ $r->id }}" @selected((int) old('rep_2', $dcReps[1] ?? 0) === $r->id)>{{ $r->name }} · {{ $r->territory->name }}</option>
+                            <option value="{{ $r->id }}" @selected((int) old('rep', $dcReps[0] ?? 0) === $r->id)>{{ $r->name }} · {{ $r->territory->name }}</option>
                         @endforeach
                     </select>
                 </div>
@@ -101,17 +92,10 @@
                 @csrf @method('put')
                 <span class="min-w-28 text-[13px] font-bold" data-selected-count data-empty="Tick customers" aria-live="polite">Tick customers</span>
                 <label for="bulk-rep1" class="sr-only">Rep for the ticked customers</label>
-                <select id="bulk-rep1" name="rep_1" required class="field min-h-9 w-auto py-1 text-[13px]">
+                <select id="bulk-rep1" name="rep" required class="field min-h-9 w-auto py-1 text-[13px]">
                     <option value="">Choose a rep…</option>
                     @foreach ($reps as $r)
                         <option value="{{ $r->id }}">{{ $r->name }} · {{ $r->territory->name }}</option>
-                    @endforeach
-                </select>
-                <label for="bulk-rep2" class="sr-only">Second rep, sharing 50/50</label>
-                <select id="bulk-rep2" name="rep_2" class="field min-h-9 w-auto py-1 text-[13px]">
-                    <option value="">No second rep</option>
-                    @foreach ($reps as $r)
-                        <option value="{{ $r->id }}">+ {{ $r->name }} (50/50)</option>
                     @endforeach
                 </select>
                 <button class="btn btn-primary btn-sm" data-needs-selection disabled>Assign</button>
@@ -145,27 +129,21 @@
                         <td><x-chip :tone="$tone">{{ $label }}</x-chip></td>
                         <td>
                             @if ($canAssign)
-                                {{-- Saves as soon as a rep is picked; a second rep (50/50) sits behind "+ 2nd rep" --}}
+                                {{-- Saves as soon as a rep is picked --}}
                                 <form method="post" action="{{ route('customers.reps', $c) }}" data-ajax class="flex flex-wrap items-center gap-1.5">
                                     @csrf @method('put')
-                                    @php($current = $c->medicalReps->pluck('id')->values())
-                                    @foreach ([1, 2] as $slot)
-                                        <label for="rep{{ $slot }}-{{ $c->id }}" class="sr-only">{{ $slot === 1 ? 'Medical rep' : 'Second rep (50/50)' }} for {{ $c->name }}</label>
-                                        <select id="rep{{ $slot }}-{{ $c->id }}" name="rep_{{ $slot }}" data-autosubmit @if ($slot === 2 && ! isset($current[1])) hidden @endif
-                                                class="field min-h-9 w-auto max-w-48 py-1 text-[13px] {{ $slot === 1 && $current->isEmpty() ? 'border-warn' : '' }}">
-                                            <option value="">{{ $slot === 1 ? 'No rep' : 'No second rep' }}</option>
-                                            @foreach ($reps as $r)
-                                                <option value="{{ $r->id }}" @selected(($current[$slot - 1] ?? null) === $r->id)>{{ $r->name }} · {{ $r->territory->name }}</option>
-                                            @endforeach
-                                        </select>
-                                    @endforeach
-                                    @if (isset($current[0]) && ! isset($current[1]))
-                                        <button type="button" class="link-btn text-[12px]" data-reveal="#rep2-{{ $c->id }}">+ 2nd rep</button>
-                                    @endif
+                                    @php($current = $c->medicalReps->first()?->id)
+                                    <label for="rep-{{ $c->id }}" class="sr-only">Medical rep for {{ $c->name }}</label>
+                                    <select id="rep-{{ $c->id }}" name="rep" data-autosubmit class="field min-h-9 w-auto max-w-48 py-1 text-[13px] {{ $current ? '' : 'border-warn' }}">
+                                        <option value="">No rep</option>
+                                        @foreach ($reps as $r)
+                                            <option value="{{ $r->id }}" @selected($current === $r->id)>{{ $r->name }} · {{ $r->territory->name }}</option>
+                                        @endforeach
+                                    </select>
                                     <noscript><button class="btn btn-sm">Save</button></noscript>
                                 </form>
                             @else
-                                {{ $c->medicalReps->map(fn ($r) => $r->name.($r->pivot->share_percent < 100 ? ' ('.$r->pivot->share_percent.'%)' : ''))->join(', ') ?: 'Not assigned' }}
+                                {{ $c->medicalReps->first()?->name ?? 'Not assigned' }}
                             @endif
                         </td>
                     </tr>
@@ -176,6 +154,6 @@
             </table>
         </div>
         {{ $customers->links() }}
-        <p class="text-[12px] text-muted">Customers are matched month to month by the distributor’s customer code, or by name and area where the file prints no codes. Two reps on one customer share its sales and incentive 50/50.</p>
+        <p class="text-[12px] text-muted">Customers are matched month to month by the distributor’s customer code, or by name and area where the file prints no codes. Each customer belongs to one medical rep, who gets all of its sales and incentive.</p>
     </section>
 </x-layouts.app>

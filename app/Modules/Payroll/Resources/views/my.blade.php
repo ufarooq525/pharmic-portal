@@ -15,13 +15,12 @@
         @if ($customers->isNotEmpty())
             <div class="table-wrap">
                 <table class="data">
-                    <thead><tr><th scope="col">Customer</th><th scope="col">Distributor</th><th scope="col" class="r">Share</th><th scope="col" class="r">Units</th><th scope="col" class="r">Bonus</th><th scope="col" class="r">Sales Rs</th><th scope="col" class="r">Incentive Rs</th></tr></thead>
+                    <thead><tr><th scope="col">Customer</th><th scope="col">Distributor</th><th scope="col" class="r">Units</th><th scope="col" class="r">Bonus</th><th scope="col" class="r">Sales Rs</th><th scope="col" class="r">Incentive Rs</th></tr></thead>
                     <tbody>
                     @foreach ($customersPage = \App\Support\Paginate::collection($customers, 25) as $c)
                         <tr>
                             <td><span class="block font-semibold">{{ $c->name }}</span><span class="text-[12px] text-muted">{{ $c->area ?: 'No area' }}</span></td>
                             <td>{{ $c->distributor }}</td>
-                            <td class="r">{{ (int) $c->share_percent }}%</td>
                             <td class="r">{{ fmt_num($c->units) }}</td>
                             <td class="r">{{ fmt_num($c->bonus) }}</td>
                             <td class="r">{{ fmt_num($c->sales) }}</td>

@@ -98,13 +98,13 @@ class MonthLockTest extends TestCase
         [$a, $b] = MedicalRep::orderBy('id')->take(2)->pluck('id')->all();
         $customer = Customer::firstOrFail();
         $this->actingAs($this->owner());
-        $this->put("/customers/{$customer->id}/reps", ['rep_1' => $a])->assertSessionHasNoErrors();
+        $this->put("/customers/{$customer->id}/reps", ['rep' => $a])->assertSessionHasNoErrors();
         $incentive = fn (int $rep) => collect(app(\App\Modules\Payroll\Repositories\PayrollRepository::class)->month(\Carbon\CarbonImmutable::parse('2026-10-01'), $rep))->sum('incentive');
         $before = $incentive($a);
         $this->assertGreaterThan(0, $before);
 
         $this->post('/months/2026-10/close')->assertSessionHasNoErrors();
-        $this->put("/customers/{$customer->id}/reps", ['rep_1' => $b])->assertSessionHasNoErrors();
+        $this->put("/customers/{$customer->id}/reps", ['rep' => $b])->assertSessionHasNoErrors();
         MonthLock::forget();
 
         $this->assertEqualsWithDelta($before, $incentive($a), 0.001);

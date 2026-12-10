@@ -42,7 +42,7 @@ class DirectInvoicingTest extends TestCase
         $accounts = User::factory()->role('accounts')->create();
         $this->actingAs($accounts);
 
-        $this->post('/customers/direct', ['name' => 'Al Shifa Pharmacy', 'area' => 'Saidu Sharif', 'phone' => '03001234567', 'rep_1' => $rep])->assertSessionHasNoErrors();
+        $this->post('/customers/direct', ['name' => 'Al Shifa Pharmacy', 'area' => 'Saidu Sharif', 'phone' => '03001234567', 'rep' => $rep])->assertSessionHasNoErrors();
         $customer = Customer::where('name', 'Al Shifa Pharmacy')->firstOrFail();
         $this->assertTrue($customer->distributor->is_direct);
         $this->assertSame([$rep], $customer->medicalReps()->pluck('medical_reps.id')->all());

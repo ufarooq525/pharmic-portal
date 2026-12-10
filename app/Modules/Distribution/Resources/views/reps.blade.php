@@ -33,7 +33,7 @@
             </table>
         </div>
         {{ $repsPage->links() }}
-        <p class="m-0 text-[12px] text-muted">A customer can be shared between two reps with a 50/50 split, for example between Mardan 1 and Mardan 2. Link customers to reps on the Customers page.</p>
+        <p class="m-0 text-[12px] text-muted">Each customer belongs to one rep, who gets all of its sales and incentive. Link customers to reps on the Customers page, one at a time or by ticking many.</p>
     </section>
 
     @if ($canEdit)

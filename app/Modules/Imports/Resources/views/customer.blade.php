@@ -29,15 +29,13 @@
     @if ($reps && $c['customer_id'])
         <form method="post" action="{{ route('customers.reps', $c['customer_id']) }}" class="flex flex-wrap items-center gap-1.5">
             @csrf @method('put')
-            @foreach ([1, 2] as $slot)
-                <label for="drawer-rep{{ $slot }}" class="sr-only">{{ $slot === 1 ? 'Medical rep' : 'Second rep (50/50)' }} for {{ $c['name'] }}</label>
-                <select id="drawer-rep{{ $slot }}" name="rep_{{ $slot }}" class="field min-h-9 w-auto max-w-48 py-1 text-[13px] {{ $slot === 1 && ! $c['rep_ids'] ? 'border-warn' : '' }}">
-                    <option value="">{{ $slot === 1 ? 'No rep' : '+ second rep' }}</option>
-                    @foreach ($reps as $r)
-                        <option value="{{ $r->id }}" @selected(($c['rep_ids'][$slot - 1] ?? null) === $r->id)>{{ $r->name }} · {{ $r->territory->name }}</option>
-                    @endforeach
-                </select>
-            @endforeach
+            <label for="drawer-rep" class="sr-only">Medical rep for {{ $c['name'] }}</label>
+            <select id="drawer-rep" name="rep" class="field min-h-9 w-auto max-w-48 py-1 text-[13px] {{ ! $c['rep_ids'] ? 'border-warn' : '' }}">
+                <option value="">No rep</option>
+                @foreach ($reps as $r)
+                    <option value="{{ $r->id }}" @selected(($c['rep_ids'][0] ?? null) === $r->id)>{{ $r->name }} · {{ $r->territory->name }}</option>
+                @endforeach
+            </select>
             <button class="btn btn-sm">Save</button>
         </form>
     @elseif (! $c['customer_id'] && ! $c['reps'])

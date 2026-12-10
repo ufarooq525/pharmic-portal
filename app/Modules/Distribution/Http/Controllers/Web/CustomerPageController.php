@@ -2,7 +2,7 @@
 
 namespace App\Modules\Distribution\Http\Controllers\Web;
 
-use App\Modules\Distribution\Actions\AssignCustomerReps;
+use App\Modules\Distribution\Actions\AssignCustomerRep;
 use App\Modules\Distribution\Actions\SaveDirectCustomer;
 use App\Modules\Distribution\Http\Requests\SaveDirectCustomerRequest;
 use App\Modules\Distribution\Models\Distributor;
@@ -62,7 +62,7 @@ class CustomerPageController
     public function storeDirect(SaveDirectCustomerRequest $request, SaveDirectCustomer $save): RedirectResponse
     {
         try {
-            $customer = $save->handle($request->safe()->only(['name', 'area', 'code', 'phone']), $request->repIds());
+            $customer = $save->handle($request->safe()->only(['name', 'area', 'code', 'phone']), $request->repId());
         } catch (DomainException $e) {
             return back()->withInput()->withErrors(['name' => $e->getMessage()]);
         }
@@ -74,7 +74,7 @@ class CustomerPageController
     public function updateDirect(SaveDirectCustomerRequest $request, Customer $customer, SaveDirectCustomer $save): RedirectResponse
     {
         try {
-            $save->handle($request->safe()->only(['name', 'area', 'code', 'phone']), $request->repIds(), $customer);
+            $save->handle($request->safe()->only(['name', 'area', 'code', 'phone']), $request->repId(), $customer);
         } catch (DomainException $e) {
             return back()->withInput()->withErrors(['name' => $e->getMessage()]);
         }
@@ -82,24 +82,24 @@ class CustomerPageController
         return back()->with('status', "{$customer->fresh()->name} is saved.");
     }
 
-    public function assignReps(AssignRepsRequest $request, Customer $customer, AssignCustomerReps $assign): RedirectResponse
+    public function assignReps(AssignRepsRequest $request, Customer $customer, AssignCustomerRep $assign): RedirectResponse
     {
         abort_unless($request->user()->canSeeDistributor($customer->distributor_id), 403);
-        $assign->handle($customer, $request->repIds());
+        $assign->handle($customer, $request->repId());
 
-        return back()->with('status', $request->repIds() ? "{$customer->name} is now linked to its rep." : "{$customer->name} no longer has a rep.");
+        return back()->with('status', $request->repId() ? "{$customer->name} is now linked to its rep." : "{$customer->name} no longer has a rep.");
     }
 
-    /** Assigns the chosen rep (or two, 50/50) to every ticked customer the user may see. */
-    public function assignRepsToMany(AssignRepsToManyRequest $request, AssignCustomerReps $assign): RedirectResponse
+    /** Assigns the chosen rep to every ticked customer the user may see. */
+    public function assignRepsToMany(AssignRepsToManyRequest $request, AssignCustomerRep $assign): RedirectResponse
     {
         $customers = Customer::whereIn('id', $request->validated('customers'))->get()
             ->filter(fn (Customer $c) => $request->user()->canSeeDistributor($c->distributor_id));
         abort_if($customers->isEmpty(), 403);
 
-        $customers->each(fn (Customer $c) => $assign->handle($c, $request->repIds()));
+        $customers->each(fn (Customer $c) => $assign->handle($c, $request->repId()));
         $n = $customers->count();
 
-        return back()->with('status', "{$n} ".str('customer')->plural($n).' now '.($n === 1 ? 'has' : 'have').' '.(count($request->repIds()) === 2 ? 'these two reps (50/50).' : 'this rep.'));
+        return back()->with('status', "{$n} ".str('customer')->plural($n).' now '.($n === 1 ? 'has' : 'have').' this rep.');
     }
 }

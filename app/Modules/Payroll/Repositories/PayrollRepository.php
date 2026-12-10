@@ -12,7 +12,7 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * Pay for a month: base salary + incentive earned on confirmed sales to the rep's customers (split
- * by each customer's share, e.g. 50/50) + allowance − deductions.
+ * by each customer's share, always 100% now that a customer has one rep) + allowance − deductions.
  */
 class PayrollRepository
 {

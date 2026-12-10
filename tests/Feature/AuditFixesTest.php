@@ -63,7 +63,7 @@ class AuditFixesTest extends TestCase
         app(ConfirmImport::class)->handle($import, $this->owner());
         $rep = MedicalRep::value('id');
         $customer = Customer::firstOrFail();
-        $this->actingAs($this->owner())->put("/customers/{$customer->id}/reps", ['rep_1' => $rep])->assertSessionHasNoErrors();
+        $this->actingAs($this->owner())->put("/customers/{$customer->id}/reps", ['rep' => $rep])->assertSessionHasNoErrors();
         $this->assertSame(1, $customer->medicalReps()->count());
 
         app(RevertImport::class)->handle($import->fresh(), $this->owner());

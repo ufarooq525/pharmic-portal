@@ -112,7 +112,7 @@ class ImportReviewRepository
                     .($c['original']['code'] ? ', code '.$c['original']['code'] : '').($c['original']['area'] ? ', '.$c['original']['area'] : '') : null,
                 // In the register once a file with it is confirmed; until then there is no customer to give a rep.
                 'customer_id' => $known?->id, 'rep_ids' => $reps->pluck('id')->values()->all(),
-                'reps' => $reps->map(fn ($r) => $r->name.($r->pivot->share_percent < 100 ? " ({$r->pivot->share_percent}%)" : ''))->join(', '),
+                'reps' => $reps->pluck('name')->join(', '),
                 'status' => $status, 'tone' => $tone, 'attention' => $tone !== 'ok', 'lines' => $lines,
                 'bonus_estimated' => collect($lines)->contains('bonus_estimated', true),
                 'file_units' => $file['units'], 'file_bonus' => $file['bonus'], 'file_value' => $file['value'], 'read_value' => $readValue, 'total_ok' => $totalOk,

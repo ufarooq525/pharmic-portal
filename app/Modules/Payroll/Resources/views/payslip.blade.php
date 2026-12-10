@@ -42,12 +42,11 @@
         @if ($breakdown)
             <h2 class="card-title">Incentive by customer</h2>
             <table class="data">
-                <thead><tr><th scope="col">Customer</th><th scope="col" class="r">Share</th><th scope="col" class="r">Units</th><th scope="col" class="r">Sales Ex-FP</th><th scope="col" class="r">Incentive</th></tr></thead>
+                <thead><tr><th scope="col">Customer</th><th scope="col" class="r">Units</th><th scope="col" class="r">Sales Ex-FP</th><th scope="col" class="r">Incentive</th></tr></thead>
                 <tbody>
                 @foreach ($breakdown as $b)
                     <tr>
                         <td>{{ $b->name }}<span class="block text-[12px] text-muted">{{ $b->area }}</span></td>
-                        <td class="r">{{ (int) $b->share_percent }}%</td>
                         <td class="r">{{ fmt_num($b->units) }}</td>
                         <td class="r">{{ fmt_num($b->sales) }}</td>
                         <td class="r">{{ fmt_num($b->incentive) }}</td>

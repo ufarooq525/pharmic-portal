@@ -10,7 +10,7 @@ sales (with that month's prices, sales tax and withholding tax), stock movements
 | --- | --- |
 | Dashboard | Month-end close progress, things that need attention, sales/profit/units with change vs last month, tax to account for (sales tax + WHT), MR incentive, bonus cost, 6-month trend, sales by distributor, rep and product, stock cover (months left), top customers |
 | Imports | Upload a PDF per distributor and month; layout recognised automatically; checks for totals, month and distributor name; review every customer and line with bonus, sales tax and WHT; link unknown product spellings once; confirm (Accounts) or undo (Owner); download the original PDF |
-| Customers | Register built from the files: bought this month, new, needs a rep, no purchase (1–2 months), inactive (3+ months); assign one rep, or two at 50/50 |
+| Customers | Register built from the files: bought this month, new, needs a rep, no purchase (1–2 months), inactive (3+ months); each customer has one medical rep (assign one at a time or many at once) |
 | Inventory | Opening, purchases, sold + bonus, returns, closing, value at cost and Ex-FP, each product's tax rates, months of cover |
 | Reports | Sales, customer-wise, bonus, percentage incentive, sales tax & WHT; filter by distributor, product, rep; CSV export that opens in Excel |
 | Products & taxes | Prices, sales tax %, withholding tax %, incentive % and bonus scheme per product, saved with an effective date |
