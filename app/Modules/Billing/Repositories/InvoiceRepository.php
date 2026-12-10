@@ -1,0 +1,127 @@
+<?php
+
+namespace App\Modules\Billing\Repositories;
+
+use App\Modules\Billing\Enums\InvoiceKind;
+use App\Modules\Billing\Enums\InvoiceStatus;
+use App\Modules\Billing\Models\Invoice;
+use App\Modules\Catalog\Models\Product;
+use App\Modules\Ledger\Support\Account;
+use App\Support\Period;
+use App\Support\Repositories\Repository;
+use Carbon\CarbonImmutable;
+use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use DomainException;
+
+/** Invoice queries: pricing the typed lines, a month's documents, totals, numbering. */
+class InvoiceRepository extends Repository
+{
+    protected function model(): string
+    {
+        return Invoice::class;
+    }
+
+    /**
+     * Prices the lines typed on an invoice, at each product's rate on the invoice date: trade price,
+     * sales tax and withholding tax (and, for a direct customer's sale, Ex-FP, cost and incentive, which
+     * the sale lines need). A return invoice's figures are negative: they take money off the account.
+     *
+     * @param  list<array{product_id: int, units: float, bonus: ?float}>  $input
+     * @return list<array<string, mixed>>
+     *
+     * @throws DomainException when a product has no rate on that date
+     */
+    public function price(array $input, CarbonImmutable $date, InvoiceKind $kind): array
+    {
+        $products = Product::with('rates')->findMany(array_column($input, 'product_id'))->keyBy('id');
+        $sign = $kind === InvoiceKind::ReturnInvoice ? -1 : 1;
+
+        return array_map(function (array $line) use ($products, $date, $sign) {
+            $product = $products[$line['product_id']];
+            $rate = $product->rateOn($date)
+                ?? throw new DomainException("No price is set for {$product->name} on {$date->format('j M Y')}. Add a rate starting on or before that date under Inventory → Products & prices.");
+            $units = $sign * abs((float) $line['units']);
+            $value = round($units * $rate->trade_price, 2);
+            $st = round($value * $rate->sales_tax_rate / 100, 2);
+            $wht = round($value * $rate->withholding_tax_rate / 100, 2);
+
+            return [
+                'product_id' => $product->id, 'product_name' => $product->name,
+                'units' => $units, 'bonus' => $sign * abs((float) ($line['bonus'] ?? 0)), 'rate' => (float) $rate->trade_price,
+                'value' => $value, 'sales_tax_rate' => (float) $rate->sales_tax_rate, 'sales_tax' => $st,
+                'withholding_tax_rate' => (float) $rate->withholding_tax_rate, 'withholding_tax' => $wht,
+                'total' => round($value + $st + $wht, 2),
+                'exfp_price' => (float) $rate->exfp_price, 'cost_price' => (float) $rate->cost_price, 'incentive_rate' => (float) $rate->incentive_rate,
+            ];
+        }, $input);
+    }
+
+    /**
+     * Prices a transfer out: units at each product's trade price on the date, no bonus, and no sales tax
+     * or withholding tax (nothing is sold). The value shows what was written off.
+     *
+     * @param  list<array{product_id: int, units: float}>  $input
+     * @return list<array<string, mixed>>
+     *
+     * @throws DomainException when a product has no rate on that date
+     */
+    public function priceTransferOut(array $input, CarbonImmutable $date): array
+    {
+        $products = Product::with('rates')->findMany(array_column($input, 'product_id'))->keyBy('id');
+
+        return array_map(function (array $line) use ($products, $date) {
+            $product = $products[$line['product_id']];
+            $rate = $product->rateOn($date)
+                ?? throw new DomainException("No price is set for {$product->name} on {$date->format('j M Y')}. Add a rate starting on or before that date under Inventory → Products & prices.");
+            $units = abs((float) $line['units']);
+            $value = round($units * $rate->trade_price, 2);
+
+            return [
+                'product_id' => $product->id, 'product_name' => $product->name,
+                'units' => $units, 'bonus' => 0.0, 'rate' => (float) $rate->trade_price, 'value' => $value,
+                'sales_tax_rate' => 0.0, 'sales_tax' => 0.0, 'withholding_tax_rate' => 0.0, 'withholding_tax' => 0.0,
+                'total' => $value,
+                'exfp_price' => (float) $rate->exfp_price, 'cost_price' => (float) $rate->cost_price, 'incentive_rate' => 0.0,
+            ];
+        }, $input);
+    }
+
+    /** @param list<array<string, mixed>> $lines */
+    public function totals(array $lines): array
+    {
+        $sum = fn ($k) => round(array_sum(array_column($lines, $k)), 2);
+
+        return ['units' => $sum('units'), 'bonus' => $sum('bonus'), 'value' => $sum('value'), 'sales_tax' => $sum('sales_tax'), 'withholding_tax' => $sum('withholding_tax'), 'total' => $sum('total')];
+    }
+
+    /** Invoices, return invoices and credit notes of a month, newest first; optionally one account's. */
+    public function forMonth(CarbonImmutable $period, ?array $distributorIds, int $perPage = 25, ?Account $account = null): LengthAwarePaginator
+    {
+        return $this->paginate($perPage, fn ($q) => $this->scopeToDistributors(
+            $q->with(['distributor:id,name,city,is_direct', 'customer:id,name,area'])
+                ->when($account, fn ($w) => $account->invoices($w))
+                ->whereBetween('period', [Period::start($period), Period::end($period)])->orderByDesc('issued_on')->orderByDesc('id'),
+            $distributorIds,
+        ))->fragment('issued');
+    }
+
+    /** Count and total of the invoices issued for a month. @return array{count: int, total: float} */
+    public function issuedSummary(CarbonImmutable $period, ?array $distributorIds): array
+    {
+        $row = $this->scopeToDistributors($this->query(), $distributorIds)
+            ->where('kind', InvoiceKind::Invoice)->where('status', InvoiceStatus::Issued)
+            ->whereBetween('period', [Period::start($period), Period::end($period)])
+            ->toBase()->selectRaw('COUNT(*) AS n, COALESCE(SUM(total), 0) AS total')->first();
+
+        return ['count' => (int) $row->n, 'total' => (float) $row->total];
+    }
+
+    /** Next running number for the month: INV-2610-0001, RET-2610-0001, CN-2610-0001, TO-2610-0001. Call inside a transaction. */
+    public function nextNumber(InvoiceKind $kind, CarbonImmutable $period): string
+    {
+        $base = $kind->prefix().'-'.$period->format('ym').'-';
+        $last = $this->query()->where('number', 'like', $base.'%')->lockForUpdate()->orderByDesc('number')->value('number');
+
+        return $base.str_pad((string) ((int) substr((string) $last, -4) + 1), 4, '0', STR_PAD_LEFT);
+    }
+}

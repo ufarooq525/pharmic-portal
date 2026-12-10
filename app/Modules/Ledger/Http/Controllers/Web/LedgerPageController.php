@@ -1,0 +1,91 @@
+<?php
+
+namespace App\Modules\Ledger\Http\Controllers\Web;
+
+use App\Modules\Ledger\Actions\RecordPayment;
+use App\Modules\Ledger\Actions\RemovePayment;
+use App\Modules\Ledger\Http\Requests\StorePaymentRequest;
+use App\Modules\Ledger\Models\Payment;
+use App\Modules\Ledger\Repositories\LedgerRepository;
+use App\Modules\Ledger\Support\Account;
+use App\Support\Http\CsvDownload;
+use App\Support\Period;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\StreamedResponse;
+
+class LedgerPageController
+{
+    public function __construct(private readonly LedgerRepository $ledger) {}
+
+    public function index(Request $request): View
+    {
+        $allowed = $request->user()->visibleDistributorIds();
+        $balances = $this->ledger->balances($allowed);
+        // Whoever owes the most first, so the list reads as a collection list.
+        $list = Account::all($allowed)->sortByDesc(fn (Account $a) => $balances[$a->key()] ?? 0)->values();
+        $current = Account::fromKey($request->query('account'), $allowed) ?? $list->first();
+        $period = Period::fromRequest($request);
+        $year = $this->year($request);
+
+        return view('ledger::index', [
+            'period' => $period,
+            'month' => $this->ledger->month($period, $allowed),
+            'accounts' => $list,
+            'balances' => $balances,
+            'lastPaid' => $this->ledger->lastPaid(),
+            'current' => $current,
+            'year' => $year,
+            'statement' => $current ? $this->ledger->statement($current, $year) : null,
+            'canRecord' => $request->user()->can('ledger.record'),
+            'canRemove' => $request->user()->can('ledger.remove'),
+        ]);
+    }
+
+    public function store(StorePaymentRequest $request, RecordPayment $record): RedirectResponse
+    {
+        $payment = $record->handle($request->account(), $request->payment(), $request->user());
+
+        return back()->with('status', 'Payment of '.fmt_rs($payment->amount)." from {$request->account()->name()} is recorded.");
+    }
+
+    public function destroy(Request $request, Payment $payment, RemovePayment $remove): RedirectResponse
+    {
+        $remove->handle($payment);
+
+        return back()->with('status', 'Payment of '.fmt_rs($payment->amount).' removed from the ledger.');
+    }
+
+    public function export(Request $request): StreamedResponse
+    {
+        $account = Account::fromKey($request->query('account'), $request->user()->visibleDistributorIds()) ?? abort(404);
+        $year = $this->year($request);
+        $s = $this->ledger->statement($account, $year);
+
+        $rows = array_merge(
+            [['', 'Opening balance', '', '', '', $s['opening']]],
+            array_map(fn ($r) => [$r['date']->format('Y-m-d'), $r['what'], $r['detail'], $r['debit'] ?: '', $r['credit'] ?: '', $r['balance']], $s['rows']),
+            [['', 'Closing balance', '', $s['debit'], $s['credit'], $s['closing']]],
+        );
+
+        return CsvDownload::make(str($account->name())->slug()."-ledger-{$year}.csv", ['Date', 'Entry', 'Detail', 'Debit (invoices)', 'Credit (returns, credit notes, payments)', 'Balance'], $rows);
+    }
+
+    public function exportBalances(Request $request): StreamedResponse
+    {
+        $period = Period::fromRequest($request);
+        $rows = array_map(fn ($r) => [$r['account']->name(), $r['account']->sub(), $r['opening'], $r['invoiced'], $r['due'], $r['received'], $r['balance']],
+            $this->ledger->month($period, $request->user()->visibleDistributorIds()));
+
+        return CsvDownload::make('balances-'.$period->format('Y-m').'.csv',
+            ['Account', 'City / area', 'Opening', 'Invoiced '.$period->format('M Y').' (less returns)', 'Total due', 'Received '.$period->format('M Y'), 'Balance at '.$period->endOfMonth()->format('j M Y')], $rows);
+    }
+
+    private function year(Request $request): int
+    {
+        $year = $request->integer('year');
+
+        return $year >= 2020 && $year <= 2100 ? $year : (int) Period::fromRequest($request)->format('Y');
+    }
+}

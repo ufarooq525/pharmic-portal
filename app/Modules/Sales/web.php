@@ -1,0 +1,36 @@
+<?php
+
+use App\Modules\Sales\Enums\ReportType;
+use App\Modules\Sales\Http\Controllers\Web\DashboardPageController;
+use App\Modules\Sales\Http\Controllers\Web\InventoryController;
+use App\Modules\Sales\Http\Controllers\Web\MonthLockController;
+use App\Modules\Sales\Http\Controllers\Web\ReportController;
+use App\Modules\Sales\Http\Controllers\Web\StockReceiptController;
+use Illuminate\Support\Facades\Route;
+
+// Everyone lands here after signing in; medical reps and people without the dashboard are sent on to their own home page.
+Route::get('dashboard', DashboardPageController::class)->middleware(['auth', 'home'])->name('dashboard');
+
+Route::middleware('auth')->group(function () {
+    Route::get('inventory', [InventoryController::class, 'index'])->middleware('permission:stock.view')->name('inventory.index');
+    Route::get('inventory/receipts', [InventoryController::class, 'receipts'])->middleware('permission:stock.view')->name('inventory.receipts.index');
+    Route::get('inventory/{product}/card', [InventoryController::class, 'card'])->middleware('permission:stock.view')->name('inventory.card');
+    // A product's row saved from the table; the request checks the permission each field needs.
+    Route::put('inventory/products/{product}', [InventoryController::class, 'correct'])->middleware('permission:products.rates|stock.receive')->name('inventory.products.update');
+    Route::middleware('permission:dashboard.view')->group(function () {
+        Route::get('reports/{type?}', [ReportController::class, 'show'])->whereIn('type', ReportType::values())->name('reports.show');
+        Route::get('reports/{type}/export', [ReportController::class, 'export'])->whereIn('type', ReportType::values())->name('reports.export');
+    });
+});
+
+Route::middleware('auth')->prefix('inventory/receipts')->name('inventory.receipts.')->controller(StockReceiptController::class)->group(function () {
+    Route::get('template', 'template')->middleware('permission:stock.view')->name('template');
+    Route::post('/', 'store')->middleware('permission:stock.receive')->name('store');
+    Route::post('{receipt}/revert', 'revert')->middleware('permission:stock.revert')->name('revert');
+});
+
+// Month end: closing a month locks everything that would change its figures; reopening needs a reason.
+Route::middleware(['auth', 'permission:months.close'])->prefix('months/{month}')->where(['month' => '\d{4}-\d{2}'])->name('months.')->controller(MonthLockController::class)->group(function () {
+    Route::post('close', 'close')->name('close');
+    Route::post('reopen', 'reopen')->name('reopen');
+});

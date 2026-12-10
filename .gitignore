@@ -1,0 +1,6 @@
+/.env
+/storage/*.key
+/storage/logs/*
+!/storage/logs/.gitignore
+/public/storage
+/public/hot

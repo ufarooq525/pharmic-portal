@@ -1,0 +1,4 @@
+# The app's root folder sits inside public_html on shared hosting. Only public/ is the web root (the
+# subdomain points there); deny everything else, so .env, storage and the code can't be opened through
+# the main domain (e.g. umerfarooqtech.com/pharmiclh/.env).
+Require all denied

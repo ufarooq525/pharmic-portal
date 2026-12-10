@@ -1,0 +1,78 @@
+name: Build production
+
+# Every push to main: run the tests, then build a ready-to-run copy (vendor/ without dev packages and
+# the compiled CSS/JS in public/build/) and commit it to the `production` branch. The Hostinger server
+# pulls that branch with deploy/hostinger.sh, so it needs no Composer, Node or deploy secrets.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: production
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: dom, curl, libxml, mbstring, zip, intl, pdo, sqlite, pdo_sqlite, pdo_mysql, gd
+          coverage: none
+
+      - name: Install poppler (PDF import tests)
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq poppler-utils
+
+      - name: Composer install
+        run: composer install --prefer-dist --no-interaction --no-progress
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Build assets (the tests render pages, so they need these)
+        run: npm ci && npm run build
+
+      - name: Test
+        run: |
+          cp .env.example .env
+          php artisan key:generate
+          php artisan test
+
+      - name: Production dependencies
+        run: |
+          rm -f .env
+          composer install --no-dev --prefer-dist --optimize-autoloader --no-interaction --no-progress
+
+      - name: Production-only settings
+        run: |
+          # The subdomain runs PHP 8.4 while the main site stays on its own version (Hostinger / LiteSpeed).
+          printf '\n<FilesMatch "\\.php$">\n    SetHandler application/x-lsphp84\n</FilesMatch>\n' >> public/.htaccess
+
+      - name: Commit to the production branch
+        run: |
+          SRC="$GITHUB_WORKSPACE"
+          git config --global user.name "github-actions[bot]"
+          git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          mkdir -p /tmp/prod && cd /tmp/prod
+          git init -q && git remote add origin "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git"
+          if git fetch -q --depth=1 origin production; then git checkout -q -b production FETCH_HEAD; else git checkout -q --orphan production; fi
+          find . -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
+          cd "$SRC"
+          tar --exclude=./.git --exclude=./node_modules --exclude=./tests --exclude=./.env -cf - . | (cd /tmp/prod && tar -xf -)
+          cd /tmp/prod
+          # The app's own .gitignore would drop vendor/ and public/build/: keep them on this branch.
+          printf '/.env\n/storage/*.key\n/storage/logs/*\n!/storage/logs/.gitignore\n/public/storage\n/public/hot\n' > .gitignore
+          git add -A
+          git commit -q -m "Build ${GITHUB_SHA::7}: ${{ github.event.head_commit.message || 'manual build' }}" || { echo "No changes"; exit 0; }
+          git push -q origin production
