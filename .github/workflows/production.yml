@@ -35,19 +35,19 @@ jobs:
       - name: Composer install
         run: composer install --prefer-dist --no-interaction --no-progress
 
-      - name: Test
-        run: |
-          cp .env.example .env
-          php artisan key:generate
-          php artisan test
-
       - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
 
-      - name: Build assets
+      - name: Build assets (the tests render pages, so they need these)
         run: npm ci && npm run build
+
+      - name: Test
+        run: |
+          cp .env.example .env
+          php artisan key:generate
+          php artisan test
 
       - name: Production dependencies
         run: |
