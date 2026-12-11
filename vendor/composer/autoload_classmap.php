@@ -147,6 +147,7 @@ return array(
     'App\\Modules\\Ledger\\Models\\Payment' => $baseDir . '/app/Modules/Ledger/Models/Payment.php',
     'App\\Modules\\Ledger\\Repositories\\LedgerRepository' => $baseDir . '/app/Modules/Ledger/Repositories/LedgerRepository.php',
     'App\\Modules\\Ledger\\Support\\Account' => $baseDir . '/app/Modules/Ledger/Support/Account.php',
+    'App\\Modules\\Ledger\\Support\\StatementRange' => $baseDir . '/app/Modules/Ledger/Support/StatementRange.php',
     'App\\Modules\\Payroll\\Actions\\AdjustPayroll' => $baseDir . '/app/Modules/Payroll/Actions/AdjustPayroll.php',
     'App\\Modules\\Payroll\\Http\\Controllers\\Web\\MyTerritoryController' => $baseDir . '/app/Modules/Payroll/Http/Controllers/Web/MyTerritoryController.php',
     'App\\Modules\\Payroll\\Http\\Controllers\\Web\\PayrollController' => $baseDir . '/app/Modules/Payroll/Http/Controllers/Web/PayrollController.php',

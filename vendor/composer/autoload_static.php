@@ -631,6 +631,7 @@ class ComposerStaticInit0d81f518619b31e9479c67fc012d289a
         'App\\Modules\\Ledger\\Models\\Payment' => __DIR__ . '/../..' . '/app/Modules/Ledger/Models/Payment.php',
         'App\\Modules\\Ledger\\Repositories\\LedgerRepository' => __DIR__ . '/../..' . '/app/Modules/Ledger/Repositories/LedgerRepository.php',
         'App\\Modules\\Ledger\\Support\\Account' => __DIR__ . '/../..' . '/app/Modules/Ledger/Support/Account.php',
+        'App\\Modules\\Ledger\\Support\\StatementRange' => __DIR__ . '/../..' . '/app/Modules/Ledger/Support/StatementRange.php',
         'App\\Modules\\Payroll\\Actions\\AdjustPayroll' => __DIR__ . '/../..' . '/app/Modules/Payroll/Actions/AdjustPayroll.php',
         'App\\Modules\\Payroll\\Http\\Controllers\\Web\\MyTerritoryController' => __DIR__ . '/../..' . '/app/Modules/Payroll/Http/Controllers/Web/MyTerritoryController.php',
         'App\\Modules\\Payroll\\Http\\Controllers\\Web\\PayrollController' => __DIR__ . '/../..' . '/app/Modules/Payroll/Http/Controllers/Web/PayrollController.php',

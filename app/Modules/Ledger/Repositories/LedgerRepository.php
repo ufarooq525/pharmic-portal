@@ -8,6 +8,7 @@ use App\Modules\Distribution\Models\Distributor;
 use App\Modules\Imports\Models\Import;
 use App\Modules\Ledger\Models\Payment;
 use App\Modules\Ledger\Support\Account;
+use App\Modules\Ledger\Support\StatementRange;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
 
@@ -27,13 +28,15 @@ class LedgerRepository
     public function month(CarbonImmutable $period, ?array $allowed = null): array
     {
         $start = $period->startOfMonth()->toDateString();
-        $end = $period->endOfMonth()->toDateString();
+        // Up to (not including) the 1st of next month, so an entry on the last day counts even where
+        // dates are stored with a time (SQLite).
+        $next = $period->startOfMonth()->addMonth()->toDateString();
 
         $invBefore = $this->invoiceTotals(fn ($q) => $q->where('issued_on', '<', $start));
-        $invDuring = $this->invoiceTotals(fn ($q) => $q->whereBetween('issued_on', [$start, $end]));
+        $invDuring = $this->invoiceTotals(fn ($q) => $q->where('issued_on', '>=', $start)->where('issued_on', '<', $next));
         $paidBefore = $this->paymentTotals(fn ($q) => $q->where('paid_on', '<', $start));
-        $paidDuring = $this->paymentTotals(fn ($q) => $q->whereBetween('paid_on', [$start, $end]));
-        $status = Import::whereBetween('period', [$start, $end])->latest('id')->get(['distributor_id', 'status'])->unique('distributor_id')->pluck('status', 'distributor_id');
+        $paidDuring = $this->paymentTotals(fn ($q) => $q->where('paid_on', '>=', $start)->where('paid_on', '<', $next));
+        $status = Import::where('period', '>=', $start)->where('period', '<', $next)->latest('id')->get(['distributor_id', 'status'])->unique('distributor_id')->pluck('status', 'distributor_id');
 
         return Account::all($allowed)->map(function (Account $a) use ($invBefore, $invDuring, $paidBefore, $paidDuring, $status) {
             $k = $a->key();
@@ -49,17 +52,23 @@ class LedgerRepository
         })->values()->all();
     }
 
-    /** @return array{opening: float, rows: list<array<string, mixed>>, debit: float, credit: float, closing: float} */
-    public function statement(Account $account, int $year): array
+    /**
+     * One account's entries between two dates (a year, a month, a single day): the balance on the
+     * "from" date, every invoice, return, credit note and payment in between with a running balance,
+     * and the balance at the end of the "to" date.
+     *
+     * @return array{opening: float, rows: list<array<string, mixed>>, debit: float, credit: float, closing: float}
+     */
+    public function statement(Account $account, StatementRange $range): array
     {
-        $from = CarbonImmutable::create($year)->startOfYear()->toDateString();
-        $to = CarbonImmutable::create($year)->endOfYear()->toDateString();
+        $from = $range->from->toDateString();
+        $next = $range->to->addDay()->toDateString(); // up to the end of the "to" date
 
         $opening = $account->openingBalance()
             + (float) $account->invoices(Invoice::query())->where('issued_on', '<', $from)->sum('total')
             - (float) $account->payments(Payment::query())->where('paid_on', '<', $from)->sum('amount');
 
-        $invoices = $account->invoices(Invoice::query())->whereBetween('issued_on', [$from, $to])
+        $invoices = $account->invoices(Invoice::query())->where('issued_on', '>=', $from)->where('issued_on', '<', $next)
             ->with(['creditNoteFor:id,number', 'lines:id,invoice_id'])->get()
             ->map(fn (Invoice $i) => [
                 'date' => CarbonImmutable::parse($i->issued_on),
@@ -76,7 +85,7 @@ class LedgerRepository
                 'credit' => $i->total < 0 ? -$i->total : 0.0,
             ]);
 
-        $payments = $account->payments(Payment::query())->whereBetween('paid_on', [$from, $to])->get()
+        $payments = $account->payments(Payment::query())->where('paid_on', '>=', $from)->where('paid_on', '<', $next)->get()
             ->map(fn (Payment $p) => [
                 'date' => CarbonImmutable::parse($p->paid_on),
                 'kind' => 'payment',
