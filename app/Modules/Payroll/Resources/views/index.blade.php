@@ -15,7 +15,7 @@
     $isEmpty = $r->sum('sales') == 0 && $r->sum('allowance') == 0 && $r->sum('deductions') == 0;
 @endphp
 <x-layouts.app title="MR payroll" description="Base salary plus the percentage incentive each medical rep earned from confirmed sales.">
-    <x-page-header title="MR payroll" sub="Base salary plus the percentage incentive each medical rep earned from confirmed {{ $period->format('F') }} sales. A shared customer’s incentive is split by its share." />
+    <x-page-header title="MR payroll" sub="Base salary plus the percentage incentive each medical rep earned from confirmed {{ $period->format('F') }} sales. Each customer’s sales count for its one medical rep." />
 
     {{-- Month filter: pick any month that has payroll, or step back and forward a month --}}
     <form method="get" action="{{ route('payroll.index') }}" class="toolbar" aria-label="Payroll month">
