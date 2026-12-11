@@ -8,6 +8,7 @@ use App\Modules\Distribution\Models\Distributor;
 use App\Modules\Imports\Models\Import;
 use App\Modules\Ledger\Models\Payment;
 use App\Modules\Ledger\Support\Account;
+use App\Modules\Ledger\Support\StatementRange;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
 
@@ -49,11 +50,17 @@ class LedgerRepository
         })->values()->all();
     }
 
-    /** @return array{opening: float, rows: list<array<string, mixed>>, debit: float, credit: float, closing: float} */
-    public function statement(Account $account, int $year): array
+    /**
+     * One account's entries between two dates (a year, a month, a single day): the balance on the
+     * "from" date, every invoice, return, credit note and payment in between with a running balance,
+     * and the balance at the end of the "to" date.
+     *
+     * @return array{opening: float, rows: list<array<string, mixed>>, debit: float, credit: float, closing: float}
+     */
+    public function statement(Account $account, StatementRange $range): array
     {
-        $from = CarbonImmutable::create($year)->startOfYear()->toDateString();
-        $to = CarbonImmutable::create($year)->endOfYear()->toDateString();
+        $from = $range->from->toDateString();
+        $to = $range->to->toDateString();
 
         $opening = $account->openingBalance()
             + (float) $account->invoices(Invoice::query())->where('issued_on', '<', $from)->sum('total')

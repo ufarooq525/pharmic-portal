@@ -66,15 +66,24 @@ class DirectInvoicingTest extends TestCase
         // Their own ledger: the invoice, a return, and a payment.
         $this->post('/invoices', ['account' => $to, 'kind' => 'return', 'issued_on' => '2026-10-20', 'action' => 'issue', 'lines' => [['product_id' => $gyn, 'units' => 2]]])->assertSessionHasNoErrors();
         $this->post('/ledger/payments', ['account' => $to, 'paid_on' => '2026-10-22', 'amount' => 3000, 'method' => 'cash'])->assertSessionHasNoErrors();
-        $s = app(LedgerRepository::class)->statement(Account::fromKey($to, null), 2026);
+        $s = app(LedgerRepository::class)->statement(Account::fromKey($to, null), \App\Modules\Ledger\Support\StatementRange::year(2026));
         $this->assertEqualsWithDelta($invoice->total, $s['debit'], 0.01);
         $this->assertEqualsWithDelta(834 + 4.17 + 3000, $s['credit'], 0.01);
         $this->assertSame(8.0, (float) SaleLine::where('customer_id', $customer->id)->sum('units'));
         $this->get("/ledger?account=$to")->assertOk()->assertSee('Al Shifa Pharmacy')->assertSee('INV-2610-0001');
 
+        // A from–to statement: the balance on 21 Oct (invoice less the return), then only the payment.
+        $range = app(LedgerRepository::class)->statement(Account::fromKey($to, null), \App\Modules\Ledger\Support\StatementRange::fromRequest(\Illuminate\Http\Request::create('/ledger?from=2026-10-21&to=2026-10-22')));
+        $this->assertEqualsWithDelta($invoice->total - 834 - 4.17, $range['opening'], 0.01);
+        $this->assertCount(1, $range['rows']);
+        $this->assertEqualsWithDelta([0, 3000], [$range['debit'], $range['credit']], 0.01);
+        $this->assertEqualsWithDelta($range['opening'] - 3000, $range['closing'], 0.01);
+        $this->get("/ledger?account=$to&from=2026-10-22&to=2026-10-22")->assertOk()->assertSee('22 Oct 2026')->assertSee('Payment');
+        $this->get("/ledger/statement/export?account=$to&from=2026-10-01&to=2026-10-31")->assertOk();
+
         // The distributor's ledger is not touched.
         $irfan = Distributor::where('name', 'Irfan Enterprises')->firstOrFail();
-        $this->assertEqualsWithDelta(0, app(LedgerRepository::class)->statement(new Account($irfan), 2026)['debit'], 0.01);
+        $this->assertEqualsWithDelta(0, app(LedgerRepository::class)->statement(new Account($irfan), \App\Modules\Ledger\Support\StatementRange::year(2026))['debit'], 0.01);
 
         // Cancelling (the owner's permission) takes the sale and the stock back out.
         $this->actingAs($this->owner())->post("/invoices/{$invoice->id}/cancel", ["reason" => "Ordered by mistake"])->assertSessionHasNoErrors()->assertRedirect();

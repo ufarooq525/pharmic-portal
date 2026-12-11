@@ -8,6 +8,7 @@ use App\Modules\Ledger\Http\Requests\StorePaymentRequest;
 use App\Modules\Ledger\Models\Payment;
 use App\Modules\Ledger\Repositories\LedgerRepository;
 use App\Modules\Ledger\Support\Account;
+use App\Modules\Ledger\Support\StatementRange;
 use App\Support\Http\CsvDownload;
 use App\Support\Period;
 use Illuminate\Http\RedirectResponse;
@@ -28,6 +29,7 @@ class LedgerPageController
         $current = Account::fromKey($request->query('account'), $allowed) ?? $list->first();
         $period = Period::fromRequest($request);
         $year = $this->year($request);
+        $range = $this->range($request);
 
         return view('ledger::index', [
             'period' => $period,
@@ -37,7 +39,8 @@ class LedgerPageController
             'lastPaid' => $this->ledger->lastPaid(),
             'current' => $current,
             'year' => $year,
-            'statement' => $current ? $this->ledger->statement($current, $year) : null,
+            'range' => $range,
+            'statement' => $current ? $this->ledger->statement($current, $range) : null,
             'canRecord' => $request->user()->can('ledger.record'),
             'canRemove' => $request->user()->can('ledger.remove'),
         ]);
@@ -60,16 +63,16 @@ class LedgerPageController
     public function export(Request $request): StreamedResponse
     {
         $account = Account::fromKey($request->query('account'), $request->user()->visibleDistributorIds()) ?? abort(404);
-        $year = $this->year($request);
-        $s = $this->ledger->statement($account, $year);
+        $range = $this->range($request);
+        $s = $this->ledger->statement($account, $range);
 
         $rows = array_merge(
-            [['', 'Opening balance', '', '', '', $s['opening']]],
+            [[$range->from->format('Y-m-d'), 'Opening balance', '', '', '', $s['opening']]],
             array_map(fn ($r) => [$r['date']->format('Y-m-d'), $r['what'], $r['detail'], $r['debit'] ?: '', $r['credit'] ?: '', $r['balance']], $s['rows']),
-            [['', 'Closing balance', '', $s['debit'], $s['credit'], $s['closing']]],
+            [[$range->to->format('Y-m-d'), 'Closing balance', '', $s['debit'], $s['credit'], $s['closing']]],
         );
 
-        return CsvDownload::make(str($account->name())->slug()."-ledger-{$year}.csv", ['Date', 'Entry', 'Detail', 'Debit (invoices)', 'Credit (returns, credit notes, payments)', 'Balance'], $rows);
+        return CsvDownload::make(str($account->name())->slug().'-ledger-'.$range->slug().'.csv', ['Date', 'Entry', 'Detail', 'Debit (invoices)', 'Credit (returns, credit notes, payments)', 'Balance'], $rows);
     }
 
     public function exportBalances(Request $request): StreamedResponse
@@ -80,6 +83,12 @@ class LedgerPageController
 
         return CsvDownload::make('balances-'.$period->format('Y-m').'.csv',
             ['Account', 'City / area', 'Opening', 'Invoiced '.$period->format('M Y').' (less returns)', 'Total due', 'Received '.$period->format('M Y'), 'Balance at '.$period->endOfMonth()->format('j M Y')], $rows);
+    }
+
+    /** A from–to range when one is picked, otherwise the chosen year. */
+    private function range(Request $request): StatementRange
+    {
+        return StatementRange::fromRequest($request) ?? StatementRange::year($this->year($request));
     }
 
     private function year(Request $request): int

@@ -288,7 +288,7 @@ class PortalTest extends TestCase
         $this->post('/invoices', ['account' => 'd:'.$irfan->id, 'kind' => 'return', 'issued_on' => '2026-10-20', 'lines' => [['product_id' => $gyn, 'units' => 2]], 'action' => 'issue'])->assertSessionHasNoErrors();
         $this->post('/ledger/payments', ['account' => 'd:'.$irfan->id, 'paid_on' => '2026-11-05', 'amount' => 1000, 'method' => 'bank', 'reference' => 'TRX-1'])->assertSessionHasNoErrors();
 
-        $statement = app(LedgerRepository::class)->statement(new \App\Modules\Ledger\Support\Account($irfan->fresh()), 2026);
+        $statement = app(LedgerRepository::class)->statement(new \App\Modules\Ledger\Support\Account($irfan->fresh()), \App\Modules\Ledger\Support\StatementRange::year(2026));
         $invoice = 4170 + 20.85;    // 10 × 417, 0.5% WHT
         $return = 834 + 4.17;
         $this->assertEqualsWithDelta($invoice, $statement['debit'], 0.01);
@@ -297,7 +297,7 @@ class PortalTest extends TestCase
 
         // A confirmed distributor file doesn't touch the ledger.
         app(ConfirmImport::class)->handle($this->import(), $this->owner());
-        $this->assertEqualsWithDelta($invoice, app(LedgerRepository::class)->statement(new \App\Modules\Ledger\Support\Account($irfan->fresh()), 2026)['debit'], 0.01);
+        $this->assertEqualsWithDelta($invoice, app(LedgerRepository::class)->statement(new \App\Modules\Ledger\Support\Account($irfan->fresh()), \App\Modules\Ledger\Support\StatementRange::year(2026))['debit'], 0.01);
 
         $this->get('/ledger?account=d:'.$irfan->id.'&year=2026')->assertOk()->assertSee('INV-2610-0001')->assertSee('RET-2610-0001');
         $this->actingAs(User::factory()->role('viewer')->create())->post('/ledger/payments', ['account' => 'd:'.$irfan->id])->assertForbidden();
