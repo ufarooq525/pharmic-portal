@@ -9,8 +9,8 @@
     $numeric = fn ($kind) => in_array($kind, ['num', 'money', 'pct'], true);
     $tabs = ['sales' => 'Sales', 'customers' => 'Customer-wise', 'bonus' => 'Bonus', 'incentive' => 'Incentive', 'taxes' => 'Sales tax & WHT'];
 @endphp
-<x-layouts.app :title="$titles[$type]" description="{{ $titles[$type] }} for {{ $period->format('F Y') }}, confirmed imports only.">
-    <x-page-header title="Reports" sub="{{ $period->format('F Y') }}, confirmed imports only. Money in rupees.">
+<x-layouts.app :title="$titles[$type]" description="{{ $titles[$type] }} for {{ $period->format('F Y') }}, {{ $type === 'incentive' ? 'from issued invoices' : 'confirmed imports only' }}.">
+    <x-page-header title="Reports" sub="{{ $period->format('F Y') }}, {{ $type === 'incentive' ? 'from issued invoices' : 'confirmed imports only' }}. Money in rupees.">
         <a href="{{ route('reports.export', ['type' => $type] + request()->query()) }}" class="btn">Export CSV</a>
     </x-page-header>
 
@@ -71,7 +71,7 @@
             </div>
             {{ $rows->links() }}
         @else
-            <x-empty>No confirmed sales match these filters for {{ $period->format('F Y') }}.</x-empty>
+            <x-empty>{{ $type === 'incentive' ? 'No invoices' : 'No confirmed sales' }} match these filters for {{ $period->format('F Y') }}.</x-empty>
         @endif
 
         @if ($type === 'incentive')

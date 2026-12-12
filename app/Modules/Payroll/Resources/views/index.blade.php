@@ -28,7 +28,7 @@
                 </a>
                 <select id="pay-month" name="period" class="field min-h-11 w-auto min-w-0 flex-1 sm:min-w-[230px] sm:flex-none" data-autosubmit>
                     @foreach ($monthOptions as $key => $m)
-                        <option value="{{ $key }}" @selected($key === $current)>{{ $m->format('F Y') }}{{ $months->contains(fn ($x) => $x->format('Y-m') === $key) ? '' : ' · nothing confirmed yet' }}</option>
+                        <option value="{{ $key }}" @selected($key === $current)>{{ $m->format('F Y') }}{{ $months->contains(fn ($x) => $x->format('Y-m') === $key) ? '' : ' · no invoices yet' }}</option>
                     @endforeach
                 </select>
                 <a href="{{ route('payroll.index', ['period' => $next]) }}" class="btn btn-icon" aria-label="Next month, {{ $period->addMonthNoOverflow()->format('F Y') }}" title="Next month">
