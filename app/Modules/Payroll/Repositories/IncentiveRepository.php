@@ -2,11 +2,9 @@
 
 namespace App\Modules\Payroll\Repositories;
 
-use App\Modules\Billing\Enums\InvoiceKind;
-use App\Support\Period;
+use App\Modules\Billing\Repositories\InvoiceLineRepository;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Query\Builder;
-use Illuminate\Support\Facades\DB;
 
 /**
  * Medical rep incentive, from the company's own invoices (goods leaving its stock). Every invoice,
@@ -18,19 +16,12 @@ use Illuminate\Support\Facades\DB;
  */
 class IncentiveRepository
 {
-    /**
-     * @param  array{scope?: ?list<int>, distributor?: ?int, product?: ?int, rep?: ?int}  $filters
-     */
+    public function __construct(private readonly InvoiceLineRepository $invoiceLines) {}
+
+    /** @param  array{scope?: ?list<int>, distributor?: ?int, product?: ?int, rep?: ?int}  $filters */
     public function lines(CarbonImmutable $period, array $filters = []): Builder
     {
-        return DB::table('invoice_lines as il')
-            ->join('invoices as i', 'i.id', '=', 'il.invoice_id')
-            ->whereBetween('i.period', [Period::start($period), Period::end($period)])
-            ->where('i.kind', '!=', InvoiceKind::TransferOut->value)
-            ->when($filters['scope'] ?? null, fn ($q, $ids) => $q->whereIn('i.distributor_id', $ids))
-            ->when($filters['distributor'] ?? null, fn ($q, $id) => $q->where('i.distributor_id', $id))
-            ->when($filters['product'] ?? null, fn ($q, $id) => $q->where('il.product_id', $id))
-            ->when($filters['rep'] ?? null, fn ($q, $id) => $q->where('i.medical_rep_id', $id));
+        return $this->invoiceLines->sold($period, filters: $filters);
     }
 
     private const SUMS = 'COUNT(DISTINCT CASE WHEN i.kind = \'invoice\' THEN i.id END) AS invoices,

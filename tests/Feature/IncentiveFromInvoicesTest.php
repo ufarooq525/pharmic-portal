@@ -12,6 +12,8 @@ use App\Modules\Imports\Actions\ConfirmImport;
 use App\Modules\Imports\Enums\ImportStatus;
 use App\Modules\Imports\Models\Import;
 use App\Modules\Payroll\Repositories\PayrollRepository;
+use App\Modules\Sales\Enums\ReportType;
+use App\Modules\Sales\Repositories\ReportRepository;
 use Carbon\CarbonImmutable;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -132,5 +134,26 @@ class IncentiveFromInvoicesTest extends TestCase
         $this->post('/invoices', $line + ['medical_rep' => 'somebody'])->assertSessionHasErrors('medical_rep');
         $this->assertDatabaseCount('invoices', 0);
         $this->get('/invoices?period=2026-10')->assertOk()->assertSee('Medical rep')->assertSee('No medical rep (no incentive)');
+    }
+
+    public function test_reports_come_from_invoices_and_customer_wise_from_the_files(): void
+    {
+        $this->confirmFileSellingTo(MedicalRep::orderBy('id')->value('id'));   // the file says 10 + 2 GYN to Zaman
+        $this->post('/invoices', ['account' => 'd:'.$this->irfan, 'kind' => 'invoice', 'issued_on' => '2026-10-12', 'medical_rep' => 'none', 'action' => 'issue',
+            'lines' => [['product_id' => $this->gyn, 'units' => 4, 'bonus' => 1]]])->assertSessionHasNoErrors();
+        $this->issue('return', 1, 'none', '2026-10-20');
+        $invoice = Invoice::where('kind', 'invoice')->firstOrFail();
+
+        $build = fn (ReportType $t) => app(ReportRepository::class)->build($t, CarbonImmutable::parse('2026-10-01'), []);
+        $sales = $build(ReportType::Sales);
+        $this->assertEqualsWithDelta(3, $sales['totals']['units'], 0.001);        // 4 invoiced − 1 returned, not the file's 10
+        $this->assertEqualsWithDelta(1, $sales['totals']['bonus'], 0.001);
+        $this->assertEqualsWithDelta((float) Invoice::sum('value'), $build(ReportType::Taxes)['totals']['value_tp'], 0.01);
+        $this->assertSame($invoice->number, $build(ReportType::Bonus)['rows'][0]['invoice']);
+        $this->assertEqualsWithDelta(10, $build(ReportType::Customers)['totals']['units'], 0.001);   // the file, to verify
+
+        $this->get('/reports/sales?period=2026-10')->assertOk()->assertSee('from issued invoices');
+        $this->get('/reports/customers?period=2026-10')->assertOk()->assertSee('ZAMAN MEDICAL STORE')->assertSee('to verify');
+        $this->get('/dashboard?period=2026-10')->assertOk()->assertSee('Sales come from your invoices');
     }
 }
