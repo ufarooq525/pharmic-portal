@@ -9,6 +9,7 @@ use App\Modules\Imports\Models\Import;
 use App\Modules\Imports\Models\ImportRow;
 use App\Modules\Sales\Models\SaleLine;
 use App\Support\Period;
+use App\Modules\Billing\Repositories\InvoiceLineRepository;
 use App\Modules\Billing\Repositories\InvoiceRepository;
 use App\Modules\Ledger\Repositories\LedgerRepository;
 use App\Modules\Payroll\Repositories\IncentiveRepository;
@@ -34,6 +35,7 @@ class DashboardRepository
         private readonly InvoiceRepository $invoices,
         private readonly PayrollRepository $payroll,
         private readonly IncentiveRepository $incentives,
+        private readonly InvoiceLineRepository $invoiceLines,
     ) {}
 
     /**
@@ -126,18 +128,25 @@ class DashboardRepository
         ];
     }
 
+    /** The month's figures from issued invoices (less returns and credit notes); customers who bought, from the files. */
     private function totals(CarbonImmutable $period): array
     {
-        $row = $this->sales()->whereDate('period', $period)->toBase()->selectRaw('
-            COALESCE(SUM(units), 0) AS units, COALESCE(SUM(bonus_units), 0) AS bonus_units,
-            COALESCE(SUM(value_exfp), 0) AS value_exfp, COALESCE(SUM(value_tp), 0) AS value_tp,
-            COALESCE(SUM(value_exfp - units * cost_price), 0) AS gross_profit,
-            COALESCE(SUM(bonus_units * cost_price), 0) AS bonus_cost,
-            COALESCE(SUM(sales_tax), 0) AS sales_tax, COALESCE(SUM(withholding_tax), 0) AS withholding_tax,
-            COUNT(DISTINCT customer_id) AS customers')->first();
+        $row = $this->invoiced($period)->selectRaw('
+            COALESCE(SUM(il.units), 0) AS units, COALESCE(SUM(il.bonus), 0) AS bonus_units,
+            COALESCE(SUM(il.units * il.exfp_price), 0) AS value_exfp, COALESCE(SUM(il.value), 0) AS value_tp,
+            COALESCE(SUM(il.units * (il.exfp_price - il.cost_price)), 0) AS gross_profit,
+            COALESCE(SUM(il.bonus * il.cost_price), 0) AS bonus_cost,
+            COALESCE(SUM(il.sales_tax), 0) AS sales_tax, COALESCE(SUM(il.withholding_tax), 0) AS withholding_tax,
+            COALESCE(SUM(il.incentive), 0) AS incentive')->first();
 
-        // Incentive is earned on the company's own invoices, not on the distributors' files.
-        return array_map('floatval', (array) $row) + ['incentive' => (float) $this->incentives->total($period, $this->incentiveFilters())->incentive];
+        return array_map('floatval', (array) $row)
+            + ['customers' => (float) $this->sales()->whereDate('period', $period)->distinct()->count('customer_id')];
+    }
+
+    /** The company's own sales: the month's invoice lines within the viewer's scope and the dashboard filters. */
+    private function invoiced(CarbonImmutable $from, ?CarbonImmutable $to = null)
+    {
+        return $this->invoiceLines->sold($from, $to, $this->incentiveFilters());
     }
 
     /** One row per distributor: has this month's file arrived, and where is it in the flow. */
@@ -202,12 +211,11 @@ class DashboardRepository
         return $actions;
     }
 
-    /** Sales at Ex-FP for the six months up to the selected one. Months without data show as zero. */
+    /** Invoiced sales at Ex-FP for the six months up to the selected one. Months without invoices show as zero. */
     private function trend(CarbonImmutable $period): array
     {
         $from = $period->subMonths(5);
-        $rows = $this->sales()->whereDate('period', '>=', $from)->whereDate('period', '<=', $period)
-            ->toBase()->selectRaw('period, SUM(value_exfp) AS value, SUM(units) AS units')->groupBy('period')->get()
+        $rows = $this->invoiced($from, $period)->selectRaw('i.period, SUM(il.units * il.exfp_price) AS value')->groupBy('i.period')->get()
             ->keyBy(fn ($r) => substr((string) $r->period, 0, 7));
 
         return collect(range(0, 5))->map(function ($i) use ($from, $rows) {
@@ -217,13 +225,13 @@ class DashboardRepository
         })->all();
     }
 
+    /** Invoiced to each distributor (direct customers together under "Direct sales"). */
     private function byDistributor(CarbonImmutable $period): array
     {
-        return $this->sales()->whereDate('period', $period)
-            ->join('distributors', 'distributors.id', '=', 'sale_lines.distributor_id')
-            ->toBase()->selectRaw('distributors.name, SUM(sale_lines.value_exfp) AS value, SUM(sale_lines.units) AS units, COUNT(DISTINCT sale_lines.customer_id) AS customers')
+        return $this->invoiced($period)->join('distributors', 'distributors.id', '=', 'i.distributor_id')
+            ->selectRaw('distributors.name, SUM(il.units * il.exfp_price) AS value, SUM(il.units) AS units, COUNT(DISTINCT CASE WHEN i.kind = \'invoice\' THEN i.id END) AS invoices')
             ->groupBy('distributors.id', 'distributors.name')->orderByDesc('value')->get()
-            ->map(fn ($r) => ['label' => $r->name, 'value' => (float) $r->value, 'display' => fmt_rs($r->value), 'sub' => fmt_num($r->units).' units · '.$r->customers.' customers'])->all();
+            ->map(fn ($r) => ['label' => $r->name, 'value' => (float) $r->value, 'display' => fmt_rs($r->value), 'sub' => fmt_num($r->units).' units · '.$r->invoices.' '.str('invoice')->plural($r->invoices)])->all();
     }
 
     /** Sales invoiced and incentive earned by each rep, from the month's invoices. */
@@ -245,13 +253,13 @@ class DashboardRepository
 
     private function byProduct(CarbonImmutable $period): array
     {
-        return $this->sales()->whereDate('period', $period)
-            ->join('products', 'products.id', '=', 'sale_lines.product_id')
-            ->toBase()->selectRaw('products.name, SUM(sale_lines.units) AS units, SUM(sale_lines.bonus_units) AS bonus, SUM(sale_lines.value_exfp) AS value')
+        return $this->invoiced($period)->join('products', 'products.id', '=', 'il.product_id')
+            ->selectRaw('products.name, SUM(il.units) AS units, SUM(il.bonus) AS bonus, SUM(il.units * il.exfp_price) AS value')
             ->groupBy('products.id', 'products.name')->orderByDesc('units')->get()
             ->map(fn ($r) => ['label' => $r->name, 'value' => (float) $r->units, 'display' => fmt_num($r->units), 'sub' => '+ '.fmt_num($r->bonus).' bonus · '.fmt_rs($r->value)])->all();
     }
 
+    /** The biggest buyers, as the distributors' files report them (to verify, not for stock or pay). */
     private function topCustomers(CarbonImmutable $period): array
     {
         return $this->sales()->whereDate('period', $period)

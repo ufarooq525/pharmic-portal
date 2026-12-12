@@ -7,10 +7,12 @@
         default => $value,
     };
     $numeric = fn ($kind) => in_array($kind, ['num', 'money', 'pct'], true);
-    $tabs = ['sales' => 'Sales', 'customers' => 'Customer-wise', 'bonus' => 'Bonus', 'incentive' => 'Incentive', 'taxes' => 'Sales tax & WHT'];
+    $tabs = ['sales' => 'Sales', 'bonus' => 'Bonus', 'incentive' => 'Incentive', 'taxes' => 'Sales tax & WHT', 'customers' => 'Customer-wise (verify)'];
+    $fromFiles = $type === 'customers';
+    $source = $fromFiles ? 'from the distributors’ confirmed files, to verify' : 'from issued invoices, less returns and credit notes';
 @endphp
-<x-layouts.app :title="$titles[$type]" description="{{ $titles[$type] }} for {{ $period->format('F Y') }}, {{ $type === 'incentive' ? 'from issued invoices' : 'confirmed imports only' }}.">
-    <x-page-header title="Reports" sub="{{ $period->format('F Y') }}, {{ $type === 'incentive' ? 'from issued invoices' : 'confirmed imports only' }}. Money in rupees.">
+<x-layouts.app :title="$titles[$type]" description="{{ $titles[$type] }} for {{ $period->format('F Y') }}, {{ $source }}.">
+    <x-page-header title="Reports" sub="{{ $period->format('F Y') }}, {{ $source }}. Money in rupees.">
         <a href="{{ route('reports.export', ['type' => $type] + request()->query()) }}" class="btn">Export CSV</a>
     </x-page-header>
 
@@ -71,15 +73,17 @@
             </div>
             {{ $rows->links() }}
         @else
-            <x-empty>{{ $type === 'incentive' ? 'No invoices' : 'No confirmed sales' }} match these filters for {{ $period->format('F Y') }}.</x-empty>
+            <x-empty>{{ $fromFiles ? 'No confirmed sales' : 'No invoices' }} match these filters for {{ $period->format('F Y') }}.</x-empty>
         @endif
 
         @if ($type === 'incentive')
             <p class="text-[12px] text-muted">Incentive comes from the company’s own invoices, not the distributors’ files: Ex-FP value × the product’s incentive % on the invoice date, credited to the medical rep chosen on each invoice. Return invoices and credit notes take it back.</p>
         @elseif ($type === 'bonus')
-            <p class="text-[12px] text-muted">Where the distributor’s file has a bonus column, its figure is used; otherwise the product’s scheme (for example 10+2) is applied pro rata.</p>
+            <p class="text-[12px] text-muted">Bonus units given free on each invoice, valued at cost and at Ex-FP. Bonus taken back on a return invoice or credit note shows as negative.</p>
         @elseif ($type === 'taxes')
-            <p class="text-[12px] text-muted">Both taxes are worked out on the trade-price value at each product’s own rate for the month.</p>
+            <p class="text-[12px] text-muted">Sales tax and withholding tax charged on each invoice: the trade-price value at the product’s rates on the invoice date. Returns and credit notes take them back.</p>
+        @elseif ($fromFiles)
+            <p class="text-[12px] text-muted">What each distributor reports selling to its customers, from their confirmed monthly files (and direct customers’ invoices). Use it to check their figures; it does not change stock, the ledger, the other reports or incentive.</p>
         @endif
     </section>
 </x-layouts.app>

@@ -18,7 +18,7 @@ enum ReportType: string
     {
         return match ($this) {
             self::Sales => 'Sales by product',
-            self::Customers => 'Customer-wise sales',
+            self::Customers => 'Customer-wise sales (distributor files)',
             self::Bonus => 'Bonus given',
             self::Incentive => 'Percentage incentive by medical rep',
             self::Taxes => 'Sales tax and withholding tax',

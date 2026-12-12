@@ -51,6 +51,7 @@ return array(
     'App\\Modules\\Billing\\Http\\Requests\\TransferOutRequest' => $baseDir . '/app/Modules/Billing/Http/Requests/TransferOutRequest.php',
     'App\\Modules\\Billing\\Models\\Invoice' => $baseDir . '/app/Modules/Billing/Models/Invoice.php',
     'App\\Modules\\Billing\\Models\\InvoiceLine' => $baseDir . '/app/Modules/Billing/Models/InvoiceLine.php',
+    'App\\Modules\\Billing\\Repositories\\InvoiceLineRepository' => $baseDir . '/app/Modules/Billing/Repositories/InvoiceLineRepository.php',
     'App\\Modules\\Billing\\Repositories\\InvoiceRepository' => $baseDir . '/app/Modules/Billing/Repositories/InvoiceRepository.php',
     'App\\Modules\\Catalog\\Actions\\AddProductRate' => $baseDir . '/app/Modules/Catalog/Actions/AddProductRate.php',
     'App\\Modules\\Catalog\\Http\\Controllers\\ProductController' => $baseDir . '/app/Modules/Catalog/Http/Controllers/ProductController.php',

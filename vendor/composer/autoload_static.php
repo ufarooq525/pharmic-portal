@@ -535,6 +535,7 @@ class ComposerStaticInit0d81f518619b31e9479c67fc012d289a
         'App\\Modules\\Billing\\Http\\Requests\\TransferOutRequest' => __DIR__ . '/../..' . '/app/Modules/Billing/Http/Requests/TransferOutRequest.php',
         'App\\Modules\\Billing\\Models\\Invoice' => __DIR__ . '/../..' . '/app/Modules/Billing/Models/Invoice.php',
         'App\\Modules\\Billing\\Models\\InvoiceLine' => __DIR__ . '/../..' . '/app/Modules/Billing/Models/InvoiceLine.php',
+        'App\\Modules\\Billing\\Repositories\\InvoiceLineRepository' => __DIR__ . '/../..' . '/app/Modules/Billing/Repositories/InvoiceLineRepository.php',
         'App\\Modules\\Billing\\Repositories\\InvoiceRepository' => __DIR__ . '/../..' . '/app/Modules/Billing/Repositories/InvoiceRepository.php',
         'App\\Modules\\Catalog\\Actions\\AddProductRate' => __DIR__ . '/../..' . '/app/Modules/Catalog/Actions/AddProductRate.php',
         'App\\Modules\\Catalog\\Http\\Controllers\\ProductController' => __DIR__ . '/../..' . '/app/Modules/Catalog/Http/Controllers/ProductController.php',

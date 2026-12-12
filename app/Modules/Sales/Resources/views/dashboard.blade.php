@@ -25,12 +25,12 @@
     $canUpload = auth()->user()->can('imports.upload');
     $initials = fn (string $name) => collect(preg_split('/\s+/', trim($name)))->take(2)->map(fn ($w) => mb_strtoupper(mb_substr($w, 0, 1)))->join('');
     $productMax = max(1, ...array_map(fn ($i) => (float) $i['value'], $byProduct ?: [['value' => 1]]));
-    $noSales = 'No confirmed sales for '.$period->format('F').($filtered ? ' with these filters' : '').' yet';
-    $noSalesHint = 'Figures appear here as soon as a distributor’s file is confirmed.';
-    $upload = $canUpload && ! $filtered ? ['Upload a file', route('imports.index', $q)] : [null, null];
+    $noSales = 'No invoices for '.$period->format('F').($filtered ? ' with these filters' : '').' yet';
+    $noSalesHint = 'Sales figures come from your own invoices and appear as soon as one is issued.';
+    $upload = ! $filtered && auth()->user()->can('invoices.issue') ? ['New invoice', route('invoices.index', $q)] : [null, null];
     $shownActions = 6;
     // A month with no confirmed sales: one message instead of four empty cards.
-    $noSalesMonth = ! $byDistributor && ! $byProduct && ! $topCustomers && ! $byRep['rows'];
+    $noSalesMonth = ! $byDistributor && ! $byProduct && ! $topCustomers && ! $byRep['rows'];   // nothing invoiced and no files
 @endphp
 <x-layouts.app title="Dashboard" description="{{ $period->format('F Y') }} at a glance: units, sales at Ex-FP, gross profit, sales tax, MR incentive and the month-end checklist.">
 
@@ -42,7 +42,7 @@
                 <span class="hero-eyebrow self-start"><x-icon name="checklist" :size="14" /> Month end · {{ $period->format('F Y') }}</span>
                 <h1 id="dash-h" class="m-0 text-[26px] font-extrabold tracking-[-0.025em] sm:text-[32px]">{{ $period->format('F Y') }} at a glance</h1>
                 <p class="hero-sub m-0">
-                    Only confirmed imports count.
+                    Sales come from your invoices; the distributors’ files are there to verify them.
                     {{ $open > 0 ? $open.' of '.$files.' '.str('distributor')->plural($files).' still need attention before the month can close.' : 'Every distributor’s file is confirmed, so the month can close.' }}
                 </p>
                 @if ($files)
@@ -227,7 +227,7 @@
         @if ($noSalesMonth)
             <section class="card span-6" aria-labelledby="nosales-h">
                 <x-card-head id="nosales-h" title="Sales this month" icon="trend" tone="c1" />
-                <x-empty-state icon="trend" :title="$noSales" :action="$upload[0]" :href="$upload[1]">{{ $noSalesHint }} Sales by distributor and product, top customers and the rep leaderboard fill in here.</x-empty-state>
+                <x-empty-state icon="trend" :title="$noSales" :action="$upload[0]" :href="$upload[1]">{{ $noSalesHint }} Sales by distributor and product and the rep leaderboard fill in here.</x-empty-state>
             </section>
         @else
         {{-- Sales by distributor --}}
@@ -271,7 +271,7 @@
                         <path d="{{ $area }}" fill="url(#trend-fill)"/>
                         <polyline points="{{ $line }}" fill="none" stroke="var(--sky-c2)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
                     @else
-                        <text x="300" y="110" text-anchor="middle" font-size="14" font-weight="600" fill="var(--sky-muted)">No confirmed sales in the last six months</text>
+                        <text x="300" y="110" text-anchor="middle" font-size="14" font-weight="600" fill="var(--sky-muted)">No invoices in the last six months</text>
                     @endif
                     @foreach ($pts as $p)
                         @php($isNow = $p['month'] === $period->format('Y-m'))
@@ -312,7 +312,7 @@
 
         {{-- Top customers --}}
         <section class="card span-4" aria-labelledby="cust-h">
-            <x-card-head id="cust-h" title="Top customers" icon="store" tone="c1">Rs, trade price</x-card-head>
+            <x-card-head id="cust-h" title="Top customers" icon="store" tone="c1">From distributor files · Rs, TP</x-card-head>
             @if ($topCustomers)
                 <ol class="m-0 flex list-none flex-col p-0">
                     @foreach ($topCustomers as $i => $c)

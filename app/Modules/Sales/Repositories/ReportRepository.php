@@ -2,12 +2,14 @@
 
 namespace App\Modules\Sales\Repositories;
 
+use App\Modules\Billing\Repositories\InvoiceLineRepository;
 use App\Modules\Distribution\Models\MedicalRep;
 use App\Modules\Payroll\Repositories\IncentiveRepository;
 use App\Modules\Sales\Models\SaleLine;
 use App\Modules\Sales\Enums\ReportType;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -18,7 +20,10 @@ use Illuminate\Support\Facades\DB;
  */
 class ReportRepository
 {
-    public function __construct(private readonly IncentiveRepository $incentives) {}
+    public function __construct(
+        private readonly IncentiveRepository $incentives,
+        private readonly InvoiceLineRepository $invoiceLines,
+    ) {}
 
     /** @param  array{distributor?: ?int, product?: ?int, rep?: ?int, scope?: ?list<int>}  $filters */
     public function build(ReportType $type, CarbonImmutable $period, array $filters): array
@@ -29,21 +34,26 @@ class ReportRepository
             ->when($filters['product'] ?? null, fn (Builder $q, $id) => $q->where('sale_lines.product_id', $id))
             ->when($filters['rep'] ?? null, fn (Builder $q, $id) => $q->whereHas('customer.medicalReps', fn ($r) => $r->whereKey($id)));
 
+        // Sales, bonus, tax and incentive come from the company's own invoices (stock leaving its system).
+        // Customer-wise comes from the distributors' files, to check their figures against.
+        $invoiced = fn () => $this->invoiceLines->sold($period, filters: $filters);
+
         return match ($type) {
-            ReportType::Sales => $this->sales($lines),
+            ReportType::Sales => $this->sales($invoiced()),
             ReportType::Customers => $this->customers($lines),
-            ReportType::Bonus => $this->bonus($lines),
+            ReportType::Bonus => $this->bonus($invoiced()),
             ReportType::Incentive => $this->incentive($period, $filters),
-            ReportType::Taxes => $this->taxes($lines),
+            ReportType::Taxes => $this->taxes($invoiced()),
         };
     }
 
-    private function sales(Builder $lines): array
+    /** Per product, from the month's invoices less returns and credit notes. */
+    private function sales(QueryBuilder $lines): array
     {
-        $rows = $lines->join('products', 'products.id', '=', 'sale_lines.product_id')->toBase()
-            ->selectRaw('products.name AS product, SUM(sale_lines.units) AS units, SUM(sale_lines.bonus_units) AS bonus,
-                SUM(sale_lines.value_exfp) AS value_exfp, SUM(sale_lines.value_tp) AS value_tp,
-                SUM(sale_lines.units * sale_lines.cost_price) AS cost, SUM(sale_lines.value_exfp - sale_lines.units * sale_lines.cost_price) AS profit')
+        $rows = $lines->join('products', 'products.id', '=', 'il.product_id')
+            ->selectRaw('products.name AS product, SUM(il.units) AS units, SUM(il.bonus) AS bonus,
+                SUM(il.units * il.exfp_price) AS value_exfp, SUM(il.value) AS value_tp,
+                SUM(il.units * il.cost_price) AS cost, SUM(il.units * il.exfp_price - il.units * il.cost_price) AS profit')
             ->groupBy('products.id', 'products.name')->orderByDesc('value_exfp')->get()
             ->map(fn ($r) => (array) $r + ['margin' => $r->value_exfp > 0 ? $r->profit / $r->value_exfp * 100 : null]);
 
@@ -53,6 +63,7 @@ class ReportRepository
         ], $rows, ['margin' => fn ($t) => $t['value_exfp'] > 0 ? $t['profit'] / $t['value_exfp'] * 100 : null]);
     }
 
+    /** Per customer, from the distributors' confirmed files: to verify against what they report. */
     private function customers(Builder $lines): array
     {
         $rows = $lines->join('customers', 'customers.id', '=', 'sale_lines.customer_id')
@@ -70,21 +81,20 @@ class ReportRepository
         ], $rows);
     }
 
-    private function bonus(Builder $lines): array
+    /** Every invoice line with bonus units: who it went to, on which invoice, and what it cost. */
+    private function bonus(QueryBuilder $lines): array
     {
-        $rows = $lines->where('sale_lines.bonus_units', '>', 0)
-            ->join('customers', 'customers.id', '=', 'sale_lines.customer_id')
-            ->join('distributors', 'distributors.id', '=', 'sale_lines.distributor_id')
-            ->join('products', 'products.id', '=', 'sale_lines.product_id')->toBase()
-            ->selectRaw('distributors.name AS distributor, customers.name AS customer, products.name AS product, sale_lines.units, sale_lines.bonus_units AS bonus,
-                CASE WHEN sale_lines.bonus_from_file THEN \'Distributor file\' ELSE \'Scheme\' END AS source,
-                sale_lines.bonus_units * sale_lines.cost_price AS cost, sale_lines.bonus_units * sale_lines.exfp_price AS value_exfp')
-            ->orderBy('distributors.name')->orderBy('customers.name')->get()
+        $rows = $lines->where('il.bonus', '!=', 0)
+            ->join('distributors as d', 'd.id', '=', 'i.distributor_id')
+            ->leftJoin('customers as c', 'c.id', '=', 'i.customer_id')
+            ->selectRaw('COALESCE(c.name, d.name) AS billed_to, i.number AS invoice, il.product_name AS product, il.units, il.bonus,
+                il.bonus * il.cost_price AS cost, il.bonus * il.exfp_price AS value_exfp')
+            ->orderBy('i.issued_on')->orderBy('i.number')->get()
             ->map(fn ($r) => (array) $r);
 
         return $this->shape([
-            'distributor' => ['Distributor', 'text'], 'customer' => ['Customer', 'text'], 'product' => ['Product', 'text'], 'units' => ['Units', 'num'],
-            'bonus' => ['Bonus units', 'num'], 'source' => ['Source', 'text'], 'cost' => ['Bonus at cost', 'money'], 'value_exfp' => ['Bonus at Ex-FP', 'money'],
+            'billed_to' => ['Billed to', 'text'], 'invoice' => ['Invoice', 'text'], 'product' => ['Product', 'text'], 'units' => ['Units', 'num'],
+            'bonus' => ['Bonus units', 'num'], 'cost' => ['Bonus at cost', 'money'], 'value_exfp' => ['Bonus at Ex-FP', 'money'],
         ], $rows);
     }
 
@@ -108,13 +118,13 @@ class ReportRepository
         ], $rows->map(fn ($r) => array_diff_key($r, ['medical_rep_id' => true])));
     }
 
-    private function taxes(Builder $lines): array
+    /** Sales tax and WHT charged on the month's invoices, by product and rate. */
+    private function taxes(QueryBuilder $lines): array
     {
-        $rows = $lines->join('products', 'products.id', '=', 'sale_lines.product_id')->toBase()
-            ->selectRaw('products.name AS product, sale_lines.sales_tax_rate, sale_lines.withholding_tax_rate,
-                SUM(sale_lines.value_tp) AS value_tp, SUM(sale_lines.sales_tax) AS sales_tax, SUM(sale_lines.withholding_tax) AS withholding_tax,
-                SUM(sale_lines.value_tp + sale_lines.sales_tax + sale_lines.withholding_tax) AS gross')
-            ->groupBy('products.id', 'products.name', 'sale_lines.sales_tax_rate', 'sale_lines.withholding_tax_rate')->orderBy('products.name')->get()
+        $rows = $lines->join('products', 'products.id', '=', 'il.product_id')
+            ->selectRaw('products.name AS product, il.sales_tax_rate, il.withholding_tax_rate,
+                SUM(il.value) AS value_tp, SUM(il.sales_tax) AS sales_tax, SUM(il.withholding_tax) AS withholding_tax, SUM(il.total) AS gross')
+            ->groupBy('products.id', 'products.name', 'il.sales_tax_rate', 'il.withholding_tax_rate')->orderBy('products.name')->get()
             ->map(fn ($r) => (array) $r);
 
         return $this->shape([
@@ -123,7 +133,6 @@ class ReportRepository
         ], $rows, ['sales_tax_rate' => fn () => null, 'withholding_tax_rate' => fn () => null]);
     }
 
-    /** Adds totals for every numeric column; $override replaces a total that must not be summed. */
     private function shape(array $columns, $rows, array $override = []): array
     {
         $rows = collect($rows)->values();
