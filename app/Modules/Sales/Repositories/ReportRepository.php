@@ -2,6 +2,8 @@
 
 namespace App\Modules\Sales\Repositories;
 
+use App\Modules\Distribution\Models\MedicalRep;
+use App\Modules\Payroll\Repositories\IncentiveRepository;
 use App\Modules\Sales\Models\SaleLine;
 use App\Modules\Sales\Enums\ReportType;
 use Carbon\CarbonImmutable;
@@ -16,6 +18,8 @@ use Illuminate\Support\Facades\DB;
  */
 class ReportRepository
 {
+    public function __construct(private readonly IncentiveRepository $incentives) {}
+
     /** @param  array{distributor?: ?int, product?: ?int, rep?: ?int, scope?: ?list<int>}  $filters */
     public function build(ReportType $type, CarbonImmutable $period, array $filters): array
     {
@@ -84,36 +88,24 @@ class ReportRepository
         ], $rows);
     }
 
-    /** Sales and incentive credited to each rep by the customer's share; customers with no rep shown separately. */
+    /** Incentive per medical rep from the month's invoices (not the distributors' files); invoices with no rep shown separately. */
     private function incentive(CarbonImmutable $period, array $filters): array
     {
-        $base = fn () => DB::table('sale_lines as s')->whereDate('s.period', $period)
-            ->when($filters['scope'] ?? null, fn ($q, $ids) => $q->whereIn('s.distributor_id', $ids))
-            ->when($filters['distributor'] ?? null, fn ($q, $id) => $q->where('s.distributor_id', $id))
-            ->when($filters['product'] ?? null, fn ($q, $id) => $q->where('s.product_id', $id));
-
-        $rows = $base()->join('customer_medical_rep as cr', 'cr.customer_id', '=', 's.customer_id')
-            ->join('medical_reps as m', 'm.id', '=', 'cr.medical_rep_id')
-            ->join('territories as t', 't.id', '=', 'm.territory_id')
-            ->when($filters['rep'] ?? null, fn ($q, $id) => $q->where('m.id', $id))
-            ->selectRaw('m.name AS rep, t.name AS territory, COUNT(DISTINCT s.customer_id) AS customers,
-                SUM(s.units * cr.share_percent / 100) AS units, SUM(s.value_exfp * cr.share_percent / 100) AS value_exfp,
-                SUM(s.incentive * cr.share_percent / 100) AS incentive')
-            ->groupBy('m.id', 'm.name', 't.name')->orderByDesc('incentive')->get()->map(fn ($r) => (array) $r);
+        $byRep = $this->incentives->byRep($period, $filters);
+        $rows = MedicalRep::with('territory:id,name')->findMany($byRep->keys())->sortByDesc(fn ($m) => $byRep[$m->id]->incentive)
+            ->map(fn ($m) => ['rep' => $m->name, 'territory' => $m->territory->name] + (array) $byRep[$m->id])->values();
 
         if (! ($filters['rep'] ?? null)) {
-            $waiting = $base()->whereNotExists(fn ($q) => $q->from('customer_medical_rep')->whereColumn('customer_medical_rep.customer_id', 's.customer_id'))
-                ->selectRaw('COUNT(DISTINCT s.customer_id) AS customers, SUM(s.units) AS units, SUM(s.value_exfp) AS value_exfp, SUM(s.incentive) AS incentive')->first();
-
-            if ($waiting && $waiting->customers > 0) {
-                $rows->push(['rep' => 'No rep assigned yet', 'territory' => '–'] + (array) $waiting);
+            $none = $this->incentives->unassigned($period, $filters);
+            if ((float) $none->units != 0 || (int) $none->invoices > 0) {
+                $rows->push(['rep' => 'No medical rep chosen', 'territory' => '–'] + (array) $none);
             }
         }
 
         return $this->shape([
-            'rep' => ['Medical rep', 'text'], 'territory' => ['Territory', 'text'], 'customers' => ['Customers', 'num'], 'units' => ['Units credited', 'num'],
-            'value_exfp' => ['Sales credited (Ex-FP)', 'money'], 'incentive' => ['Incentive', 'money'],
-        ], $rows);
+            'rep' => ['Medical rep', 'text'], 'territory' => ['Territory', 'text'], 'invoices' => ['Invoices', 'num'], 'units' => ['Units invoiced', 'num'],
+            'sales' => ['Sales invoiced (Ex-FP)', 'money'], 'incentive' => ['Incentive', 'money'],
+        ], $rows->map(fn ($r) => array_diff_key($r, ['medical_rep_id' => true])));
     }
 
     private function taxes(Builder $lines): array

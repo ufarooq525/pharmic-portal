@@ -102,7 +102,7 @@
         <x-kpi class="md:col-span-2 xl:col-span-1" icon="trend" tone="c2" label="Sales at Ex-FP" :value="fmt_rs($t['value_exfp'])" :delta="$deltas['value_exfp']" note="Achieved value" />
         <x-kpi class="md:col-span-2 xl:col-span-1" icon="profit" tone="c6" label="Gross profit" :value="fmt_rs($t['gross_profit'])" :delta="$deltas['gross_profit']" :note="fmt_pct($margin).' of sales'" />
         <x-kpi class="md:col-span-3 xl:col-span-1" icon="receipt" tone="c3" label="Sales tax" :value="fmt_rs($t['sales_tax'])" :note="'Per product rate · WHT '.fmt_num($t['withholding_tax'])" />
-        <x-kpi class="col-span-2 md:col-span-3 xl:col-span-1" icon="people" tone="c4" label="MR incentive" :value="fmt_rs($t['incentive'])" :delta="$deltas['incentive']" note="Percentage scheme" />
+        <x-kpi class="col-span-2 md:col-span-3 xl:col-span-1" icon="people" tone="c4" label="MR incentive" :value="fmt_rs($t['incentive'])" :delta="$deltas['incentive']" note="On our invoices" />
     </div>
 
     <div class="dash-grid">
@@ -349,10 +349,10 @@
                     @endforeach
                 </ul>
             @else
-                <x-empty-state icon="award" title="No rep sales yet">Reps rank here once their customers’ sales are confirmed.</x-empty-state>
+                <x-empty-state icon="award" title="No rep sales yet">Reps rank here once invoices naming them are issued.</x-empty-state>
             @endif
             @if ($byRep['waiting'] > 0)
-                <p class="m-0 rounded-[12px] bg-warn-soft px-3 py-2 text-[13px] text-warn">{{ fmt_rs($byRep['waiting']) }} incentive is waiting on customers with no rep. <a href="{{ route('customers.index', $q + ['status' => 'needs_rep']) }}" class="font-bold text-warn">Assign reps</a></p>
+                <p class="m-0 rounded-[12px] bg-warn-soft px-3 py-2 text-[13px] text-warn">{{ fmt_rs($byRep['waiting']) }} incentive is on invoices with no medical rep. <a href="{{ route('invoices.index', $q) }}" class="font-bold text-warn">Invoices</a></p>
             @endif
         </section>
 

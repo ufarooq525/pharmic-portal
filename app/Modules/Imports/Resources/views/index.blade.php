@@ -54,7 +54,7 @@
                         <a href="{{ route('imports.show', $currentImport) }}" class="btn btn-primary">{{ $currentImport->status === $confirmed ? 'Open the customer-wise data' : 'Review and confirm' }}</a>
                         <a href="{{ route('imports.file', $currentImport) }}" class="btn">Open the PDF</a>
                         @if ($currentImport->status === $confirmed && auth()->user()->can('imports.revert'))
-                            <form method="post" data-ajax action="{{ route('imports.reverse', $currentImport) }}" data-confirm="Revert {{ possessive($current->name) }} {{ $period->format('F') }} import and remove the file? Its sales come out of reports and incentive. Invoices and stock are not affected.">
+                            <form method="post" data-ajax action="{{ route('imports.reverse', $currentImport) }}" data-confirm="Revert {{ possessive($current->name) }} {{ $period->format('F') }} import and remove the file? Its sales come out of the reports. Invoices, stock and incentive are not affected.">
                                 @csrf
                                 <input type="hidden" name="remove_file" value="1">
                                 <button class="btn border-transparent bg-bad-soft text-bad" data-busy-label="Reverting…">Revert and remove</button>

@@ -31,7 +31,7 @@
         <table class="data">
             <tbody>
             <tr><td>Base salary</td><td class="r">{{ fmt_num($row['base']) }}</td></tr>
-            <tr><td>Incentive on {{ fmt_rs($row['sales']) }} sales (Ex-FP)</td><td class="r">{{ fmt_num($row['incentive']) }}</td></tr>
+            <tr><td>Incentive on {{ fmt_rs($row['sales']) }} invoiced (Ex-FP)</td><td class="r">{{ fmt_num($row['incentive']) }}</td></tr>
             @if ($row['allowance'])<tr><td>Allowance</td><td class="r">{{ fmt_num($row['allowance']) }}</td></tr>@endif
             @if ($row['deductions'])<tr><td>Deductions</td><td class="r">−{{ fmt_num($row['deductions']) }}</td></tr>@endif
             </tbody>
@@ -40,9 +40,9 @@
         @if ($row['note'])<p class="m-0 text-muted">{{ $row['note'] }}</p>@endif
 
         @if ($breakdown)
-            <h2 class="card-title">Incentive by customer</h2>
+            <h2 class="card-title">Incentive by invoice account</h2>
             <table class="data">
-                <thead><tr><th scope="col">Customer</th><th scope="col" class="r">Units</th><th scope="col" class="r">Sales Ex-FP</th><th scope="col" class="r">Incentive</th></tr></thead>
+                <thead><tr><th scope="col">Billed to</th><th scope="col" class="r">Units</th><th scope="col" class="r">Sales Ex-FP</th><th scope="col" class="r">Incentive</th></tr></thead>
                 <tbody>
                 @foreach ($breakdown as $b)
                     <tr>

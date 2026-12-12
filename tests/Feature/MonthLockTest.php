@@ -92,24 +92,24 @@ class MonthLockTest extends TestCase
         $this->assertDatabaseHas('activity_logs', ['action' => 'Reopened month']);
     }
 
-    public function test_a_closed_months_payroll_does_not_change_when_reps_are_reassigned(): void
+    public function test_a_closed_months_payroll_does_not_change_afterwards(): void
     {
-        app(ConfirmImport::class)->handle($this->import(), $this->owner());
         [$a, $b] = MedicalRep::orderBy('id')->take(2)->pluck('id')->all();
-        $customer = Customer::firstOrFail();
+        $irfan = Distributor::where('name', 'Irfan Enterprises')->value('id');
         $this->actingAs($this->owner());
-        $this->put("/customers/{$customer->id}/reps", ['rep' => $a])->assertSessionHasNoErrors();
+        $this->post('/invoices', ['account' => 'd:'.$irfan, 'kind' => 'invoice', 'issued_on' => '2026-10-15', 'medical_rep' => $a, 'action' => 'issue',
+            'lines' => [['product_id' => Product::where('code', 'GYN')->value('id'), 'units' => 10]]])->assertSessionHasNoErrors();
         $incentive = fn (int $rep) => collect(app(\App\Modules\Payroll\Repositories\PayrollRepository::class)->month(\Carbon\CarbonImmutable::parse('2026-10-01'), $rep))->sum('incentive');
         $before = $incentive($a);
         $this->assertGreaterThan(0, $before);
 
         $this->post('/months/2026-10/close')->assertSessionHasNoErrors();
-        $this->put("/customers/{$customer->id}/reps", ['rep' => $b])->assertSessionHasNoErrors();
+        \App\Modules\Billing\Models\Invoice::query()->update(['medical_rep_id' => $b]);   // e.g. a later data fix
         MonthLock::forget();
 
         $this->assertEqualsWithDelta($before, $incentive($a), 0.001);
         $this->assertEqualsWithDelta(0, $incentive($b), 0.001);
-        $this->get("/payroll/{$a}/payslip?period=2026-10")->assertOk()->assertSee('ZAMAN MEDICAL STORE');
+        $this->get("/payroll/{$a}/payslip?period=2026-10")->assertOk()->assertSee('Irfan Enterprises');
     }
 
     public function test_only_people_allowed_can_close_or_reopen_and_future_months_cannot_close(): void

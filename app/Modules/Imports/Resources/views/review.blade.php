@@ -48,7 +48,7 @@
             @endif
         </section>
     @elseif ($import->isConfirmed() && $canReverse)
-        <p class="m-0 rounded-[14px] bg-sunk px-3.5 py-3 text-[13px] text-muted">Posted by mistake? “Revert import” at the bottom takes its sales back out of reports and incentive and removes customers this file added (invoices and stock are not affected). Keep the file to fix and confirm again, or remove it and upload the right one.</p>
+        <p class="m-0 rounded-[14px] bg-sunk px-3.5 py-3 text-[13px] text-muted">Posted by mistake? “Revert import” at the bottom takes its sales back out of the reports and removes customers this file added (invoices and stock are not affected). Keep the file to fix and confirm again, or remove it and upload the right one.</p>
     @endif
 
     <ul class="grid gap-2.5 sm:grid-cols-2 xl:grid-cols-4" aria-label="Checks">
@@ -375,7 +375,7 @@
             </form>
         @elseif ($canReverse)
             <form method="post" data-ajax action="{{ route('imports.reverse', $import) }}" class="flex flex-wrap items-center gap-2"
-                  data-confirm="Revert this import? Its sales come out of reports and incentive. Invoices and stock are not affected.">
+                  data-confirm="Revert this import? Its sales come out of the reports. Invoices, stock and incentive are not affected.">
                 @csrf
                 <label for="revert-mode" class="sr-only">After reverting</label>
                 <select id="revert-mode" name="remove_file" class="field min-h-10 w-auto border-white/25 bg-transparent py-1.5 text-white [&>option]:text-ink">

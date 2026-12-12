@@ -4,6 +4,7 @@ namespace App\Modules\Billing\Http\Requests;
 
 use App\Modules\Access\Enums\Permission;
 use App\Modules\Billing\Enums\InvoiceKind;
+use App\Modules\Distribution\Models\MedicalRep;
 use App\Modules\Ledger\Support\Account;
 use App\Support\Http\Requests\FormRequest;
 use Carbon\CarbonImmutable;
@@ -11,7 +12,7 @@ use Illuminate\Validation\Rule;
 
 /**
  * An invoice or return invoice typed in: who ("d:5" a distributor, "c:42" a direct customer), the date,
- * and the product lines. Blank rows are ignored. "action" is preview (check the figures) or issue.
+ * the medical rep it counts for (an id, or "none"), and the product lines. Blank rows are ignored. "action" is preview (check the figures) or issue.
  */
 class IssueInvoiceRequest extends FormRequest
 {
@@ -29,6 +30,7 @@ class IssueInvoiceRequest extends FormRequest
             'account' => ['required', 'regex:/^[dc]:\d+$/'],
             'kind' => ['required', Rule::in(array_map(fn ($k) => $k->value, InvoiceKind::issuable()))],
             'issued_on' => ['required', 'date', 'before_or_equal:today'],
+            'medical_rep' => ['nullable', 'regex:/^(none|\d+)$/'],
             'reference' => ['nullable', 'string', 'max:100'],
             'note' => ['nullable', 'string', 'max:255'],
             'lines' => ['required', 'array', 'min:1', 'max:100'],
@@ -56,6 +58,10 @@ class IssueInvoiceRequest extends FormRequest
                     $validator->errors()->add("lines.$i.units", 'Line '.($i + 1).': enter units or bonus.');
                 }
             }
+            $rep = $this->input('medical_rep');
+            if (is_numeric($rep) && ! MedicalRep::whereKey((int) $rep)->where('is_active', true)->exists()) {
+                $validator->errors()->add('medical_rep', 'Choose an active medical rep.');
+            }
             if (! $validator->errors()->has('account') && $this->account() === null) {
                 $validator->errors()->add('account', 'Choose who the invoice is for.');
             }
@@ -65,6 +71,20 @@ class IssueInvoiceRequest extends FormRequest
     public function account(): ?Account
     {
         return Account::fromKey($this->input('account'), $this->visibleDistributorIds());
+    }
+
+    /**
+     * Reference, note and the medical rep. The rep is left out when not given (a direct customer then
+     * gets their own rep); "none" means the invoice earns no one incentive.
+     *
+     * @return array{reference: ?string, note: ?string, medical_rep_id?: ?int}
+     */
+    public function details(): array
+    {
+        $rep = $this->validated('medical_rep');
+
+        return ['reference' => $this->validated('reference'), 'note' => $this->validated('note')]
+            + (filled($rep) ? ['medical_rep_id' => $rep === 'none' ? null : (int) $rep] : []);
     }
 
     public function kind(): InvoiceKind

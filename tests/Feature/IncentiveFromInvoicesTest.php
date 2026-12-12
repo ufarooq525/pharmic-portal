@@ -1,0 +1,136 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\User;
+use App\Modules\Billing\Models\Invoice;
+use App\Modules\Catalog\Models\Product;
+use App\Modules\Distribution\Models\Customer;
+use App\Modules\Distribution\Models\Distributor;
+use App\Modules\Distribution\Models\MedicalRep;
+use App\Modules\Imports\Actions\ConfirmImport;
+use App\Modules\Imports\Enums\ImportStatus;
+use App\Modules\Imports\Models\Import;
+use App\Modules\Payroll\Repositories\PayrollRepository;
+use Carbon\CarbonImmutable;
+use Database\Seeders\DatabaseSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+
+/**
+ * Medical rep incentive comes from the company's own invoices (stock leaving its system), counted for
+ * the rep chosen on each invoice. Distributors' monthly files are statistics only.
+ */
+class IncentiveFromInvoicesTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private int $irfan;
+
+    private int $gyn;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->seed(DatabaseSeeder::class);
+        $this->travelTo('2026-10-25 10:00:00');
+        $this->irfan = Distributor::where('name', 'Irfan Enterprises')->value('id');
+        $this->gyn = Product::where('code', 'GYN')->value('id');
+        $this->actingAs($this->owner());
+    }
+
+    private function owner(): User
+    {
+        return User::whereHas('role', fn ($q) => $q->where('is_owner', true))->firstOrFail();
+    }
+
+    private function incentive(int $rep): float
+    {
+        return (float) (app(PayrollRepository::class)->month(CarbonImmutable::parse('2026-10-01'), $rep)[0]['incentive'] ?? 0);
+    }
+
+    private function issue(string $kind, float $units, string|int|null $rep, string $date = '2026-10-12'): Invoice
+    {
+        $this->post('/invoices', array_filter(['account' => 'd:'.$this->irfan, 'kind' => $kind, 'issued_on' => $date, 'medical_rep' => $rep, 'action' => 'issue',
+            'lines' => [['product_id' => $this->gyn, 'units' => $units]]], fn ($v) => $v !== null))->assertSessionHasNoErrors();
+
+        return Invoice::latest('id')->firstOrFail();
+    }
+
+    private function confirmFileSellingTo(int $rep): void
+    {
+        $import = Import::create([
+            'distributor_id' => $this->irfan, 'period' => '2026-10-01', 'status' => ImportStatus::NeedsReview, 'layout' => 'lineitem',
+            'original_name' => 'x.PDF', 'file_path' => 'imports/2026-10/x.pdf', 'distributor_in_file' => 'IRFAN ENTERPRISES',
+            'period_from' => '2026-10-01', 'period_to' => '2026-10-31', 'file_units' => 10, 'file_value' => 4170, 'parsed_units' => 10, 'parsed_value' => 4170,
+            'checks' => [['key' => 'totals', 'ok' => true, 'message' => 'ok']],
+            'customers' => [['code' => '101', 'name' => 'ZAMAN MEDICAL STORE', 'area' => 'TIMERGARA']],
+            'uploaded_by' => $this->owner()->id,
+        ]);
+        $import->rows()->create(['customer_code' => '101', 'customer_name' => 'ZAMAN MEDICAL STORE', 'area' => 'TIMERGARA', 'trade_price' => 417,
+            'product_name' => 'GYNOFOL TAB', 'product_id' => $this->gyn, 'units' => 10, 'bonus' => 2, 'value' => 4170]);
+        app(ConfirmImport::class)->handle($import, $this->owner());
+        $this->put('/customers/'.Customer::where('name', 'ZAMAN MEDICAL STORE')->value('id').'/reps', ['rep' => $rep])->assertSessionHasNoErrors();
+    }
+
+    public function test_a_distributors_file_earns_no_incentive_only_invoices_do(): void
+    {
+        $rep = MedicalRep::orderBy('id')->firstOrFail();
+        $this->confirmFileSellingTo($rep->id);
+        $this->assertEqualsWithDelta(0, $this->incentive($rep->id), 0.001);
+
+        $invoice = $this->issue('invoice', 10, $rep->id);
+        $line = $invoice->lines()->firstOrFail();
+        $this->assertSame($rep->id, $invoice->medical_rep_id);
+        $this->assertGreaterThan(0, $line->incentive);
+        $this->assertEqualsWithDelta(round(10 * $line->exfp_price * $line->incentive_rate / 100, 2), $line->incentive, 0.001);
+        $this->assertEqualsWithDelta($line->incentive, $this->incentive($rep->id), 0.001);
+
+        $this->get('/reports/incentive?period=2026-10')->assertOk()->assertSee($rep->name);
+        $this->get("/payroll/{$rep->id}/payslip?period=2026-10")->assertOk()->assertSee('Irfan Enterprises');
+        $this->get('/payroll?period=2026-10')->assertOk()->assertDontSee('earns no incentive');
+    }
+
+    public function test_returns_and_cancellations_take_the_incentive_back_from_the_same_rep(): void
+    {
+        [$a, $b] = MedicalRep::orderBy('id')->take(2)->pluck('id')->all();
+        $sold = $this->issue('invoice', 10, $a);
+        $returned = $this->issue('return', 2, $a, '2026-10-20');
+        $other = $this->issue('invoice', 4, $b, '2026-10-21');
+
+        $perUnit = $sold->lines()->value('incentive') / 10;
+        $this->assertEqualsWithDelta(-2 * $perUnit, (float) $returned->lines()->value('incentive'), 0.02);
+        $this->assertEqualsWithDelta(8 * $perUnit, $this->incentive($a), 0.02);
+
+        $this->post("/invoices/{$other->id}/cancel", ['reason' => 'Wrong rep'])->assertSessionHasNoErrors();
+        $note = Invoice::where('credit_note_for_id', $other->id)->firstOrFail();
+        $this->assertSame($b, $note->medical_rep_id);
+        $this->assertEqualsWithDelta(0, $this->incentive($b), 0.001);
+        $this->assertEqualsWithDelta(8 * $perUnit, $this->incentive($a), 0.02);
+    }
+
+    public function test_an_invoice_with_no_rep_earns_no_one_incentive_and_is_flagged(): void
+    {
+        $rep = MedicalRep::orderBy('id')->value('id');
+        $this->issue('invoice', 5, 'none');
+
+        $this->assertNull(Invoice::firstOrFail()->medical_rep_id);
+        $this->assertEqualsWithDelta(0, $this->incentive($rep), 0.001);
+        $this->assertSame(1, app(PayrollRepository::class)->coverage(CarbonImmutable::parse('2026-10-01'))['noRepInvoices']);
+        $this->get('/payroll?period=2026-10')->assertOk()->assertSee('earns no incentive');
+        $this->get('/reports/incentive?period=2026-10')->assertOk()->assertSee('No medical rep chosen');
+    }
+
+    public function test_the_rep_must_be_an_active_medical_rep_or_none(): void
+    {
+        $line = ['account' => 'd:'.$this->irfan, 'kind' => 'invoice', 'issued_on' => '2026-10-12', 'action' => 'issue', 'lines' => [['product_id' => $this->gyn, 'units' => 1]]];
+        $inactive = MedicalRep::orderBy('id')->firstOrFail();
+        $inactive->update(['is_active' => false]);
+
+        $this->post('/invoices', $line + ['medical_rep' => $inactive->id])->assertSessionHasErrors('medical_rep');
+        $this->post('/invoices', $line + ['medical_rep' => 999999])->assertSessionHasErrors('medical_rep');
+        $this->post('/invoices', $line + ['medical_rep' => 'somebody'])->assertSessionHasErrors('medical_rep');
+        $this->assertDatabaseCount('invoices', 0);
+        $this->get('/invoices?period=2026-10')->assertOk()->assertSee('Medical rep')->assertSee('No medical rep (no incentive)');
+    }
+}

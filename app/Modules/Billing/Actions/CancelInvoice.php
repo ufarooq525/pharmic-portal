@@ -34,6 +34,7 @@ class CancelInvoice extends Action
                 'kind' => InvoiceKind::CreditNote,
                 'distributor_id' => $invoice->distributor_id,
                 'customer_id' => $invoice->customer_id,
+                'medical_rep_id' => $invoice->medical_rep_id,   // takes the incentive back from the same rep
                 'period' => $invoice->period,
                 'issued_on' => now()->toDateString(),
                 'status' => InvoiceStatus::Issued,
@@ -42,8 +43,8 @@ class CancelInvoice extends Action
                 'issued_at' => now(),
                 'cancel_reason' => $reason,
             ]);
-            $note->lines()->createMany($invoice->loadMissing('lines')->lines->map(fn ($l) => $this->negate(
-                $l->only(['product_id', 'product_name', 'units', 'bonus', 'rate', 'value', 'sales_tax_rate', 'sales_tax', 'withholding_tax_rate', 'withholding_tax', 'total']),
+            $note->lines()->createMany($invoice->loadMissing('lines')->lines->map(fn ($l) => ['incentive' => -1 * (float) $l->incentive] + $this->negate(
+                $l->only(['product_id', 'product_name', 'units', 'bonus', 'rate', 'value', 'sales_tax_rate', 'sales_tax', 'withholding_tax_rate', 'withholding_tax', 'total', 'exfp_price', 'cost_price', 'incentive_rate']),
             ))->all());
 
             // Undo what issuing did: the stock it moved and, for a direct customer, the sales it posted.

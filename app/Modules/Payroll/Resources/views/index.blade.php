@@ -14,8 +14,8 @@
     $latest = $months->first();
     $isEmpty = $r->sum('sales') == 0 && $r->sum('allowance') == 0 && $r->sum('deductions') == 0;
 @endphp
-<x-layouts.app title="MR payroll" description="Base salary plus the percentage incentive each medical rep earned from confirmed sales.">
-    <x-page-header title="MR payroll" sub="Base salary plus the percentage incentive each medical rep earned from confirmed {{ $period->format('F') }} sales. Each customer’s sales count for its one medical rep." />
+<x-layouts.app title="MR payroll" description="Base salary plus the percentage incentive each medical rep earned on the company's invoices.">
+    <x-page-header title="MR payroll" sub="Base salary plus the percentage incentive each medical rep earned on {{ $period->format('F') }} invoices. Each invoice counts for the medical rep chosen on it; returns and cancellations take it back." />
 
     {{-- Month filter: pick any month that has payroll, or step back and forward a month --}}
     <form method="get" action="{{ route('payroll.index') }}" class="toolbar" aria-label="Payroll month">
@@ -43,23 +43,21 @@
     </form>
 
     @if ($noRepSales > 0)
-        {{-- Sales are confirmed but some customers have no rep, so their incentive goes to nobody --}}
+        {{-- Some of the month's invoices name no medical rep, so their incentive goes to nobody --}}
         <div class="flex flex-wrap items-center gap-3 rounded-2xl border border-dashed border-line bg-surface px-4 py-3.5" role="note">
             <span class="flex size-9 flex-none items-center justify-center rounded-full bg-warn-soft text-warn"><x-icon name="alert" /></span>
             <p class="m-0 min-w-0 flex-1">
-                <b>{{ fmt_rs($noRepSales) }} of {{ $period->format('F') }} sales earns no incentive yet</b>: {{ $noRepCustomers }} {{ str('customer')->plural($noRepCustomers) }} who bought {{ $noRepCustomers === 1 ? 'has' : 'have' }} no medical rep.
-                <span class="text-muted">Assign reps and their incentive appears here.</span>
+                <b>{{ fmt_rs($noRepSales) }} of {{ $period->format('F') }} invoices earns no incentive</b>: {{ $noRepInvoices }} {{ str('invoice')->plural($noRepInvoices) }} {{ $noRepInvoices === 1 ? 'was' : 'were' }} issued with no medical rep.
+                <span class="text-muted">If that was a mistake, cancel the invoice and issue it again with the right rep.</span>
             </p>
-            @can('customers.assign')
-                <a href="{{ route('customers.index', $q + ['status' => 'needs_rep']) }}" class="btn btn-primary btn-sm">Assign reps</a>
-            @endcan
+            <a href="{{ route('invoices.index', $q) }}" class="btn btn-primary btn-sm">Invoices</a>
         </div>
     @elseif ($monthSales == 0 && $isEmpty)
         <div class="flex flex-wrap items-center gap-3 rounded-2xl border border-dashed border-line bg-surface px-4 py-3.5" role="note">
             <span class="flex size-9 flex-none items-center justify-center rounded-full bg-warn-soft text-warn"><x-icon name="alert" /></span>
             <p class="m-0 min-w-0 flex-1">
-                <b>No confirmed sales in {{ $period->format('F Y') }} yet</b>, so there is no incentive to pay for this month.
-                <span class="text-muted">Incentive comes from distributor files once they are confirmed under Imports.</span>
+                <b>No invoices in {{ $period->format('F Y') }} yet</b>, so there is no incentive to pay for this month.
+                <span class="text-muted">Incentive comes from the invoices you issue, each counted for the medical rep chosen on it.</span>
             </p>
             @if ($latest && $latest->format('Y-m') !== $current)
                 <a href="{{ route('payroll.index', ['period' => $latest->format('Y-m')]) }}" class="btn btn-primary btn-sm">Open {{ $latest->format('F Y') }} payroll</a>
@@ -69,7 +67,7 @@
 
     <div class="grid grid-cols-[repeat(auto-fit,minmax(190px,1fr))] gap-3.5">
         <x-kpi label="Base salaries" :value="fmt_rs($r->sum('base'))" :note="$r->count().' medical reps'" />
-        <x-kpi label="Incentive" :value="fmt_rs($r->sum('incentive'))" :note="'from '.$period->format('F').' sales'" />
+        <x-kpi label="Incentive" :value="fmt_rs($r->sum('incentive'))" :note="'on '.$period->format('F').' invoices'" />
         <x-kpi label="Net payroll" :value="fmt_rs($r->sum('net'))" note="to pay" />
     </div>
 
@@ -109,7 +107,7 @@
             </table>
         </div>
         {{ $page->links() }}
-        <p class="m-0 text-[12px] text-muted">Incentive is each product’s incentive % on the Ex-FP value of confirmed sales to the rep’s customers. Base salaries and phone numbers are set under Setup → Medical reps.</p>
+        <p class="m-0 text-[12px] text-muted">Incentive is each product’s incentive % on the Ex-FP value of the invoices that name the rep, less their return invoices and credit notes. Distributors’ monthly files are statistics only and don’t change pay. Base salaries and phone numbers are set under Setup → Medical reps.</p>
     </section>
 
     @if ($canEdit && ($row = $r->first(fn ($x) => $x['rep']->id === $editing)))

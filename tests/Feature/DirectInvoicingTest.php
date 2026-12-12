@@ -53,8 +53,9 @@ class DirectInvoicingTest extends TestCase
             'lines' => [['product_id' => $gyn, 'units' => 10, 'bonus' => 2]]])->assertSessionHasNoErrors();
         $invoice = Invoice::firstOrFail();
         $this->assertSame($customer->id, $invoice->customer_id);
+        $this->assertSame($rep, $invoice->medical_rep_id);   // the customer's own rep, as none was picked
 
-        // It counts as a sale: reports and the rep's incentive include it, and stock goes out.
+        // It counts as a sale in the reports, earns the rep's incentive, and stock goes out.
         $sale = SaleLine::where('invoice_id', $invoice->id)->firstOrFail();
         $this->assertSame([10.0, 2.0], [(float) $sale->units, (float) $sale->bonus_units]);
         $this->assertGreaterThan(0, (float) $sale->incentive);

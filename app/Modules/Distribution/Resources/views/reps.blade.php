@@ -33,7 +33,7 @@
             </table>
         </div>
         {{ $repsPage->links() }}
-        <p class="m-0 text-[12px] text-muted">Each customer belongs to one rep, who gets all of its sales and incentive. Link customers to reps on the Customers page, one at a time or by ticking many.</p>
+        <p class="m-0 text-[12px] text-muted">Each customer belongs to one rep, who sees its sales. Incentive comes from the invoices that name the rep. Link customers to reps on the Customers page, one at a time or by ticking many.</p>
     </section>
 
     @if ($canEdit)

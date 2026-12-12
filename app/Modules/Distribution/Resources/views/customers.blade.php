@@ -18,7 +18,7 @@
         @php($dcReps = $dc ? $dc->medicalReps->pluck('id')->values() : collect())
         <section id="direct-form" class="card" aria-labelledby="dc-h" @unless ($addingDirect || $dc) data-drawer-source @endunless>
             <h2 id="dc-h" class="card-title">{{ $dc ? 'Edit '.$dc->name : 'Add a direct customer' }}</h2>
-            <p class="m-0 text-[13px] text-muted">Your own customer, invoiced directly rather than through a distributor. Their invoices count in reports and towards the rep’s incentive, and they have their own ledger.</p>
+            <p class="m-0 text-[13px] text-muted">Your own customer, invoiced directly rather than through a distributor. Their invoices count in reports and, by default, towards their medical rep’s incentive, and they have their own ledger.</p>
             <form method="post" action="{{ $dc ? route('customers.direct.update', $dc) : route('customers.direct.store') }}" class="grid gap-4 sm:grid-cols-2">
                 @csrf
                 @if ($dc) @method('put') @endif
@@ -154,6 +154,6 @@
             </table>
         </div>
         {{ $customers->links() }}
-        <p class="text-[12px] text-muted">Customers are matched month to month by the distributor’s customer code, or by name and area where the file prints no codes. Each customer belongs to one medical rep, who gets all of its sales and incentive.</p>
+        <p class="text-[12px] text-muted">Customers are matched month to month by the distributor’s customer code, or by name and area where the file prints no codes. Each customer belongs to one medical rep, who sees its sales. Incentive is earned on invoices, by the medical rep chosen on each.</p>
     </section>
 </x-layouts.app>

@@ -101,7 +101,7 @@ enum Permission: string
             self::ImportsUpload => 'Includes linking product names while reviewing a file.',
             self::InvoicesTransferOut => 'Writes off expired, very old or damaged stock, with a comment. No account, ledger or tax.',
             self::CustomersAdd => 'Your own customers, invoiced directly rather than through a distributor.',
-            self::ImportsConfirm => 'Posts the file’s sales to customers, reports and incentive.',
+            self::ImportsConfirm => 'Posts the file’s sales to customers and reports (statistics only).',
             self::StockView => 'Includes downloading the stock-file template.',
             self::PayrollView => 'Also shows payroll totals on the dashboard.',
             self::UsersManage => 'Can add people and change roles. They can only give permissions they have themselves.',

@@ -12,6 +12,7 @@ use App\Modules\Billing\Http\Requests\TransferOutRequest;
 use App\Modules\Billing\Models\Invoice;
 use App\Modules\Billing\Repositories\InvoiceRepository;
 use App\Modules\Catalog\Repositories\ProductRepository;
+use App\Modules\Distribution\Repositories\MedicalRepRepository;
 use App\Modules\Ledger\Support\Account;
 use App\Support\Period;
 use DomainException;
@@ -24,7 +25,7 @@ class InvoiceController
     public function __construct(private readonly InvoiceRepository $invoices) {}
 
     /** The new-invoice form, and the month's invoices, return invoices and credit notes. */
-    public function index(Request $request, ProductRepository $products): View
+    public function index(Request $request, ProductRepository $products, MedicalRepRepository $reps): View
     {
         $period = Period::fromRequest($request);
         $allowed = $request->user()->visibleDistributorIds();
@@ -37,6 +38,9 @@ class InvoiceController
             'filter' => $filter,
             'kind' => $this->kindFrom($request->query('kind'), $request->user()->can('invoices.transfer_out')),
             'products' => $products->withCurrentRate()->where('is_active', true)->values(),
+            'reps' => $reps->active(),
+            // A direct customer's own rep, picked for them on the form.
+            'customerReps' => $reps->repOfCustomers($accounts->filter->isDirectCustomer()->map(fn ($a) => $a->customer->id)->values()->all()),
             'month' => $this->invoices->forMonth($period, $allowed, account: $filter),
             'issued' => ($id = session('issued_invoice')) ? Invoice::with('lines')->find($id) : null,
             'canIssue' => $request->user()->can('invoices.issue'),
@@ -57,7 +61,7 @@ class InvoiceController
                 return back()->withInput()->with('invoice_preview', ['lines' => $lines, 'totals' => $this->invoices->totals($lines), 'to' => $account->name()]);
             }
 
-            $invoice = $issue->handle($account, $request->invoiceDate(), $request->kind(), $request->lines(), $request->user(), $request->safe()->only(['reference', 'note']));
+            $invoice = $issue->handle($account, $request->invoiceDate(), $request->kind(), $request->lines(), $request->user(), $request->details());
         } catch (DomainException $e) {
             return back()->withInput()->withErrors(['invoice' => $e->getMessage()]);
         }
