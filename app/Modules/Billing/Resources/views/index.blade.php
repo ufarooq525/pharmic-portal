@@ -78,7 +78,7 @@
                     <div class="flex min-w-0 flex-col gap-1.5" data-account-only @if ($isTransfer) hidden @endif>
                         <label for="inv-rep" class="label">Medical rep</label>
                         <select id="inv-rep" name="medical_rep" required class="field" data-invoice-rep @disabled($isTransfer)>
-                            <option value="">Choose who earns the incentive…</option>
+                            <option value="">Choose a rep…</option>
                             @foreach ($reps as $r)
                                 <option value="{{ $r->id }}" @selected((string) old('medical_rep') === (string) $r->id)>{{ $r->name }}</option>
                             @endforeach
