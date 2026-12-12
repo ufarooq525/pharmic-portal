@@ -1125,6 +1125,14 @@ document.addEventListener('click', (event) => {
     const add = event.target.closest?.('[data-add-row]');
     if (add?.form || add?.closest('form')) setTimeout(() => applyInvoiceKind(add.closest('form')), 0);
 });
+// Invoice form: picking a direct customer fills in their own medical rep (it can still be changed).
+document.addEventListener('change', (event) => {
+    const account = event.target;
+    if (account?.name !== 'account' || !account.form) return;
+    const rep = account.form.querySelector('[data-invoice-rep]');
+    const own = account.selectedOptions?.[0]?.dataset.rep;
+    if (rep && own) rep.value = own;
+});
 document.addEventListener('change', (event) => {
     const radio = event.target.closest?.('input[data-kind-label]');
     if (!radio) return;

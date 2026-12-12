@@ -637,6 +637,7 @@ class ComposerStaticInit0d81f518619b31e9479c67fc012d289a
         'App\\Modules\\Payroll\\Http\\Controllers\\Web\\PayrollController' => __DIR__ . '/../..' . '/app/Modules/Payroll/Http/Controllers/Web/PayrollController.php',
         'App\\Modules\\Payroll\\Http\\Requests\\AdjustPayrollRequest' => __DIR__ . '/../..' . '/app/Modules/Payroll/Http/Requests/AdjustPayrollRequest.php',
         'App\\Modules\\Payroll\\Models\\PayrollAdjustment' => __DIR__ . '/../..' . '/app/Modules/Payroll/Models/PayrollAdjustment.php',
+        'App\\Modules\\Payroll\\Repositories\\IncentiveRepository' => __DIR__ . '/../..' . '/app/Modules/Payroll/Repositories/IncentiveRepository.php',
         'App\\Modules\\Payroll\\Repositories\\PayrollRepository' => __DIR__ . '/../..' . '/app/Modules/Payroll/Repositories/PayrollRepository.php',
         'App\\Modules\\Sales\\Actions\\CloseMonth' => __DIR__ . '/../..' . '/app/Modules/Sales/Actions/CloseMonth.php',
         'App\\Modules\\Sales\\Actions\\CorrectProduct' => __DIR__ . '/../..' . '/app/Modules/Sales/Actions/CorrectProduct.php',

@@ -4,26 +4,27 @@ namespace App\Modules\Payroll\Repositories;
 
 use App\Modules\Distribution\Models\MedicalRep;
 use App\Modules\Payroll\Models\PayrollAdjustment;
-use App\Modules\Sales\Models\SaleLine;
 use App\Modules\Sales\Support\MonthLock;
 use App\Support\Period;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Pay for a month: base salary + incentive earned on confirmed sales to the rep's customers (split
- * by each customer's share, always 100% now that a customer has one rep) + allowance − deductions.
+ * Pay for a month: base salary + incentive earned on the month's invoices that name the rep (see
+ * IncentiveRepository) + allowance − deductions. Distributors' monthly files do not count.
  */
 class PayrollRepository
 {
+    public function __construct(private readonly IncentiveRepository $incentives) {}
+
     /**
-     * Months that have something to pay: confirmed sales or an adjustment. Newest first.
+     * Months that have something to pay: invoices or an adjustment. Newest first.
      *
      * @return \Illuminate\Support\Collection<int, CarbonImmutable>
      */
     public function months(): \Illuminate\Support\Collection
     {
-        return DB::table('sale_lines')->select('period')->distinct()->pluck('period')
+        return DB::table('invoices')->whereNotNull('medical_rep_id')->select('period')->distinct()->pluck('period')
             ->merge(PayrollAdjustment::query()->select('period')->distinct()->pluck('period'))
             ->map(fn ($p) => CarbonImmutable::parse($p)->startOfMonth())
             ->unique(fn (CarbonImmutable $p) => $p->format('Y-m'))
@@ -38,10 +39,7 @@ class PayrollRepository
             return $this->fromSnapshot($frozen, $repId);
         }
 
-        $incentive = $this->incentiveQuery($period)->when($repId, fn ($q) => $q->where('cmr.medical_rep_id', $repId))
-            ->groupBy('cmr.medical_rep_id')
-            ->selectRaw('cmr.medical_rep_id, SUM(sale_lines.incentive * cmr.share_percent / 100) AS incentive, SUM(sale_lines.value_exfp * cmr.share_percent / 100) AS sales')
-            ->get()->keyBy('medical_rep_id');
+        $incentive = $this->incentives->byRep($period, ['rep' => $repId]);
         $adjust = PayrollAdjustment::whereDate('period', $period->startOfMonth())->get()->keyBy('medical_rep_id');
 
         return MedicalRep::with('territory')->where('is_active', true)->when($repId, fn ($q) => $q->whereKey($repId))->orderBy('name')->get()
@@ -62,30 +60,17 @@ class PayrollRepository
             })->all();
     }
 
-    /** Incentive by customer and product for one rep's payslip. */
+    /** One rep's incentive by who was billed, for the payslip. */
     public function breakdown(CarbonImmutable $period, int $repId): array
     {
         if ($frozen = MonthLock::find($period)?->payroll) {
             return array_map(fn ($line) => (object) $line, $frozen['breakdown'][$repId] ?? []);
         }
 
-        return $this->incentiveQuery($period)->where('cmr.medical_rep_id', $repId)
-            ->join('customers', 'customers.id', '=', 'sale_lines.customer_id')
-            ->groupBy('customers.id', 'customers.name', 'customers.area', 'cmr.share_percent')
-            ->orderByRaw('SUM(sale_lines.incentive) DESC')
-            ->selectRaw('customers.name, customers.area, cmr.share_percent, SUM(sale_lines.units) AS units,
-                SUM(sale_lines.value_exfp * cmr.share_percent / 100) AS sales, SUM(sale_lines.incentive * cmr.share_percent / 100) AS incentive')
-            ->get()->all();
+        return $this->incentives->byAccount($period, $repId);
     }
 
-    private function incentiveQuery(CarbonImmutable $period)
-    {
-        return DB::table('sale_lines')
-            ->join('customer_medical_rep as cmr', 'cmr.customer_id', '=', 'sale_lines.customer_id')
-            ->whereBetween('sale_lines.period', [Period::start($period), Period::end($period)]);
-    }
-
-    /** A rep's own customers with this month's units, sales and incentive at the rep's share. */
+    /** A rep's own customers with this month's units and sales from the distributors' files (statistics only). */
     public function territoryCustomers(CarbonImmutable $period, int $repId)
     {
         return DB::table('customer_medical_rep as cmr')
@@ -94,27 +79,26 @@ class PayrollRepository
             ->leftJoin('sale_lines', fn ($j) => $j->on('sale_lines.customer_id', '=', 'customers.id')
                 ->whereBetween('sale_lines.period', [Period::start($period), Period::end($period)]))
             ->where('cmr.medical_rep_id', $repId)
-            ->groupBy('customers.id', 'customers.name', 'customers.area', 'distributors.name', 'cmr.share_percent')
+            ->groupBy('customers.id', 'customers.name', 'customers.area', 'distributors.name')
             ->orderByRaw('COALESCE(SUM(sale_lines.value_exfp), 0) DESC')
-            ->selectRaw('customers.name, customers.area, distributors.name AS distributor, cmr.share_percent,
+            ->selectRaw('customers.name, customers.area, distributors.name AS distributor,
                 COALESCE(SUM(sale_lines.units), 0) AS units, COALESCE(SUM(sale_lines.bonus_units), 0) AS bonus,
-                COALESCE(SUM(sale_lines.value_exfp * cmr.share_percent / 100), 0) AS sales,
-                COALESCE(SUM(sale_lines.incentive * cmr.share_percent / 100), 0) AS incentive')
+                COALESCE(SUM(sale_lines.value_exfp), 0) AS sales')
             ->get();
     }
 
     /**
-     * Why a month can show no incentive: no confirmed sales at all, or sales whose customers have no rep yet.
-     * @return array{monthSales: float, noRepSales: float, noRepCustomers: int}
+     * Why a month can show no incentive: nothing invoiced yet, or invoices with no medical rep chosen.
+     * @return array{monthSales: float, noRepSales: float, noRepInvoices: int}
      */
     public function coverage(CarbonImmutable $period): array
     {
-        $noRep = SaleLine::whereDate('period', $period)->whereDoesntHave('customer.medicalReps');
+        $none = $this->incentives->unassigned($period);
 
         return [
-            'monthSales' => (float) SaleLine::whereDate('period', $period)->sum('value_exfp'),
-            'noRepSales' => (float) (clone $noRep)->sum('value_exfp'),
-            'noRepCustomers' => (clone $noRep)->distinct()->count('customer_id'),
+            'monthSales' => (float) $this->incentives->total($period)->sales,
+            'noRepSales' => (float) $none->sales,
+            'noRepInvoices' => (int) $none->invoices,
         ];
     }
 

@@ -75,7 +75,7 @@
         @endif
 
         @if ($type === 'incentive')
-            <p class="text-[12px] text-muted">Incentive = sales at Ex-FP × the product’s incentive %, credited to each customer’s medical rep. Rates are copied in when the import is confirmed, so later changes never alter this month.</p>
+            <p class="text-[12px] text-muted">Incentive comes from the company’s own invoices, not the distributors’ files: Ex-FP value × the product’s incentive % on the invoice date, credited to the medical rep chosen on each invoice. Return invoices and credit notes take it back.</p>
         @elseif ($type === 'bonus')
             <p class="text-[12px] text-muted">Where the distributor’s file has a bonus column, its figure is used; otherwise the product’s scheme (for example 10+2) is applied pro rata.</p>
         @elseif ($type === 'taxes')

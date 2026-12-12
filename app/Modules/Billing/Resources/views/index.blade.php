@@ -57,7 +57,7 @@
                     </div>
                 </fieldset>
 
-                <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-[2fr_1fr_1fr]">
+                <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-[2fr_1.2fr_1fr_1fr]">
                     <div class="flex min-w-0 flex-col gap-1.5" data-account-only @if ($isTransfer) hidden @endif>
                         <label for="inv-account" class="label">Bill to</label>
                         <select id="inv-account" name="account" required class="field" data-search @disabled($isTransfer)>
@@ -69,11 +69,22 @@
                             </optgroup>
                             <optgroup label="Direct customers">
                                 @foreach ($directAccounts as $a)
-                                    <option value="{{ $a->key() }}" @selected($chosenAccount === $a->key())>{{ $a->name() }}{{ $a->customer->area ? ' · '.$a->customer->area : '' }}</option>
+                                    <option value="{{ $a->key() }}" @selected($chosenAccount === $a->key()) data-rep="{{ $customerReps[$a->customer->id] ?? '' }}">{{ $a->name() }}{{ $a->customer->area ? ' · '.$a->customer->area : '' }}</option>
                                 @endforeach
                             </optgroup>
                         </select>
                         <span class="text-[12px] text-muted">Not in the list? <a href="{{ route('customers.index', ['add' => 'direct']) }}">Add a direct customer</a>.</span>
+                    </div>
+                    <div class="flex min-w-0 flex-col gap-1.5" data-account-only @if ($isTransfer) hidden @endif>
+                        <label for="inv-rep" class="label">Medical rep</label>
+                        <select id="inv-rep" name="medical_rep" required class="field" data-invoice-rep @disabled($isTransfer)>
+                            <option value="">Choose who earns the incentive…</option>
+                            @foreach ($reps as $r)
+                                <option value="{{ $r->id }}" @selected((string) old('medical_rep') === (string) $r->id)>{{ $r->name }}</option>
+                            @endforeach
+                            <option value="none" @selected(old('medical_rep') === 'none')>No medical rep (no incentive)</option>
+                        </select>
+                        <span class="text-[12px] text-muted">Their incentive comes from this invoice. A direct customer’s own rep is filled in.</span>
                     </div>
                     <div class="flex flex-col gap-1.5">
                         <label for="inv-date" class="label">Date</label>
@@ -151,7 +162,7 @@
                             <td class="whitespace-nowrap text-muted tabular-nums">{{ $inv->issued_on?->format('j M') }}</td>
                             <td class="num font-semibold">{{ $inv->number }}</td>
                             <td>{{ $inv->kind->label() }}</td>
-                            <td>@if ($inv->isTransferOut())<span class="text-muted">No account</span>@if ($inv->note)<span class="block text-[12px] text-muted">{{ $inv->note }}</span>@endif @else{{ $inv->billTo() }}@if ($inv->customer && $inv->distributor->is_direct)<span class="block text-[12px] text-muted">Direct customer</span>@endif @endif</td>
+                            <td>@if ($inv->isTransferOut())<span class="text-muted">No account</span>@if ($inv->note)<span class="block text-[12px] text-muted">{{ $inv->note }}</span>@endif @else{{ $inv->billTo() }}<span class="block text-[12px] text-muted">{{ $inv->customer && $inv->distributor->is_direct ? 'Direct customer · ' : '' }}{{ $inv->medicalRep ? 'MR '.$inv->medicalRep->name : 'No MR' }}</span>@endif</td>
                             <td class="r">{{ fmt_num($inv->total) }}</td>
                             <td><x-chip :tone="$inv->status === InvoiceStatus::Cancelled ? 'mute' : $inv->kind->tone()">{{ $inv->status->label() }}</x-chip></td>
                             <td class="whitespace-nowrap text-right">

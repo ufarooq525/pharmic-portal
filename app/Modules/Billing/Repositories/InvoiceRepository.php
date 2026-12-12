@@ -23,8 +23,7 @@ class InvoiceRepository extends Repository
 
     /**
      * Prices the lines typed on an invoice, at each product's rate on the invoice date: trade price,
-     * sales tax and withholding tax (and, for a direct customer's sale, Ex-FP, cost and incentive, which
-     * the sale lines need). A return invoice's figures are negative: they take money off the account.
+     * sales tax and withholding tax, plus Ex-FP, cost and the medical rep's incentive on the line. A return invoice's figures are negative: they take money off the account.
      *
      * @param  list<array{product_id: int, units: float, bonus: ?float}>  $input
      * @return list<array<string, mixed>>
@@ -52,6 +51,7 @@ class InvoiceRepository extends Repository
                 'withholding_tax_rate' => (float) $rate->withholding_tax_rate, 'withholding_tax' => $wht,
                 'total' => round($value + $st + $wht, 2),
                 'exfp_price' => (float) $rate->exfp_price, 'cost_price' => (float) $rate->cost_price, 'incentive_rate' => (float) $rate->incentive_rate,
+                'incentive' => round($units * $rate->exfp_price * $rate->incentive_rate / 100, 2),
             ];
         }, $input);
     }
@@ -81,7 +81,7 @@ class InvoiceRepository extends Repository
                 'units' => $units, 'bonus' => 0.0, 'rate' => (float) $rate->trade_price, 'value' => $value,
                 'sales_tax_rate' => 0.0, 'sales_tax' => 0.0, 'withholding_tax_rate' => 0.0, 'withholding_tax' => 0.0,
                 'total' => $value,
-                'exfp_price' => (float) $rate->exfp_price, 'cost_price' => (float) $rate->cost_price, 'incentive_rate' => 0.0,
+                'exfp_price' => (float) $rate->exfp_price, 'cost_price' => (float) $rate->cost_price, 'incentive_rate' => 0.0, 'incentive' => 0.0,
             ];
         }, $input);
     }
@@ -98,7 +98,7 @@ class InvoiceRepository extends Repository
     public function forMonth(CarbonImmutable $period, ?array $distributorIds, int $perPage = 25, ?Account $account = null): LengthAwarePaginator
     {
         return $this->paginate($perPage, fn ($q) => $this->scopeToDistributors(
-            $q->with(['distributor:id,name,city,is_direct', 'customer:id,name,area'])
+            $q->with(['distributor:id,name,city,is_direct', 'customer:id,name,area', 'medicalRep:id,name'])
                 ->when($account, fn ($w) => $account->invoices($w))
                 ->whereBetween('period', [Period::start($period), Period::end($period)])->orderByDesc('issued_on')->orderByDesc('id'),
             $distributorIds,

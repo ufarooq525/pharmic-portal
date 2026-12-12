@@ -11,6 +11,7 @@ use App\Modules\Sales\Models\SaleLine;
 use App\Support\Period;
 use App\Modules\Billing\Repositories\InvoiceRepository;
 use App\Modules\Ledger\Repositories\LedgerRepository;
+use App\Modules\Payroll\Repositories\IncentiveRepository;
 use App\Modules\Payroll\Repositories\PayrollRepository;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Cache;
@@ -32,6 +33,7 @@ class DashboardRepository
         private readonly LedgerRepository $ledger,
         private readonly InvoiceRepository $invoices,
         private readonly PayrollRepository $payroll,
+        private readonly IncentiveRepository $incentives,
     ) {}
 
     /**
@@ -78,8 +80,8 @@ class DashboardRepository
         $this->scope = $scope;
         $this->filters = array_merge($this->filters, array_intersect_key($filters, $this->filters));
 
-        // Cached per month, scope and filters; any upload, confirm or stock change (new or edited) produces a new key.
-        $stamp = implode('|', [Import::max('updated_at'), json_encode(DB::table('stock_movements')->selectRaw('MAX(id) AS id, MAX(updated_at) AS at')->first()), DB::table('customer_medical_rep')->max('updated_at'), json_encode($scope), json_encode($this->filters)]);
+        // Cached per month, scope and filters; any upload, confirm, invoice or stock change (new or edited) produces a new key.
+        $stamp = implode('|', [Import::max('updated_at'), json_encode(DB::table('invoices')->selectRaw('MAX(id) AS id, MAX(updated_at) AS at')->first()), json_encode(DB::table('stock_movements')->selectRaw('MAX(id) AS id, MAX(updated_at) AS at')->first()), DB::table('customer_medical_rep')->max('updated_at'), json_encode($scope), json_encode($this->filters)]);
 
         return Cache::remember('dashboard:'.$period->format('Y-m').':'.md5($stamp), now()->addMinutes(10), fn () => $this->build($period));
     }
@@ -132,9 +134,10 @@ class DashboardRepository
             COALESCE(SUM(value_exfp - units * cost_price), 0) AS gross_profit,
             COALESCE(SUM(bonus_units * cost_price), 0) AS bonus_cost,
             COALESCE(SUM(sales_tax), 0) AS sales_tax, COALESCE(SUM(withholding_tax), 0) AS withholding_tax,
-            COALESCE(SUM(incentive), 0) AS incentive, COUNT(DISTINCT customer_id) AS customers')->first();
+            COUNT(DISTINCT customer_id) AS customers')->first();
 
-        return array_map('floatval', (array) $row);
+        // Incentive is earned on the company's own invoices, not on the distributors' files.
+        return array_map('floatval', (array) $row) + ['incentive' => (float) $this->incentives->total($period, $this->incentiveFilters())->incentive];
     }
 
     /** One row per distributor: has this month's file arrived, and where is it in the flow. */
@@ -185,9 +188,9 @@ class DashboardRepository
                 'cta' => 'Upload', 'tone' => 'mute', 'url' => route('imports.index', $q)];
         }
 
-        $noRep = $this->sales()->whereDate('period', $period)->whereDoesntHave('customer.medicalReps')->distinct()->count('customer_id');
+        $noRep = (int) $this->incentives->unassigned($period, $this->incentiveFilters())->invoices;
         if ($noRep) {
-            $actions[] = ['what' => 'Customers without a rep', 'detail' => "{$noRep} customers bought in {$month}; their incentive is on hold", 'cta' => 'Assign reps', 'tone' => 'warn', 'url' => route('customers.index', $q + ['status' => 'needs_rep'])];
+            $actions[] = ['what' => 'Invoices without a medical rep', 'detail' => "{$noRep} {$month} ".str('invoice')->plural($noRep).' earn no one incentive', 'cta' => 'Invoices', 'tone' => 'warn', 'url' => route('invoices.index', $q)];
         }
 
         foreach (array_filter($this->stockCover($period), fn ($s) => $s['level'] !== 'ok') as $s) {
@@ -223,22 +226,21 @@ class DashboardRepository
             ->map(fn ($r) => ['label' => $r->name, 'value' => (float) $r->value, 'display' => fmt_rs($r->value), 'sub' => fmt_num($r->units).' units · '.$r->customers.' customers'])->all();
     }
 
-    /** Sales and incentive credited to each rep, split by the customer's share. */
+    /** Sales invoiced and incentive earned by each rep, from the month's invoices. */
     private function byRep(CarbonImmutable $period): array
     {
-        $rows = DB::table('sale_lines as s')
-            ->join('customer_medical_rep as cr', 'cr.customer_id', '=', 's.customer_id')
-            ->join('medical_reps as m', 'm.id', '=', 'cr.medical_rep_id')
-            ->join('territories as t', 't.id', '=', 'm.territory_id')
-            ->whereDate('s.period', $period)
-            ->when($this->scope, fn ($q, $ids) => $q->whereIn('s.distributor_id', $ids))
-            ->selectRaw('m.name, t.name AS territory, SUM(s.value_exfp * cr.share_percent / 100) AS value, SUM(s.incentive * cr.share_percent / 100) AS incentive')
-            ->groupBy('m.id', 'm.name', 't.name')->orderByDesc('value')->get()
-            ->map(fn ($r) => ['name' => $r->name, 'territory' => $r->territory, 'value' => (float) $r->value, 'incentive' => (float) $r->incentive])->all();
+        $byRep = $this->incentives->byRep($period, $this->incentiveFilters());
+        $rows = \App\Modules\Distribution\Models\MedicalRep::with('territory:id,name')->findMany($byRep->keys())
+            ->map(fn ($m) => ['name' => $m->name, 'territory' => $m->territory->name, 'value' => (float) $byRep[$m->id]->sales, 'incentive' => (float) $byRep[$m->id]->incentive])
+            ->sortByDesc('value')->values()->all();
 
-        $waiting = (float) $this->sales()->whereDate('period', $period)->whereDoesntHave('customer.medicalReps')->sum('incentive');
+        return ['rows' => $rows, 'waiting' => (float) $this->incentives->unassigned($period, $this->incentiveFilters())->incentive];
+    }
 
-        return ['rows' => $rows, 'waiting' => $waiting];
+    /** The dashboard's scope and filters, for the invoice-based incentive. */
+    private function incentiveFilters(): array
+    {
+        return ['scope' => $this->scope] + $this->filters;
     }
 
     private function byProduct(CarbonImmutable $period): array

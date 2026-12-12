@@ -153,6 +153,7 @@ return array(
     'App\\Modules\\Payroll\\Http\\Controllers\\Web\\PayrollController' => $baseDir . '/app/Modules/Payroll/Http/Controllers/Web/PayrollController.php',
     'App\\Modules\\Payroll\\Http\\Requests\\AdjustPayrollRequest' => $baseDir . '/app/Modules/Payroll/Http/Requests/AdjustPayrollRequest.php',
     'App\\Modules\\Payroll\\Models\\PayrollAdjustment' => $baseDir . '/app/Modules/Payroll/Models/PayrollAdjustment.php',
+    'App\\Modules\\Payroll\\Repositories\\IncentiveRepository' => $baseDir . '/app/Modules/Payroll/Repositories/IncentiveRepository.php',
     'App\\Modules\\Payroll\\Repositories\\PayrollRepository' => $baseDir . '/app/Modules/Payroll/Repositories/PayrollRepository.php',
     'App\\Modules\\Sales\\Actions\\CloseMonth' => $baseDir . '/app/Modules/Sales/Actions/CloseMonth.php',
     'App\\Modules\\Sales\\Actions\\CorrectProduct' => $baseDir . '/app/Modules/Sales/Actions/CorrectProduct.php',

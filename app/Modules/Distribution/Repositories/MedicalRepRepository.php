@@ -26,6 +26,18 @@ class MedicalRepRepository extends Repository
         return Territory::orderBy('name')->get(['id', 'name']);
     }
 
+    /** Active reps for a picker: id and name. */
+    public function active(): Collection
+    {
+        return $this->query()->where('is_active', true)->orderBy('name')->get(['id', 'name']);
+    }
+
+    /** customer id => that customer's medical rep, for the customers given. @param list<int> $customerIds */
+    public function repOfCustomers(array $customerIds): BaseCollection
+    {
+        return DB::table('customer_medical_rep')->whereIn('customer_id', $customerIds)->pluck('medical_rep_id', 'customer_id');
+    }
+
     /** rep id => number of customers linked, in one grouped query. */
     public function customerCounts(): BaseCollection
     {

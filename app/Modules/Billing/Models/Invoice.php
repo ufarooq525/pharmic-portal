@@ -39,6 +39,12 @@ class Invoice extends Model
         return $this->belongsTo(Customer::class);
     }
 
+    /** The medical rep whose incentive this invoice counts for (none for a transfer out). */
+    public function medicalRep(): BelongsTo
+    {
+        return $this->belongsTo(\App\Modules\Distribution\Models\MedicalRep::class);
+    }
+
     public function issuedBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'issued_by');
