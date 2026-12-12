@@ -130,7 +130,7 @@
                 {{-- The checks that pass, so the card says what is already fine (not just what is not) --}}
                 @php($passing = array_filter([
                     $open === 0 ? 'Every distributor’s file is confirmed' : null,
-                    ! collect($actions)->contains('cta', 'Assign reps') ? 'Every customer who bought has a medical rep' : null,
+                    ! collect($actions)->contains('what', 'Invoices without a medical rep') ? 'Every invoice names a medical rep' : null,
                     ! collect($actions)->contains('cta', 'Inventory') ? 'Every product is above its reorder level' : null,
                 ]))
                 @if ($passing)
