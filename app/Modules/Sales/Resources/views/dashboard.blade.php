@@ -402,7 +402,7 @@
                 </ul>
                 <p class="m-0 text-[12px] text-muted">The six products with the least stock left. The bar shows months of cover, full at six months.</p>
             @else
-                <x-empty-state icon="warehouse" title="No stock recorded yet" action="Inventory" :href="route('inventory.index', $q)">Post a stock receipt to start tracking cover.</x-empty-state>
+                <x-empty-state icon="warehouse" title="No stock recorded yet" action="Inventory" :href="route('inventory.index', $q)">Receive stock to start tracking cover.</x-empty-state>
             @endif
         </section>
     </div>
