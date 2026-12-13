@@ -56,9 +56,14 @@ class CustomerPageController
             'product' => $request->integer('product') ?: null,
             'rep' => $request->integer('rep') ?: null,
         ];
+        $period = Period::fromRequest($request);
         $base = $this->customers->base($request->user()->visibleDistributorIds(), $filters['distributor'], trim((string) $request->query('q')), $filters['rep']);
+        // A product filter narrows the list to the customers who bought that product in the month.
+        if ($filters['product']) {
+            $base->whereHas('saleLines', fn ($q) => $q->where('product_id', $filters['product'])->whereDate('period', $period));
+        }
 
-        return [Period::fromRequest($request), CustomerFilter::tryFrom((string) $request->query('status')) ?? CustomerFilter::All, $base, $filters];
+        return [$period, CustomerFilter::tryFrom((string) $request->query('status')) ?? CustomerFilter::All, $base, $filters];
     }
 
     public function index(Request $request): View

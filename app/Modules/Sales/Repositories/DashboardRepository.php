@@ -216,7 +216,7 @@ class DashboardRepository
         // Stock: one row for every product that needs reordering, with their names under it.
         $low = collect($this->stockCover($period))->where('level', '!=', 'ok');
         if ($low->isNotEmpty()) {
-            $actions[] = ['what' => $low->count().' '.str('product')->plural($low->count()).' need reordering',
+            $actions[] = ['what' => $low->count().' '.($low->count() === 1 ? 'product needs' : 'products need').' reordering',
                 'detail' => $low->map(fn ($s) => $s['name'].($s['level'] === 'out' ? ' (out of stock)' : ' ('.fmt_num($s['closing']).' left)'))->join(', '),
                 'cta' => 'Inventory', 'tone' => $low->contains('level', 'out') ? 'bad' : 'warn', 'url' => route('inventory.index', $q)];
         }

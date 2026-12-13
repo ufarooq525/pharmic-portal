@@ -83,14 +83,14 @@
             <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2.5"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>
             <span class="sr-only">Working month {{ $period->format('F Y') }}</span>
         </a>
-        <form method="get" action="{{ url()->current() }}" data-swap="period-form" class="sb-label mx-1 flex items-center gap-1.5 rounded-[14px] bg-soft py-1 pl-3 pr-1.5 text-[13px] font-bold text-softfg">
+        <form method="get" action="{{ url()->current() }}" data-swap="period-form" class="sb-label mx-1 flex flex-col gap-0 rounded-[14px] bg-soft pt-1.5 pb-0.5 pl-3 pr-1.5 text-[13px] font-bold text-softfg">
             @foreach (request()->except(['period', 'page']) as $key => $value)
                 @if (is_string($value))
                     <input type="hidden" name="{{ $key }}" value="{{ $value }}">
                 @endif
             @endforeach
-            <label for="period" class="whitespace-nowrap">Working month</label>
-            <input id="period" name="period" type="month" value="{{ $period->format('Y-m') }}" class="min-h-9 w-full min-w-0 cursor-pointer rounded-[10px] border-0 bg-transparent px-1.5 font-bold text-softfg" data-autosubmit>
+            <label for="period" class="whitespace-nowrap text-[11px] font-extrabold uppercase tracking-[.06em]">Working month</label>
+            <input id="period" name="period" type="month" value="{{ $period->format('Y-m') }}" class="-ml-1.5 min-h-9 w-full min-w-0 cursor-pointer rounded-[10px] border-0 bg-transparent px-1.5 text-[14px] font-bold text-softfg" data-autosubmit>
             <noscript><button class="btn btn-sm">Go</button></noscript>
         </form>
 
