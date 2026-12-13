@@ -111,7 +111,7 @@
                     <template id="invoice-line-template">@include('billing::_line-input', ['i' => '__i__', 'line' => [], 'noBonus' => $isTransfer])</template>
                     <button type="button" class="btn btn-sm self-start" data-add-row="#invoice-lines" data-template="#invoice-line-template"><x-icon name="plus" :size="15" /> Add line</button>
                     <p class="m-0 text-[12px] text-muted" data-account-only @if ($isTransfer) hidden @endif><b>Bonus:</b> any product can go as bonus. For a bonus item on its own, leave Units at 0 and enter the Bonus quantity. Bonus goes out free (Rs 0) unless you enter a Bonus price per unit. Bonus units always leave stock.</p>
-                    <span class="text-[12px] text-muted" data-account-only @if ($isTransfer) hidden @endif>Prices, sales tax and withholding tax come from each product’s rate on the invoice date. Bonus units leave stock at no charge.</span>
+                    <span class="text-[12px] text-muted" data-account-only @if ($isTransfer) hidden @endif>Prices, sales tax and withholding tax come from each product’s rate on the invoice date.</span>
                     <span class="text-[12px] text-muted" data-transfer-only @unless ($isTransfer) hidden @endunless>Valued at each product’s trade price on the date, with no sales tax or withholding tax. No account or ledger is charged.</span>
                 </div>
 
