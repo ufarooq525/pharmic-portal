@@ -98,6 +98,21 @@ class InvoiceRepository extends Repository
     }
 
     /** Invoices, return invoices and credit notes of a month, newest first; optionally one account's. */
+    /**
+     * The medical rep on each distributor's latest invoice (distributor id => rep id), so a new invoice to
+     * that distributor starts with the same rep. A suggestion only: the form can change it.
+     *
+     * @return array<int, int>
+     */
+    public function lastRepByDistributor(?array $distributorIds): array
+    {
+        $latest = Invoice::query()->where('kind', 'invoice')->whereNull('customer_id')->whereNotNull('medical_rep_id')
+            ->when($distributorIds !== null, fn ($q) => $q->whereIn('distributor_id', $distributorIds))
+            ->selectRaw('distributor_id, MAX(id) AS id')->groupBy('distributor_id');
+
+        return Invoice::query()->joinSub($latest, 'l', 'l.id', '=', 'invoices.id')->pluck('invoices.medical_rep_id', 'invoices.distributor_id')->map(fn ($v) => (int) $v)->all();
+    }
+
     public function forMonth(CarbonImmutable $period, ?array $distributorIds, int $perPage = 25, ?Account $account = null): LengthAwarePaginator
     {
         return $this->paginate($perPage, fn ($q) => $this->scopeToDistributors(

@@ -5,6 +5,8 @@
  */
 
 import './searchable-select.js';
+import './date-fields.js';
+import './inline-validation.js';
 
 const THEME_KEY = 'pharmic-theme';
 
@@ -490,6 +492,8 @@ function openDrawer(section, title) {
     // Fields in a table row belong to the row's form through form="…": keep them pointing at the renamed form.
     copy.querySelectorAll('[form]').forEach((el) => el.setAttribute('form', 'dw-' + el.getAttribute('form')));
     const heading = copy.querySelector('h2, .card-title');
+    // Short forms (a payment, closing a month) open in a narrow drawer: data-drawer-size="narrow".
+    if (section.dataset.drawerSize) drawer.dataset.size = section.dataset.drawerSize; else delete drawer.dataset.size;
     showDrawer(title || heading?.textContent.trim() || '');
     heading?.remove();
     drawerBody.removeAttribute('aria-busy');
@@ -547,6 +551,13 @@ function swapPage(doc, url, afterApply, animate = true) {
         doc.querySelectorAll('[data-swap]').forEach((el) => document.querySelector(`[data-swap="${el.dataset.swap}"]`)?.replaceWith(el));
         document.title = doc.title;
         main.querySelectorAll('form[data-upload]').forEach(setupUpload);
+        applyStatementDetails(main);
+        if (savedMark) {
+            main.querySelector(`[data-saved-mark="${CSS.escape(savedMark)}"]`)?.insertAdjacentHTML('beforeend', '<span class="saved-tick" role="status">✓ Saved</span>');
+            savedMark = null;
+        }
+        const strip = main.querySelector('[data-invoice-total]');
+        if (strip) invoiceTotal(strip.closest('form'));
         afterApply?.(main);
         // The focused button or link may have been replaced; keep keyboard users on the page.
         if (!document.activeElement || document.activeElement === document.body || !document.activeElement.isConnected) {
@@ -686,6 +697,7 @@ drawer?.addEventListener('submit', (event) => {
     backgroundSubmit(event.target, true);
 });
 
+let savedMark = null;
 async function backgroundSubmit(form, inDrawer = false) {
     form.querySelectorAll('.field-error, [data-form-problem]').forEach((el) => el.remove());
     form.querySelectorAll('[aria-invalid]').forEach((el) => el.removeAttribute('aria-invalid'));
@@ -732,6 +744,8 @@ async function backgroundSubmit(form, inDrawer = false) {
 
         if (inDrawer) closeDrawer({ force: true });
         hideLoader();
+        // A row that saved on its own (e.g. a customer's rep) shows a tick once the page refreshes (M7).
+        savedMark = form.dataset.savedMark || null;
         // A save that lands on another page (discard a file → the imports list) is a new history entry.
         // Staying on the same page (issue an invoice, link a name): update in place, no fade.
         const next = new URL(response.url);
@@ -1142,8 +1156,9 @@ document.addEventListener('change', (event) => {
     const account = event.target;
     if (account?.name !== 'account' || !account.form) return;
     const rep = account.form.querySelector('[data-invoice-rep]');
+    // A direct customer's own rep, or the rep on the distributor's last invoice (it can still be changed).
     const own = account.selectedOptions?.[0]?.dataset.rep;
-    if (rep && own) rep.value = own;
+    if (rep && own) { rep.tomselect ? rep.tomselect.setValue(own, true) : (rep.value = own); rep.dispatchEvent(new Event('change', { bubbles: true })); }
 });
 document.addEventListener('change', (event) => {
     const radio = event.target.closest?.('input[data-kind-label]');
@@ -1158,3 +1173,137 @@ document.addEventListener('change', (event) => {
         box?.classList.toggle('border-field-line', !r.checked);
     });
 });
+
+// Print / Export menus: close when clicking elsewhere or pressing Escape.
+document.addEventListener('click', (event) => {
+    document.querySelectorAll('details.menu[open]').forEach((menu) => { if (!menu.contains(event.target)) menu.open = false; });
+});
+document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape') document.querySelectorAll('details.menu[open]').forEach((menu) => { menu.open = false; });
+});
+
+// A live search over a list (Ledger accounts): hides the items whose text doesn't match.
+document.addEventListener('input', (event) => {
+    const input = event.target.closest?.('[data-filter-list]');
+    if (!input) return;
+    const list = document.querySelector(input.dataset.filterList);
+    if (!list) return;
+    const term = input.value.trim().toLowerCase();
+    let shown = 0;
+    list.querySelectorAll('[data-filter-item]').forEach((item) => {
+        const match = !term || item.textContent.toLowerCase().includes(term);
+        item.hidden = !match;
+        if (match) shown += 1;
+    });
+    const empty = list.parentElement.querySelector('[data-filter-empty]');
+    if (empty) empty.hidden = shown > 0;
+});
+
+// The Ledger Period control: a choice applies at once; Custom shows From and To, which apply when changed.
+document.addEventListener('change', (event) => {
+    const form = event.target.closest?.('[data-period-form]');
+    if (!form) return;
+    const custom = form.querySelector('[data-period-custom]');
+    if (event.target.matches('[data-period-choice]')) {
+        const isCustom = event.target.value === 'custom';
+        custom.hidden = !isCustom;
+        custom.querySelectorAll('input').forEach((input) => { input.disabled = !isCustom; });
+        if (isCustom) { custom.querySelector('input')?.focus(); return; }
+    } else if (!custom?.contains(event.target)) {
+        return;
+    }
+    form.requestSubmit();
+});
+
+
+// Record payment or claim: what the account will owe once this amount is recorded, as it is typed.
+document.addEventListener('input', (event) => {
+    const input = event.target.closest?.('[data-reduces-balance]');
+    if (!input) return;
+    const box = input.form?.querySelector('[data-balance]');
+    const out = box?.querySelector('[data-after]');
+    if (!out) return;
+    const amount = parseFloat(input.value);
+    if (!amount) { out.textContent = ''; return; }
+    const after = parseFloat(box.dataset.balance) - amount;
+    out.textContent = `After this: Rs ${Math.abs(after).toLocaleString('en-US', { maximumFractionDigits: 0 })} ${after < 0 ? 'Cr (paid in advance)' : 'Dr'}`;
+});
+
+
+// New invoice: the next line appears once the last line has a product, so the form starts with one (M2).
+document.addEventListener('change', (event) => {
+    const select = event.target.closest?.('#invoice-lines select');
+    if (!select?.value) return;
+    const body = select.closest('#invoice-lines');
+    const last = body.querySelector('[data-row]:last-of-type');
+    if (!last?.contains(select)) return;
+    const add = body.closest('form')?.querySelector('[data-add-row="#invoice-lines"]');
+    if (!add) return;
+    const keep = document.activeElement;
+    add.click();
+    // Stay on the line being filled: Units is next, not the new empty line.
+    (select.closest('[data-row]').querySelector('input[name$="[units]"]') ?? keep)?.focus();
+});
+
+// New invoice: a live strip of lines, units and value at trade price, before taxes (M2).
+function invoiceTotal(form) {
+    const strip = form?.querySelector('[data-invoice-total]');
+    if (!strip) return;
+    let lines = 0, units = 0, bonus = 0, value = 0;
+    form.querySelectorAll('#invoice-lines [data-row]').forEach((row) => {
+        const option = row.querySelector('select')?.selectedOptions?.[0];
+        if (!option?.value) return;
+        const u = parseFloat(row.querySelector('input[name$="[units]"]')?.value) || 0;
+        const b = parseFloat(row.querySelector('input[name$="[bonus]"]')?.value) || 0;
+        const bp = parseFloat(row.querySelector('input[name$="[bonus_price]"]')?.value) || 0;
+        if (!u && !b) return;
+        lines += 1; units += u; bonus += b;
+        value += u * (parseFloat(option.dataset.tp) || 0) + b * bp;
+    });
+    strip.hidden = lines === 0;
+    const n = (x) => x.toLocaleString('en-US', { maximumFractionDigits: 0 });
+    strip.innerHTML = `${lines} ${lines === 1 ? 'line' : 'lines'} · ${n(units)} units${bonus ? ` + ${n(bonus)} bonus` : ''} · <b>Rs ${n(value)}</b> <span class="text-muted">at trade price, before taxes</span>`;
+}
+document.addEventListener('input', (event) => { if (event.target.closest?.('#invoice-lines')) invoiceTotal(event.target.form ?? event.target.closest('form')); });
+document.addEventListener('change', (event) => { if (event.target.closest?.('#invoice-lines')) invoiceTotal(event.target.form ?? event.target.closest('form')); });
+document.addEventListener('click', (event) => { if (event.target.closest?.('[data-remove-row]')) setTimeout(() => invoiceTotal(document.querySelector('[data-invoice-total]')?.closest('form')), 0); });
+const firstStrip = document.querySelector('[data-invoice-total]');
+if (firstStrip) invoiceTotal(firstStrip.closest('form'));
+
+
+// Distributor customers: tick every customer that matches the filters, not just this page (M7).
+document.addEventListener('click', (event) => {
+    const button = event.target.closest?.('[data-select-matching]');
+    if (!button) return;
+    const form = document.getElementById(button.dataset.selectMatching);
+    if (!form) return;
+    form.querySelectorAll('input[data-matching]').forEach((i) => i.remove());
+    JSON.parse(button.dataset.ids || '[]').forEach((id) => {
+        if (document.querySelector(`input[name="customers[]"][value="${id}"][form="${form.id}"]`)) return;
+        form.append(Object.assign(document.createElement('input'), { type: 'hidden', name: 'customers[]', value: id }));
+        form.lastElementChild.dataset.matching = '';
+    });
+    document.querySelectorAll(`input[name="customers[]"][form="${form.id}"]`).forEach((box) => { box.checked = true; box.dispatchEvent(new Event('change', { bubbles: true })); });
+    const count = form.querySelector('[data-selected-count]');
+    if (count) count.textContent = `All ${button.dataset.total} matching ticked`;
+    form.querySelector('[data-needs-selection]')?.removeAttribute('disabled');
+    button.hidden = true;
+});
+
+
+// Ledger statement: "Show details" brings back the full narration; remembered on this device.
+function applyStatementDetails(root = document) {
+    const box = root.querySelector?.('[data-stmt-details]');
+    if (!box) return;
+    let on = false;
+    try { on = localStorage.getItem('pharmic-stmt-details') === '1'; } catch (e) { /* storage blocked: default compact */ }
+    box.checked = on;
+    box.closest('[data-stmt]')?.classList.toggle('stmt-compact', !on);
+}
+document.addEventListener('change', (event) => {
+    const box = event.target.closest?.('[data-stmt-details]');
+    if (!box) return;
+    try { localStorage.setItem('pharmic-stmt-details', box.checked ? '1' : '0'); } catch (e) { /* not kept */ }
+    box.closest('[data-stmt]')?.classList.toggle('stmt-compact', !box.checked);
+});
+applyStatementDetails();

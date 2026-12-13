@@ -29,17 +29,18 @@ class LedgerPageController
         $current = Account::fromKey($request->query('account'), $allowed) ?? $list->first();
         $period = Period::fromRequest($request);
         $year = $this->year($request);
-        $range = $this->range($request);
+        [$range, $preset] = $this->choice($request);
 
         return view('ledger::index', [
             'period' => $period,
-            'month' => $this->ledger->month($period, $allowed),
             'accounts' => $list,
             'balances' => $balances,
             'lastPaid' => $this->ledger->lastPaid(),
             'current' => $current,
             'year' => $year,
             'range' => $range,
+            'preset' => $preset,
+            'presets' => self::PRESETS,
             'statement' => $current ? $this->ledger->statement($current, $range) : null,
             'canRecord' => $request->user()->can('ledger.record'),
             'canRemove' => $request->user()->can('ledger.remove'),
@@ -86,10 +87,31 @@ class LedgerPageController
             ['Account', 'City / area', 'Opening', 'Invoiced '.$period->format('M Y').' (less returns)', 'Total due', 'Received '.$period->format('M Y'), 'Balance at '.$period->endOfMonth()->format('j M Y')], $rows);
     }
 
-    /** A from–to range when one is picked, otherwise the chosen year. */
+    /** The one Period control on the statement; "Custom" shows the From and To dates. */
+    public const PRESETS = ['month' => 'This month', 'last' => 'Last month', 'year' => 'This year', 'custom' => 'Custom'];
+
     private function range(Request $request): StatementRange
     {
-        return StatementRange::fromRequest($request) ?? StatementRange::year($this->year($request));
+        return $this->choice($request)[0];
+    }
+
+    /**
+     * The statement's dates and which Period choice they are. Months are relative to the working month,
+     * which is also the default; ?year= still opens a whole year (older links), ?from=&to= a custom range.
+     *
+     * @return array{0: StatementRange, 1: string}
+     */
+    private function choice(Request $request): array
+    {
+        $working = Period::fromRequest($request);
+        $custom = StatementRange::fromRequest($request);
+
+        return match (true) {
+            $custom !== null => [$custom, 'custom'],
+            $request->query('range') === 'year' || $request->filled('year') => [StatementRange::year($this->year($request)), 'year'],
+            $request->query('range') === 'last' => [StatementRange::month($working->subMonth()), 'last'],
+            default => [StatementRange::month($working), 'month'],
+        };
     }
 
     private function year(Request $request): int

@@ -7,7 +7,7 @@
         <x-kpi label="Invoiced (Ex-FP)" :value="fmt_rs($pay['sales'] ?? 0)" note="invoices naming you" />
         <x-kpi label="Incentive" :value="fmt_rs($pay['incentive'] ?? 0)" note="on those invoices" />
         <x-kpi label="Customer sales (Ex-FP)" :value="fmt_rs($customers->sum('sales'))" :note="$customers->where('units', '>', 0)->count().' customers bought · from files'" />
-        <x-kpi label="Net pay" :value="fmt_rs($pay['net'] ?? 0)" note="base + incentive" />
+        <x-kpi label="Net pay" :value="(float) ($pay['base'] ?? 0) ? fmt_rs($pay['net'] ?? 0) : 'Not set up'" :note="(float) ($pay['base'] ?? 0) ? 'base + incentive' : 'base salary not set yet'" />
     </div>
 
     <section class="card" aria-labelledby="my-h">
@@ -19,7 +19,7 @@
                     <tbody>
                     @foreach ($customersPage = \App\Support\Paginate::collection($customers, 25) as $c)
                         <tr>
-                            <td><span class="block font-semibold">{{ $c->name }}</span><span class="text-[12px] text-muted">{{ $c->area ?: 'No area' }}</span></td>
+                            <td><span class="block font-semibold">{{ $c->name }}</span><span class="text-[13px] text-muted">{{ $c->area ?: 'No area' }}</span></td>
                             <td>{{ $c->distributor }}</td>
                             <td class="r">{{ fmt_num($c->units) }}</td>
                             <td class="r">{{ fmt_num($c->bonus) }}</td>

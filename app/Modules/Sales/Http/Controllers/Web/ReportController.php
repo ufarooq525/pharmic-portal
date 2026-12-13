@@ -39,12 +39,6 @@ class ReportController
         ]);
     }
 
-    /** Customer-wise sales from the distributors' files, on its own page under Distributor data. */
-    public function customerWise(ReportRequest $request, DistributorRepository $distributors, ProductRepository $products, MedicalRepRepository $reps): View
-    {
-        return $this->show($request, $distributors, $products, $reps, ReportType::Customers->value);
-    }
-
     /** Same report as a CSV that opens straight in Excel. */
     public function export(ReportRequest $request, string $type): StreamedResponse
     {

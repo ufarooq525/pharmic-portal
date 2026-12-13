@@ -20,7 +20,7 @@
                 @php([$label, $tone] = $import ? [$import->status->label(), $import->status->tone()] : ['Not received', 'mute'])
                 <a href="{{ route('imports.index', $q + ['distributor' => $d->id]) }}" @if ($current?->id === $d->id) aria-current="page" @endif
                    class="flex min-h-14 items-center justify-between gap-2.5 rounded-[14px] border-2 px-3 py-2.5 text-ink no-underline {{ $current?->id === $d->id ? 'border-accent bg-soft' : 'border-transparent hover:bg-sunk' }}">
-                    <span class="flex min-w-0 flex-col"><b class="font-bold">{{ $d->name }}</b><span class="text-[12px] text-muted">{{ $d->city }}</span></span>
+                    <span class="flex min-w-0 flex-col"><b class="font-bold">{{ $d->name }}</b><span class="text-[13px] text-muted">{{ $d->city }}</span></span>
                     <x-chip :tone="$tone" class="whitespace-nowrap">{{ $label }}</x-chip>
                 </a>
             @endforeach
@@ -29,10 +29,10 @@
         @if ($recent->isNotEmpty())
             {{-- Last files uploaded, any month --}}
             <section class="flex flex-col gap-1 rounded-[20px] bg-surface p-2.5 shadow-[var(--sky-shadow)]" aria-labelledby="recent-h">
-                <h2 id="recent-h" class="m-0 px-3 pt-1.5 pb-1 text-[12px] font-extrabold tracking-[0.06em] text-muted uppercase">Recent files</h2>
+                <h2 id="recent-h" class="m-0 px-3 pt-1.5 pb-1 text-[13px] font-extrabold tracking-[0.06em] text-muted uppercase">Recent files</h2>
                 @foreach ($recent as $r)
                     <a href="{{ route('imports.show', $r) }}" class="flex items-center justify-between gap-2.5 rounded-[12px] px-3 py-2 text-ink no-underline hover:bg-sunk">
-                        <span class="flex min-w-0 flex-col"><b class="truncate text-[13.5px]">{{ $r->distributor->name }}</b><span class="text-[12px] text-muted">{{ $r->period->format('M Y') }} · uploaded {{ $r->created_at->format('j M') }}</span></span>
+                        <span class="flex min-w-0 flex-col"><b class="truncate text-[13.5px]">{{ $r->distributor->name }}</b><span class="text-[13px] text-muted">{{ $r->period->format('M Y') }} · uploaded {{ $r->created_at->format('j M') }}</span></span>
                         <x-chip :tone="$r->status->tone()" class="whitespace-nowrap">{{ $r->status->label() }}</x-chip>
                     </a>
                 @endforeach
@@ -54,16 +54,16 @@
                         <a href="{{ route('imports.show', $currentImport) }}" class="btn btn-primary">{{ $currentImport->status === $confirmed ? 'Open the customer-wise data' : 'Review and confirm' }}</a>
                         <a href="{{ route('imports.file', $currentImport) }}" class="btn">Open the PDF</a>
                         @if ($currentImport->status === $confirmed && auth()->user()->can('imports.revert'))
-                            <form method="post" data-ajax action="{{ route('imports.reverse', $currentImport) }}" data-confirm="Revert {{ possessive($current->name) }} {{ $period->format('F') }} import and remove the file? Its sales come out of the reports. Invoices, stock and incentive are not affected.">
+                            <form method="post" data-ajax class="action-apart" action="{{ route('imports.reverse', $currentImport) }}" data-confirm="Revert {{ possessive($current->name) }} {{ $period->format('F') }} import and remove the file? Its sales come out of the reports. Invoices, stock and incentive are not affected.">
                                 @csrf
                                 <input type="hidden" name="remove_file" value="1">
-                                <button class="btn border-transparent bg-bad-soft text-bad" data-busy-label="Reverting…">Revert and remove</button>
+                                <button class="btn btn-destructive" data-busy-label="Reverting…">Revert and remove</button>
                             </form>
                         @elseif ($currentImport->status !== $confirmed && $canUpload)
-                            <form method="post" data-ajax action="{{ route('imports.discard', $currentImport) }}" data-confirm="Discard this file? Nothing has been posted from it.">
+                            <form method="post" data-ajax class="action-apart" action="{{ route('imports.discard', $currentImport) }}" data-confirm="Discard this file? Nothing has been posted from it.">
                                 @csrf
                                 @method('delete')
-                                <button class="btn" data-busy-label="Discarding…">Discard</button>
+                                <button class="btn btn-destructive" data-busy-label="Discarding…">Discard</button>
                             </form>
                         @endif
                     </div>
@@ -83,20 +83,13 @@
                 <form id="upload" method="post" action="{{ route('imports.store') }}" enctype="multipart/form-data" class="flex flex-col gap-4" data-upload>
                     @csrf
                     <input type="hidden" name="distributor_id" value="{{ $current->id }}">
-                    {{-- The month the sales are for, chosen first: a file uploaded in November is often October's. --}}
-                    @php($uploadMonth = old('period', $period->format('Y-m')))
-                    @php($monthChoices = collect(range(0, 11))->map(fn ($i) => now()->startOfMonth()->subMonthsNoOverflow($i))->push(\Carbon\Carbon::createFromFormat('!Y-m', $uploadMonth))->unique(fn ($m) => $m->format('Y-m'))->sortByDesc(fn ($m) => $m->format('Y-m')))
-                    <div class="flex flex-wrap items-end gap-3 rounded-[18px] bg-surface px-4 py-3 shadow-[var(--sky-shadow)]">
-                        <div class="flex flex-col gap-1.5">
-                            <label for="month" class="label">Which month are the sales in this file for?</label>
-                            <select id="month" name="period" required class="field w-auto min-w-[220px]" data-upload-month-select>
-                                @foreach ($monthChoices as $m)
-                                    <option value="{{ $m->format('Y-m') }}" @selected($m->format('Y-m') === $uploadMonth)>{{ $m->format('F Y') }}</option>
-                                @endforeach
-                            </select>
-                        </div>
-                        <p class="m-0 max-w-[52ch] pb-2 text-[13px] text-muted">The month printed on the distributor’s report, not the month you are uploading in. If it doesn’t match the file, the check will say so.</p>
-                    </div>
+                    {{-- The file is for the working month (chosen once, in the sidebar): a file uploaded in December is usually November's. --}}
+                    @php($uploadMonth = $period->format('Y-m'))
+                    <input type="hidden" name="period" value="{{ $uploadMonth }}">
+                    <p class="m-0 rounded-[18px] bg-surface px-4 py-3 text-[14px] shadow-[var(--sky-shadow)]">
+                        Sales month: <b>{{ $period->format('F Y') }}</b>, the working month. For another month, change <b>Working month</b> in the sidebar first.
+                        <span class="block text-[13px] text-muted">Use the month printed on the distributor’s report, not the month you are uploading in. If it doesn’t match the file, the check will say so.</span>
+                    </p>
                     <label for="file" data-dropzone class="relative flex min-h-[260px] cursor-pointer flex-col items-center justify-center gap-2.5 rounded-[20px] border-2 border-dashed border-line2 bg-surface p-6 text-center transition-colors data-[over]:border-accent data-[over]:bg-soft">
                         <span class="flex size-16 items-center justify-center rounded-[20px] bg-soft text-accent-text">
                             <svg aria-hidden="true" width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4"/><path d="m7 9 5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>
@@ -118,7 +111,7 @@
                             @foreach (['Recognising the layout', 'Reading the header', 'Reading customers and lines', 'Checking against the grand total'] as $i => $label)
                                 <li class="flex items-start gap-3 opacity-55" data-step>
                                     <span data-step-dot class="flex size-7 flex-none items-center justify-center rounded-full bg-seg text-[13px] font-extrabold text-nav">{{ $i + 1 }}</span>
-                                    <span class="flex flex-col"><b class="font-bold">{{ $label }}</b><span data-step-result class="font-mono text-[12.5px] text-muted"></span></span>
+                                    <span class="flex flex-col"><b class="font-bold">{{ $label }}</b><span data-step-result class="font-mono text-[13px] text-muted"></span></span>
                                 </li>
                             @endforeach
                         </ol>

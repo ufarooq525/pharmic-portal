@@ -192,7 +192,7 @@ class DashboardRepository
                 : ['what' => "{$i->distributor->name} file", 'detail' => ($names ? $names.' product '.str('name')->plural($names).' not linked yet; ' : 'Uploaded; ').count($i->customers).' customers waiting for review', 'cta' => 'Review import', 'tone' => 'warn', 'url' => route('imports.show', $i)];
         }
 
-        // Files not received yet: one item for all of them (the checklist beside it names each one).
+        // Files not received yet: one item for all of them, naming each.
         $missing = $this->distributors()->whereDoesntHave('imports', fn ($w) => $w->whereDate('period', $period))->orderBy('name')->get(['id', 'name']);
         if ($missing->count() === 1) {
             $d = $missing->first();
@@ -204,13 +204,35 @@ class DashboardRepository
 
         $noRep = (int) $this->incentives->unassigned($period, $this->incentiveFilters())->invoices;
         if ($noRep) {
-            $actions[] = ['what' => 'Invoices without a medical rep', 'detail' => "{$noRep} {$month} ".str('invoice')->plural($noRep).' earn no one incentive', 'cta' => 'Invoices', 'tone' => 'warn', 'url' => route('invoices.index', $q)];
+            $actions[] = ['what' => 'Invoices without a medical rep', 'detail' => "{$noRep} {$month} ".($noRep === 1 ? 'invoice earns' : 'invoices earn').' no incentive for anyone', 'cta' => 'Invoices', 'tone' => 'warn', 'url' => route('invoices.index', $q)];
         }
 
-        foreach (array_filter($this->stockCover($period), fn ($s) => $s['level'] !== 'ok') as $s) {
-            $actions[] = ['what' => "{$s['name']} stock", 'detail' => $s['level'] === 'out'
-                ? 'Out of stock ('.fmt_num($s['closing']).' units)'
-                : 'About '.fmt_num($s['cover'], 1).' months left at the current pace ('.fmt_num($s['closing']).' units)', 'cta' => 'Inventory', 'tone' => $s['level'] === 'out' ? 'bad' : 'warn', 'url' => route('inventory.index', $q)];
+        // The distributors' customers that still need an MR: one row, opening the list already filtered.
+        $needRep = $this->distributorData($period)['needRep'];
+        if ($needRep) {
+            $actions[] = ['what' => "{$needRep} distributor ".str('customer')->plural($needRep).' need a medical rep', 'detail' => 'Customers from the '.$month.' files with no MR yet', 'cta' => 'Assign', 'tone' => 'warn', 'url' => route('customers.index', $q + ['status' => 'needs_rep'])];
+        }
+
+        // Medical reps missing set-up (base salary or phone): payroll and WhatsApp payslips need both (M12).
+        if (auth()->user()?->can('reps.view') && $this->scope === null) {
+            $reps = \App\Modules\Distribution\Models\MedicalRep::where('is_active', true)
+                ->where(fn ($w) => $w->whereNull('base_salary')->orWhere('base_salary', '<=', 0)->orWhereNull('phone')->orWhere('phone', ''))
+                ->orderBy('name')->get(['name', 'base_salary', 'phone']);
+            if ($reps->isNotEmpty()) {
+                $noSalary = $reps->filter(fn ($r) => ! (float) $r->base_salary)->count();
+                $noPhone = $reps->filter(fn ($r) => blank($r->phone))->count();
+                $actions[] = ['what' => $reps->count().' medical '.str('rep')->plural($reps->count()).' not fully set up',
+                    'detail' => collect([$noSalary ? "{$noSalary} without a base salary" : null, $noPhone ? "{$noPhone} without a phone number" : null])->filter()->join(', ').'. Payroll needs both.',
+                    'cta' => 'Medical reps', 'tone' => 'warn', 'url' => route('reps.index')];
+            }
+        }
+
+        // Stock: one row for every product that needs reordering, with their names under it.
+        $low = collect($this->stockCover($period))->where('level', '!=', 'ok');
+        if ($low->isNotEmpty()) {
+            $actions[] = ['what' => $low->count().' '.($low->count() === 1 ? 'product needs' : 'products need').' reordering',
+                'detail' => $low->map(fn ($s) => $s['name'].($s['level'] === 'out' ? ' (out of stock)' : ' ('.fmt_num($s['closing']).' left)'))->join(', '),
+                'cta' => 'Inventory', 'tone' => $low->contains('level', 'out') ? 'bad' : 'warn', 'url' => route('inventory.index', $q)];
         }
 
         return $actions;
@@ -220,7 +242,7 @@ class DashboardRepository
     private function trend(CarbonImmutable $period): array
     {
         $from = $period->subMonths(5);
-        $rows = $this->invoiced($from, $period)->selectRaw('i.period, SUM(il.units * il.exfp_price) AS value')->groupBy('i.period')->get()
+        $rows = $this->invoiced($from, $period)->selectRaw('i.period, SUM(il.value) AS value')->groupBy('i.period')->get()
             ->keyBy(fn ($r) => substr((string) $r->period, 0, 7));
 
         return collect(range(0, 5))->map(function ($i) use ($from, $rows) {

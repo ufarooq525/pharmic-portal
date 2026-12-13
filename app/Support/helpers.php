@@ -1,8 +1,11 @@
 <?php
 
 /*
- * Number formatting used across the Blade views. Pakistani rupees, grouped thousands, no decimals
- * unless asked for.
+ * Number formatting used across the Blade views, one rule everywhere:
+ *  - amounts are whole rupees with grouped thousands (fmt_num in tables, fmt_rs where a figure stands alone);
+ *  - unit prices and rates always show two decimals (fmt_price), so rate × quantity adds up to the value;
+ *  - "Rs" goes on figures standing alone (tiles, totals in sentences), not in table cells: there the
+ *    column heading says "(Rs)".
  */
 
 if (! function_exists('fmt_num')) {
@@ -54,5 +57,30 @@ if (! function_exists('possessive')) {
     function possessive(string $name): string
     {
         return $name.(str_ends_with(mb_strtolower($name), 's') ? '’' : '’s');
+    }
+}
+
+if (! function_exists('fmt_price')) {
+    /** A unit price or rate: always two decimals, e.g. 416.50. */
+    function fmt_price(float|int|string|null $value): string
+    {
+        return number_format((float) $value, 2);
+    }
+}
+
+if (! function_exists('amount_in_words')) {
+    /**
+     * An amount in words the way Pakistani invoices write it, in lakh and crore:
+     * 2361094.50 → "Rupees twenty-three lakh sixty-one thousand ninety-four and fifty paisa only".
+     */
+    function amount_in_words(float|int|string|null $value): string
+    {
+        $value = round(abs((float) $value), 2);
+        $rupees = (int) floor($value);
+        $paisa = (int) round(($value - $rupees) * 100);
+        $spell = new NumberFormatter('en_IN', NumberFormatter::SPELLOUT);
+        $words = 'Rupees '.$spell->format($rupees).($paisa ? ' and '.$spell->format($paisa).' paisa' : '').' only';
+
+        return ucfirst($words);
     }
 }

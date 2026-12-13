@@ -6,7 +6,7 @@
         <select id="l-{{ $i }}-p" name="lines[{{ $i }}][product_id]" class="field min-h-10 py-1.5" data-search>
             <option value="">Choose a product…</option>
             @foreach ($products as $p)
-                <option value="{{ $p->id }}" @selected((string) ($line['product_id'] ?? '') === (string) $p->id)>{{ $p->name }}{{ $p->currentRate ? ' · TP '.fmt_num($p->currentRate->trade_price) : ' · no price yet' }}</option>
+                <option value="{{ $p->id }}" data-tp="{{ (float) ($p->currentRate?->trade_price ?? 0) }}" @selected((string) ($line['product_id'] ?? '') === (string) $p->id)>{{ $p->name }}{{ $p->currentRate ? ' · TP '.fmt_price($p->currentRate->trade_price) : ' · no price yet' }}</option>
             @endforeach
         </select>
     </td>

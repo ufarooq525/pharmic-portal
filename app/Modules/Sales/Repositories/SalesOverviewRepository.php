@@ -4,7 +4,6 @@ namespace App\Modules\Sales\Repositories;
 
 use App\Modules\Billing\Repositories\InvoiceLineRepository;
 use App\Modules\Distribution\Models\Distributor;
-use App\Modules\Sales\Enums\ReportType;
 use App\Modules\Sales\Support\ReportTable;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
@@ -13,17 +12,16 @@ use Illuminate\Support\Facades\DB;
  * Every sale of a month in one place, at trade price:
  *  - distributors: what we invoiced each distributor, next to what that distributor reports selling
  *    on to its customers (their customer-wise file). The difference is roughly what is still with them;
- *  - direct: what we invoiced our own direct customers;
- *  - customers: each distributor's customers, from the files (statistics only).
+ *  - direct: what we invoiced our own direct customers.
  * Invoices less return invoices and credit notes; transfers out are not sales.
  */
 class SalesOverviewRepository
 {
-    public const VIEWS = ['distributors' => 'By distributor', 'direct' => 'Direct customers', 'customers' => 'Distributor customers'];
+    // Each distributor's customers live on Distributor customers (one home for that list).
+    public const VIEWS = ['distributors' => 'By distributor', 'direct' => 'Direct customers'];
 
     public function __construct(
         private readonly InvoiceLineRepository $invoiceLines,
-        private readonly ReportRepository $reports,
     ) {}
 
     /** @param  array{distributor?: ?int, product?: ?int, rep?: ?int, scope?: ?list<int>}  $filters */
@@ -31,7 +29,6 @@ class SalesOverviewRepository
     {
         return match ($view) {
             'direct' => $this->direct($period, $filters),
-            'customers' => $this->reports->build(ReportType::Customers, $period, $filters),
             default => $this->distributors($period, $filters),
         };
     }
@@ -70,12 +67,14 @@ class SalesOverviewRepository
                 $in = $invoiced->get($d->id);
                 $out = $sold->get($d->id);
 
+                // No confirmed file yet: "No file", not 0 (0 would read as "sold nothing").
                 return [
                     'distributor' => $d->name, 'city' => $d->city,
                     'invoiced_units' => (float) ($in->units ?? 0), 'invoiced_value' => (float) ($in->value ?? 0),
-                    'sold_units' => (float) ($out->units ?? 0), 'sold_value' => (float) ($out->value ?? 0),
-                    'customers' => (int) ($out->customers ?? 0),
-                    'difference' => (float) ($in->units ?? 0) - (float) ($out->units ?? 0),
+                    'sold_units' => $out ? (float) $out->units : null, 'sold_value' => $out ? (float) $out->value : null,
+                    'customers' => $out ? (int) $out->customers : null,
+                    'difference' => $out ? (float) ($in->units ?? 0) - (float) $out->units : null,
+                    '_missing' => $out ? null : 'No file',
                 ];
             });
 
@@ -83,7 +82,7 @@ class SalesOverviewRepository
             'distributor' => ['Distributor', 'text'], 'city' => ['City', 'text'],
             'invoiced_units' => ['We invoiced (units)', 'num'], 'invoiced_value' => ['We invoiced (Rs TP)', 'money'],
             'sold_units' => ['They sold on (units)', 'num'], 'sold_value' => ['They sold on (Rs TP)', 'money'],
-            'customers' => ['Their customers', 'num'], 'difference' => ['Difference (units)', 'num'],
+            'customers' => ['Their customers', 'num'], 'difference' => ['Difference (units)', 'diff'],
         ], $rows);
     }
 
@@ -100,7 +99,7 @@ class SalesOverviewRepository
 
         return ReportTable::make([
             'customer' => ['Customer', 'text'], 'area' => ['Area', 'text'], 'rep' => ['Medical rep', 'text'], 'invoices' => ['Invoices', 'num'],
-            'units' => ['Units', 'num'], 'bonus' => ['Bonus', 'num'], 'value' => ['Value (Rs TP)', 'money'], 'gross' => ['Incl. taxes', 'money'],
+            'units' => ['Units', 'num'], 'bonus' => ['Bonus', 'num'], 'value' => ['Sales at trade price', 'money'], 'gross' => ['Invoiced incl. taxes', 'money'],
         ], $rows);
     }
 
