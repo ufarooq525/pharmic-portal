@@ -40,13 +40,16 @@ class InvoiceRepository extends Repository
             $rate = $product->rateOn($date)
                 ?? throw new DomainException("No price is set for {$product->name} on {$date->format('j M Y')}. Add a rate starting on or before that date under Inventory → Products & prices.");
             $units = $sign * abs((float) $line['units']);
-            $value = round($units * $rate->trade_price, 2);
+            $bonus = $sign * abs((float) ($line['bonus'] ?? 0));
+            // Bonus is free unless a price per bonus unit is entered.
+            $bonusPrice = abs((float) ($line['bonus_price'] ?? 0));
+            $value = round($units * $rate->trade_price + $bonus * $bonusPrice, 2);
             $st = round($value * $rate->sales_tax_rate / 100, 2);
             $wht = round($value * $rate->withholding_tax_rate / 100, 2);
 
             return [
                 'product_id' => $product->id, 'product_name' => $product->name,
-                'units' => $units, 'bonus' => $sign * abs((float) ($line['bonus'] ?? 0)), 'rate' => (float) $rate->trade_price,
+                'units' => $units, 'bonus' => $bonus, 'bonus_price' => $bonusPrice, 'rate' => (float) $rate->trade_price,
                 'value' => $value, 'sales_tax_rate' => (float) $rate->sales_tax_rate, 'sales_tax' => $st,
                 'withholding_tax_rate' => (float) $rate->withholding_tax_rate, 'withholding_tax' => $wht,
                 'total' => round($value + $st + $wht, 2),
@@ -78,7 +81,7 @@ class InvoiceRepository extends Repository
 
             return [
                 'product_id' => $product->id, 'product_name' => $product->name,
-                'units' => $units, 'bonus' => 0.0, 'rate' => (float) $rate->trade_price, 'value' => $value,
+                'units' => $units, 'bonus' => 0.0, 'bonus_price' => 0.0, 'rate' => (float) $rate->trade_price, 'value' => $value,
                 'sales_tax_rate' => 0.0, 'sales_tax' => 0.0, 'withholding_tax_rate' => 0.0, 'withholding_tax' => 0.0,
                 'total' => $value,
                 'exfp_price' => (float) $rate->exfp_price, 'cost_price' => (float) $rate->cost_price, 'incentive_rate' => 0.0, 'incentive' => 0.0,

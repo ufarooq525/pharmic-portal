@@ -37,6 +37,7 @@ class IssueInvoiceRequest extends FormRequest
             'lines.*.product_id' => ['required', 'integer', 'exists:products,id'],
             'lines.*.units' => ['required', 'numeric', 'min:0', 'max:1000000'],
             'lines.*.bonus' => ['nullable', 'numeric', 'min:0', 'max:1000000'],
+            'lines.*.bonus_price' => ['nullable', 'numeric', 'min:0', 'max:10000000'],
             'action' => ['nullable', Rule::in(['preview', 'issue'])],
         ];
     }
