@@ -3,9 +3,11 @@
 @php
     $route = (string) request()->route()?->getName();
     [$section, $icon] = match (true) {
-        str_starts_with($route, 'imports.show'), str_starts_with($route, 'imports.review') => ['Month end', 'file-search'],
-        str_starts_with($route, 'imports.') => ['Month end', 'upload'],
-        str_starts_with($route, 'customers.') => ['Month end', 'people'],
+        str_starts_with($route, 'sales.') => ['Month end', 'chart'],
+        str_starts_with($route, 'imports.show'), str_starts_with($route, 'imports.review') => ['Distributor data', 'file-search'],
+        str_starts_with($route, 'imports.') => ['Distributor data', 'upload'],
+        str_starts_with($route, 'customers.') => ['Distributor data', 'people'],
+        str_starts_with($route, 'customer-wise.') => ['Distributor data', 'chart'],
         str_starts_with($route, 'inventory.'), str_starts_with($route, 'products.') => ['Stock & money', 'box'],
         str_starts_with($route, 'distributors.'), str_starts_with($route, 'aliases.') => ['Setup', 'truck'],
         str_starts_with($route, 'reps.') => ['Setup', 'people'],
