@@ -119,7 +119,7 @@
             </button>
             <div class="sb-user flex items-center gap-2.5 rounded-[14px] bg-sunk px-3 py-2.5" title="{{ $user->name }} · {{ $user->roleLabel() }}">
                 <span class="flex size-9 flex-none items-center justify-center rounded-full bg-seg text-[13px] font-extrabold text-nav" aria-hidden="true">{{ mb_strtoupper(mb_substr($user->name, 0, 1)) }}</span>
-                <span class="sb-label flex min-w-0 flex-1 flex-col leading-tight"><b class="truncate text-[13.5px]">{{ $user->name }}</b><span class="text-[12px] text-muted">{{ $user->roleLabel() }}</span></span>
+                <span class="sb-label flex min-w-0 flex-1 flex-col leading-tight"><b class="truncate text-[13.5px]">{{ $user->name }}</b><span class="text-[13px] text-muted">{{ $user->roleLabel() }}</span></span>
                 <a href="{{ route('account.show') }}" class="icon-btn" title="My account: change password" aria-label="My account" data-drawer="#password-form">
                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="15" r="4"/><path d="m10.8 12.2 9.2-9.2M17 6l3 3M14 9l2 2"/></svg>
                 </a>
@@ -141,7 +141,7 @@
                 <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
             </button>
             <span class="font-extrabold">Pharmic LH</span>
-            <span class="ml-auto rounded-full bg-soft px-3 py-1 text-[12px] font-bold text-softfg" data-swap="period-chip">{{ $period->format('M Y') }}</span>
+            <span class="ml-auto rounded-full bg-soft px-3 py-1 text-[13px] font-bold text-softfg" data-swap="period-chip">{{ $period->format('M Y') }}</span>
         </header>
 
         <main id="main" class="mx-auto flex w-full max-w-[1320px] flex-col gap-5 px-4 pb-14 pt-6 sm:px-7 lg:pt-8">

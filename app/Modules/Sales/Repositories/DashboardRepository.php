@@ -213,6 +213,20 @@ class DashboardRepository
             $actions[] = ['what' => "{$needRep} distributor ".str('customer')->plural($needRep).' need a medical rep', 'detail' => 'Customers from the '.$month.' files with no MR yet', 'cta' => 'Assign', 'tone' => 'warn', 'url' => route('customers.index', $q + ['status' => 'needs_rep'])];
         }
 
+        // Medical reps missing set-up (base salary or phone): payroll and WhatsApp payslips need both (M12).
+        if (auth()->user()?->can('reps.view') && $this->scope === null) {
+            $reps = \App\Modules\Distribution\Models\MedicalRep::where('is_active', true)
+                ->where(fn ($w) => $w->whereNull('base_salary')->orWhere('base_salary', '<=', 0)->orWhereNull('phone')->orWhere('phone', ''))
+                ->orderBy('name')->get(['name', 'base_salary', 'phone']);
+            if ($reps->isNotEmpty()) {
+                $noSalary = $reps->filter(fn ($r) => ! (float) $r->base_salary)->count();
+                $noPhone = $reps->filter(fn ($r) => blank($r->phone))->count();
+                $actions[] = ['what' => $reps->count().' medical '.str('rep')->plural($reps->count()).' not fully set up',
+                    'detail' => collect([$noSalary ? "{$noSalary} without a base salary" : null, $noPhone ? "{$noPhone} without a phone number" : null])->filter()->join(', ').'. Payroll needs both.',
+                    'cta' => 'Medical reps', 'tone' => 'warn', 'url' => route('reps.index')];
+            }
+        }
+
         // Stock: one row for every product that needs reordering, with their names under it.
         $low = collect($this->stockCover($period))->where('level', '!=', 'ok');
         if ($low->isNotEmpty()) {

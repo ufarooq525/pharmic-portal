@@ -72,7 +72,9 @@ class CustomerPageController
 
         return view('distribution::customers', [
             'period' => $period,
-            'customers' => $this->customers->list($base, $filter, $period, productId: $filters['product'], all: $request->boolean('print')),
+            'customers' => $customers = $this->customers->list($base, $filter, $period, productId: $filters['product'], all: $request->boolean('print'), byArea: $request->query('sort') === 'area'),
+            'matchingIds' => $request->user()->can('customers.assign') && $customers->hasPages() ? $this->customers->matchingIds($base, $filter, $period) : [],
+            'sort' => $request->query('sort') === 'area' ? 'area' : 'name',
             'totals' => $this->customers->totals($base, $filter, $period, $filters['product']),
             'filters' => $filters,
             'products' => $this->products->all(['id', 'name'], orderBy: 'name'),

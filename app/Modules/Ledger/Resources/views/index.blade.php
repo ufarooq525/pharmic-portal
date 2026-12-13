@@ -1,7 +1,6 @@
 @php
     use App\Modules\Ledger\Models\Payment;
     $s = $statement;
-    $owed = fn (float $v) => $v > 0 ? 'warn' : ($v < 0 ? 'info' : 'ok');
     $closingLabel = $s && $s['closing'] < 0 ? 'Paid in advance' : 'Balance due';
     $closingNote = $range->to->greaterThanOrEqualTo(now()->startOfDay()) ? 'Today' : $range->to->format('j M Y');
     $openingNote = $range->from->format('j M Y');
@@ -34,14 +33,15 @@
                 @php($isCurrent = $current?->key() === $d->key())
                 <a href="{{ route('ledger.index', $rangeQuery(['account' => $d->key()])) }}" @if ($isCurrent) aria-current="page" @endif data-filter-item
                    class="flex min-h-14 items-center justify-between gap-2.5 rounded-[14px] border-2 px-3 py-2.5 text-ink no-underline {{ $isCurrent ? 'border-accent bg-soft' : 'border-transparent hover:bg-sunk' }}">
-                    <span class="flex min-w-0 flex-col"><b class="font-bold">{{ $d->name() }}</b><span class="text-[12px] text-muted">{{ $d->sub() }} · {{ isset($lastPaid[$d->key()]) ? 'paid '.\Carbon\Carbon::parse($lastPaid[$d->key()])->format('j M') : 'no payment yet' }}</span></span>
-                    @php($dueTone = $owed($due))
-                    <x-chip :tone="$dueTone" class="num">{{ $due < 0 ? 'Advance ' : '' }}{{ fmt_num(abs($due)) }}</x-chip>
+                    <span class="flex min-w-0 flex-col"><b class="font-bold">{{ $d->name() }}</b><span class="text-[13px] text-muted">{{ $d->sub() }}{{ isset($lastPaid[$d->key()]) ? ' · paid '.\Carbon\Carbon::parse($lastPaid[$d->key()])->format('j M') : '' }}</span></span>
+                    {{-- Neutral: owing is normal, not an alarm. Only an advance (we owe them) gets a colour. --}}
+                    <x-chip :tone="$due < 0 ? 'info' : 'mute'" class="num">{{ $due < 0 ? 'Advance ' : '' }}{{ fmt_num(abs($due)) }}</x-chip>
                 </a>
             @endforeach
             </div>
-            <p class="m-0 px-3 py-2 text-[12px] text-muted" data-filter-empty hidden>No account matches.</p>
-            <p class="m-0 px-3 py-2 text-[12px] text-muted">Balance due today, Rs. Highest first.</p>
+            <p class="m-0 px-3 py-2 text-[13px] text-muted" data-filter-empty hidden>No account matches.</p>
+            @php($unpaid = $accounts->reject(fn ($a) => isset($lastPaid[$a->key()]))->count())
+            <p class="m-0 px-3 py-2 text-[13px] text-muted">Balance due today, Rs. Highest first.{{ $unpaid ? ' '.$unpaid.' of '.$accounts->count().' have no payment yet.' : '' }}</p>
         </nav>
 
         @if ($current && $s)
@@ -50,7 +50,7 @@
                 <div class="hidden print:block">
                     <p class="m-0 text-[18px] font-extrabold">{{ config('pharmic.company') }}</p>
                     <p class="m-0 text-[14px] font-bold">Statement of account: {{ $current->name() }}, {{ $current->sub() }}</p>
-                    <p class="m-0 text-[12px]">{{ $range->from->format('d-m-Y') }} to {{ $range->to->format('d-m-Y') }} · printed {{ now()->format('d-m-Y H:i') }} · Dr = owed to {{ config('pharmic.company') }}</p>
+                    <p class="m-0 text-[13px]">{{ $range->from->format('d-m-Y') }} to {{ $range->to->format('d-m-Y') }} · printed {{ now()->format('d-m-Y H:i') }} · Dr = owed to {{ config('pharmic.company') }}</p>
                 </div>
                 <div class="flex flex-wrap items-end justify-between gap-3">
                     <h2 class="m-0 text-[22px] font-extrabold tracking-[-0.015em] print:hidden">{{ $current->name() }} · {{ $range->label() }}</h2>
@@ -58,6 +58,9 @@
                         <x-print-export :export="route('ledger.export', $rangeQuery())" export-label="Statement (Excel)" print-label="Print statement">
                             <a href="{{ route('ledger.balances.export', ['period' => $period->format('Y-m')]) }}" class="menu-item" role="menuitem"><x-icon name="download" :size="15" /> All balances, {{ $period->format('F Y') }} (Excel)</a>
                         </x-print-export>
+                        @can('invoices.issue')
+                            <a href="{{ route('invoices.index', ['account' => $current->key(), 'period' => $period->format('Y-m')]) }}#new-invoice" class="btn btn-sm"><x-icon name="receipt" :size="15" /> New invoice</a>
+                        @endcan
                         @if ($canRecord)<a href="#pay-form" data-drawer="#pay-form" class="btn btn-primary btn-sm"><x-icon name="plus" :size="15" /> Record payment or claim</a>@endif
                     </div>
                 </div>
@@ -94,9 +97,10 @@
                     <x-kpi :label="$closingLabel" :value="$drcr($s['closing'])" :note="$closingNote" />
                 </div>
 
-                <section class="card" aria-labelledby="stmt-h">
+                <section class="card stmt-compact" aria-labelledby="stmt-h" data-stmt>
                     <div class="flex flex-wrap items-center justify-between gap-3">
                         <h2 id="stmt-h" class="card-title card-title-icon"><span class="card-icon" style="--tone: var(--sky-c1)"><x-icon name="book" /></span>Statement</h2>
+                        <label class="no-print flex items-center gap-2 text-[13px] font-bold"><input type="checkbox" class="size-4 accent-[var(--sky-accent)]" data-stmt-details> Show details</label>
                     </div>
                     <div class="table-wrap">
                         <table class="data">
@@ -118,14 +122,18 @@
                             @foreach ($entries as $r)
                                 <tr>
                                     <td class="whitespace-nowrap tabular-nums">{{ $r['date']->format('d-m-Y') }}</td>
-                                    <td><span class="inline-block whitespace-nowrap rounded-full px-2.5 py-0.5 text-[12px] font-bold {{ $tones[$r['tone']] ?? $tones['mute'] }}">{{ $r['type'] }}</span></td>
+                                    <td><span class="inline-block whitespace-nowrap rounded-full px-2.5 py-0.5 text-[13px] font-bold {{ $tones[$r['tone']] ?? $tones['mute'] }}">{{ $r['type'] }}</span></td>
                                     <td class="min-w-[260px]">
                                         @if ($r['kind'] === 'invoice')
                                             <a href="{{ route('invoices.print', $r['invoice_id']) }}" target="_blank" rel="noopener" class="font-semibold">{{ $r['number'] }}</a>
                                         @else
                                             <span class="font-semibold">{{ $r['number'] }}</span>
                                         @endif
-                                        @if ($r['detail'])<span class="block text-[12px] text-muted">{{ $r['detail'] }}</span>@endif
+                                        @if ($r['detail'])
+                                            {{-- Compact: the first part (units, or the payment's method); the rest under "Show details". Print shows all. --}}
+                                            @php([$head, $rest] = array_pad(explode(' · ', $r['detail'], 2), 2, null))
+                                            <span class="block text-[13px] text-muted">{{ $head }}@if ($rest)<span class="stmt-detail"> · {{ $rest }}</span>@endif</span>
+                                        @endif
                                     </td>
                                     <td class="r">{{ $r['debit'] ? fmt_num($r['debit']) : '' }}</td>
                                     <td class="r text-ok">{{ $r['credit'] ? fmt_num($r['credit']) : '' }}</td>
@@ -160,11 +168,20 @@
                 </section>
 
                 @if ($canRecord)
-                    <section id="pay-form" class="card" aria-labelledby="pay-h" data-drawer-source>
+                    <section id="pay-form" class="card" aria-labelledby="pay-h" data-drawer-source data-drawer-size="narrow">
                         <h2 id="pay-h" class="card-title">Record payment or claim · {{ $current->name() }}</h2>
                         <form method="post" action="{{ route('ledger.payments.store') }}" class="grid gap-4 sm:grid-cols-[repeat(auto-fit,minmax(170px,1fr))]">
                             @csrf
                             <input type="hidden" name="account" value="{{ $current->key() }}">
+                            @php($due = $balances[$current->key()] ?? 0)
+                            <p class="m-0 rounded-[12px] bg-sunk px-3.5 py-2.5 text-[13px] sm:col-span-full" data-balance="{{ $due }}">
+                                Balance due today <b class="num">Rs {{ $drcr($due) }}</b>
+                                <span class="block text-muted" data-after aria-live="polite"></span>
+                            </p>
+                            <div class="flex flex-col gap-1.5">
+                                <label for="p-amount" class="label">Amount, Rs</label>
+                                <input id="p-amount" name="amount" type="number" required min="1" step="0.01" inputmode="decimal" value="{{ old('amount') }}" class="field num" data-reduces-balance>
+                            </div>
                             <div class="flex flex-col gap-1.5">
                                 <label for="p-type" class="label">What it is</label>
                                 <select id="p-type" name="type" class="field">
@@ -176,10 +193,6 @@
                             <div class="flex flex-col gap-1.5">
                                 <label for="p-date" class="label">Date</label>
                                 <input id="p-date" name="paid_on" type="date" required max="{{ now()->toDateString() }}" value="{{ old('paid_on', \App\Support\Period::defaultDay($period)) }}" data-working-month="{{ $period->format('Y-m') }}" class="field">
-                            </div>
-                            <div class="flex flex-col gap-1.5">
-                                <label for="p-amount" class="label">Amount, Rs</label>
-                                <input id="p-amount" name="amount" type="number" required min="1" step="0.01" inputmode="decimal" value="{{ old('amount') }}" class="field num">
                             </div>
                             <div class="flex flex-col gap-1.5">
                                 <label for="p-method" class="label">How it was paid</label>

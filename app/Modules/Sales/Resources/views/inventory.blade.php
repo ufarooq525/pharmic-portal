@@ -39,7 +39,7 @@
                 </thead>
                 <tbody>
                 @foreach ($stockPage as $r)
-                    <tr>
+                    <tr @unless ($editRows) title="Open the stock card: every movement of {{ $r['name'] }}" @endunless>
                         @php($f = 'product-'.$r['id'])
                         @if ($editRows && $canEditRates)
                             <td class="min-w-[220px]">
@@ -51,7 +51,7 @@
                                 </div>
                             </td>
                         @else
-                            <td class="font-bold">{{ $r['name'] }}</td>
+                            <td class="font-bold"><span class="row-name">{{ $r['name'] }}</span></td>
                         @endif
                         @if ($editRows && $canReceive)
                             <td class="r">
@@ -89,7 +89,7 @@
             </table>
         </div>
         {{ $stockPage->links() }}
-        <p class="text-[12px] text-muted"><b>In</b> = stock received + return invoices. <b>Out</b> = units invoiced with their bonus, plus transfers out (expired or damaged). <b>Closing</b> = opening + in − out. <b>Lasts</b> = how many months the closing stock covers at the last three months’ pace. Prices and tax rates are under Products & prices.</p>
+        <p class="text-[13px] text-muted"><b>In</b> = stock received + return invoices. <b>Out</b> = units invoiced with their bonus, plus transfers out (expired or damaged). <b>Closing</b> = opening + in − out. <b>Lasts</b> = how many months the closing stock covers at the last three months’ pace. Prices and tax rates are under Products & prices.</p>
     </section>
 
     @if ($canReceive)
@@ -121,7 +121,7 @@
                     <label for="r-file" class="font-bold">Upload a stock file (CSV)</label>
                     <input id="r-file" name="file" type="file" accept=".csv,text/csv" class="text-[13px] file:mr-3 file:rounded-[10px] file:border-0 file:bg-seg file:px-3 file:py-2 file:font-bold file:text-ink">
                     <a href="{{ route('inventory.receipts.template') }}" class="text-[13px]">Download the template</a>
-                    <span class="w-full text-[12px] text-muted">Columns: product (code or name), units, unit_cost. Save an Excel sheet as CSV to upload it. If a file is chosen, the rows below are ignored.</span>
+                    <span class="w-full text-[13px] text-muted">Columns: product (code or name), units, unit_cost. Save an Excel sheet as CSV to upload it. If a file is chosen, the rows below are ignored.</span>
                 </div>
 
                 <fieldset class="m-0 flex flex-col gap-2 border-0 p-0">

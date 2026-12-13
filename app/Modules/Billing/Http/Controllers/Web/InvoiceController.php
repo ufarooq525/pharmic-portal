@@ -41,6 +41,10 @@ class InvoiceController
             'reps' => $reps->active(),
             // A direct customer's own rep, picked for them on the form.
             'customerReps' => $reps->repOfCustomers($accounts->filter->isDirectCustomer()->map(fn ($a) => $a->customer->id)->values()->all()),
+            'lastReps' => $this->invoices->lastRepByDistributor($allowed),
+            // "Duplicate" on an invoice in the list starts a new one with its bill-to, rep and lines (M2).
+            'duplicate' => ($dup = $request->integer('duplicate')) ? Invoice::with('lines')->where('kind', 'invoice')
+                ->when($allowed !== null, fn ($q) => $q->whereIn('distributor_id', $allowed))->find($dup) : null,
             'month' => $this->invoices->forMonth($period, $allowed, account: $filter),
             'issued' => ($id = session('issued_invoice')) ? Invoice::with('lines')->find($id) : null,
             'canIssue' => $request->user()->can('invoices.issue'),

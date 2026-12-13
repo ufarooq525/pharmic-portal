@@ -52,7 +52,7 @@ class CustomerRepository extends Repository
      * The paginated list with distributor, reps and this month's units, bonus, value and taxes (optionally
      * for one product), all eager-loaded. A print (?print=1) or an export gets every row on one page.
      */
-    public function list(Builder $base, CustomerFilter $filter, CarbonImmutable $period, int $perPage = 30, ?int $productId = null, bool $all = false): LengthAwarePaginator
+    public function list(Builder $base, CustomerFilter $filter, CarbonImmutable $period, int $perPage = 30, ?int $productId = null, bool $all = false, bool $byArea = false): LengthAwarePaginator
     {
         $month = fn ($q) => $q->whereDate('period', $period)->when($productId, fn ($p) => $p->where('product_id', $productId));
 
@@ -63,7 +63,13 @@ class CustomerRepository extends Repository
             ->withSum(['saleLines as month_value' => $month], 'value_tp')
             ->withSum(['saleLines as month_sales_tax' => $month], 'sales_tax')
             ->withSum(['saleLines as month_wht' => $month], 'withholding_tax')
-            ->orderBy('name')->paginate($all ? 100000 : PerPage::resolve('page', $perPage))->withQueryString();
+            ->when($byArea, fn ($q) => $q->orderBy('area'))->orderBy('name')->paginate($all ? 100000 : PerPage::resolve('page', $perPage))->withQueryString();
+    }
+
+    /** The ids of every customer in the list (all pages), for "Select all matching". */
+    public function matchingIds(Builder $base, CustomerFilter $filter, CarbonImmutable $period): array
+    {
+        return $this->filter(clone $base, $filter, $period)->pluck('customers.id')->all();
     }
 
     /** The month's totals for every customer in the list (all pages), optionally for one product. */

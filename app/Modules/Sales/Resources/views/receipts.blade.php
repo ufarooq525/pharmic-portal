@@ -12,7 +12,7 @@
                     @foreach ($receipts as $rc)
                         <tr>
                             <td class="whitespace-nowrap text-muted tabular-nums">{{ $rc->received_on->format('j M Y') }}</td>
-                            <td><span class="block font-semibold">#{{ $rc->id }}{{ $rc->reference ? ' · '.$rc->reference : '' }}</span><span class="text-[12px] text-muted">{{ collect([$rc->supplier, $rc->original_name, $rc->note])->filter()->join(' · ') ?: 'Entered by hand' }}</span></td>
+                            <td><span class="block font-semibold">#{{ $rc->id }}{{ $rc->reference ? ' · '.$rc->reference : '' }}</span><span class="text-[13px] text-muted">{{ collect([$rc->supplier, $rc->original_name, $rc->note])->filter()->join(' · ') ?: 'Entered by hand' }}</span></td>
                             <td class="r">{{ $rc->line_count }}</td>
                             <td class="r">{{ fmt_num($rc->total_units) }}</td>
                             <td class="whitespace-nowrap">{{ $rc->createdBy?->name }}</td>
@@ -39,7 +39,7 @@
                 </table>
             </div>
             {{ $receipts->links() }}
-            <p class="m-0 text-[12px] text-muted">A wrong receipt can be reverted: its units come back out of stock and the receipt stays here marked “Reverted”. Reverting is refused if that stock has already been sold.</p>
+            <p class="m-0 text-[13px] text-muted">A wrong receipt can be reverted: its units come back out of stock and the receipt stays here marked “Reverted”. Reverting is refused if that stock has already been sold.</p>
         @else
             <x-empty>No stock received yet. Opening stock came from the Excel sheet.</x-empty>
         @endif

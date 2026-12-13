@@ -20,7 +20,7 @@ final class ReportTable
         $totals = [];
 
         foreach ($columns as $key => [, $kind]) {
-            $totals[$key] = in_array($kind, ['num', 'money'], true) ? $rows->sum(fn ($r) => (float) ($r[$key] ?? 0)) : null;
+            $totals[$key] = in_array($kind, ['num', 'money', 'diff'], true) ? $rows->sum(fn ($r) => (float) ($r[$key] ?? 0)) : null;
         }
 
         foreach ($override as $key => $fn) {

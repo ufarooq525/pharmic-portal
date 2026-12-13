@@ -18,7 +18,7 @@
             <dt class="text-muted">Distributors</dt><dd class="m-0">{{ $ids === null ? 'All distributors' : \App\Modules\Distribution\Models\Distributor::whereIn('id', $ids)->orderBy('name')->pluck('name')->join(', ') }}</dd>
             <dt class="text-muted">Member since</dt><dd class="m-0">{{ $me->created_at?->format('j F Y') ?? '–' }}</dd>
         </dl>
-        <p class="m-0 text-[12px] text-muted">Your name, email and role are changed by a Super admin under Users &amp; roles.</p>
+        <p class="m-0 text-[13px] text-muted">Your name, email and role are changed by a Super admin under Users &amp; roles.</p>
     </section>
 
     <section id="password-form" class="card" aria-labelledby="pw-h">
@@ -40,7 +40,7 @@
             </div>
             <div class="flex gap-2"><button class="btn btn-primary" data-busy-label="Saving…">Change password</button></div>
         </form>
-        <p class="m-0 text-[12px] text-muted">Changing it signs you out on your other browsers and devices.</p>
+        <p class="m-0 text-[13px] text-muted">Changing it signs you out on your other browsers and devices.</p>
     </section>
     </div>
 </x-layouts.app>

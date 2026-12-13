@@ -22,7 +22,13 @@ class DashboardPageController
         return view('sales::dashboard', ['period' => $period]
             + $dashboard->for($period, $scope, $request->filters())
             + ['money' => $dashboard->money($period, $scope, withPayroll: $user->can('payroll.view') && $scope === null)]
-            + ['closedMonth' => MonthLock::find($period), 'canClose' => $user->can('months.close')]
+            + ['closedMonth' => MonthLock::find($period), 'canClose' => $canClose = $user->can('months.close')]
+            // What closing the month locks, shown in the Close drawer (M11). Only counted for those who can close.
+            + ['locks' => $canClose ? [
+                'invoices' => \App\Modules\Billing\Models\Invoice::whereDate('period', $period)->count(),
+                'payments' => \App\Modules\Ledger\Models\Payment::whereBetween('paid_on', [$period->startOfMonth()->toDateString(), $period->endOfMonth()->toDateString()])->count(),
+                'payroll' => \App\Modules\Distribution\Models\MedicalRep::where('is_active', true)->count(),
+            ] : null]
             + ['options' => [
                 'distributor' => ['All distributors', $distributors->visible($scope, ['id', 'name'], withDirect: true)],
                 'rep' => ['All medical reps', $reps->all(['id', 'name'], orderBy: 'name')],

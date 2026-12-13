@@ -25,13 +25,13 @@
         @include('sales::_report-table', ['empty' => ($fromFiles ? 'No confirmed files' : 'No invoices').' match these filters for '.$period->format('F Y').'.'])
 
         @if ($type === 'incentive')
-            <p class="text-[12px] text-muted">Incentive comes from the company’s own invoices, not the distributors’ files: Ex-FP value × the product’s incentive % on the invoice date, credited to the medical rep chosen on each invoice. Return invoices and credit notes take it back.</p>
+            <p class="text-[13px] text-muted">Incentive comes from the company’s own invoices, not the distributors’ files: Ex-FP value × the product’s incentive % on the invoice date, credited to the medical rep chosen on each invoice. Return invoices and credit notes take it back.</p>
         @elseif ($type === 'bonus')
-            <p class="text-[12px] text-muted">Bonus units given free on each invoice, valued at cost and at Ex-FP. Bonus taken back on a return invoice or credit note shows as negative.</p>
+            <p class="text-[13px] text-muted">Bonus units given free on each invoice, valued at cost and at Ex-FP. Bonus taken back on a return invoice or credit note shows as negative.</p>
         @elseif ($type === 'taxes')
-            <p class="text-[12px] text-muted">Sales tax and withholding tax charged on each invoice: the trade-price value at the product’s rates on the invoice date. Returns and credit notes take them back.</p>
+            <p class="text-[13px] text-muted">Sales tax and withholding tax charged on each invoice: the trade-price value at the product’s rates on the invoice date. Returns and credit notes take them back.</p>
         @elseif ($fromFiles)
-            <p class="text-[12px] text-muted">What each distributor reports selling to its customers, from their confirmed customer-wise files. It is kept separate: it never changes stock, the ledger, your invoice reports or incentive. Medical reps are assigned to these customers under Distributor customers.</p>
+            <p class="text-[13px] text-muted">What each distributor reports selling to its customers, from their confirmed customer-wise files. It is kept separate: it never changes stock, the ledger, your invoice reports or incentive. Medical reps are assigned to these customers under Distributor customers.</p>
         @endif
     </section>
 </x-layouts.app>

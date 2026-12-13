@@ -46,6 +46,6 @@
         @else
             <x-empty>No product names linked yet.</x-empty>
         @endif
-        <p class="m-0 text-[12px] text-muted">Each spelling is linked once on the review screen and recognised in every later file. Where a file prints the distributor’s own item code, the code is kept too, so a re-spelled name is still recognised.</p>
+        <p class="m-0 text-[13px] text-muted">Each spelling is linked once on the review screen and recognised in every later file. Where a file prints the distributor’s own item code, the code is kept too, so a re-spelled name is still recognised.</p>
     </section>
 </x-layouts.app>
