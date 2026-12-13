@@ -183,4 +183,14 @@ class IncentiveFromInvoicesTest extends TestCase
         $this->get('/sales?period=2026-10&view=customers')->assertOk()->assertSee('ZAMAN MEDICAL STORE');
         $this->get('/sales/export?period=2026-10&view=distributors')->assertOk()->assertHeader('Content-Type', 'text/csv; charset=UTF-8');
     }
+
+    public function test_reports_and_statements_print_every_row_on_one_page(): void
+    {
+        $this->confirmFileSellingTo(MedicalRep::orderBy('id')->value('id'));
+        $this->get('/customer-wise?period=2026-10&print=1&per_page=10')->assertOk()->assertSee('data-print', false)->assertSee('window.print()', false)->assertSee('ZAMAN MEDICAL STORE');
+        $this->get('/reports/sales?period=2026-10')->assertOk()->assertSee('Print / PDF')->assertSee('Export to Excel');
+        $this->get('/sales?period=2026-10')->assertOk()->assertSee('Print / PDF');
+        $this->issue('invoice', 3, 'none');
+        $this->get('/invoices?period=2026-10')->assertOk()->assertSee('Print or save', false);
+    }
 }

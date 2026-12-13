@@ -48,7 +48,7 @@
                 </a>
             @endforeach
             <p class="m-0 px-3 py-2 text-[12px] text-muted">Balance due today, Rs. Highest first.</p>
-            <a href="{{ route('ledger.balances.export', ['period' => $period->format('Y-m')]) }}" class="btn btn-sm mx-2 mb-1 justify-center"><x-icon name="download" :size="15" /> {{ $period->format('F') }} balances (CSV)</a>
+            <a href="{{ route('ledger.balances.export', ['period' => $period->format('Y-m')]) }}" class="btn btn-sm mx-2 mb-1 justify-center"><x-icon name="download" :size="15" /> {{ $period->format('F') }} balances (Excel)</a>
         </nav>
 
         @if ($current && $s)
@@ -61,7 +61,8 @@
                                 <a href="{{ route('ledger.index', ['account' => $current->key(), 'year' => $y, 'period' => $period->format('Y-m')]) }}" class="tab" @if ($range->isYear() && $y === $year) aria-current="page" @endif>{{ $y }}</a>
                             @endforeach
                         </nav>
-                        <a href="{{ route('ledger.export', $rangeQuery()) }}" class="btn btn-sm"><x-icon name="download" :size="15" /> Statement (CSV)</a>
+                        <x-print-button class="btn-sm" label="Print statement" />
+                        <a href="{{ route('ledger.export', $rangeQuery()) }}" class="btn btn-sm"><x-icon name="download" :size="15" /> Statement (Excel)</a>
                         @if ($canRecord)<a href="#pay-form" data-drawer="#pay-form" class="btn btn-primary btn-sm">+ Record payment</a>@endif
                     </div>
                 </div>

@@ -167,7 +167,7 @@
                             <td class="r">{{ fmt_num($inv->total) }}</td>
                             <td><x-chip :tone="$inv->status === InvoiceStatus::Cancelled ? 'mute' : $inv->kind->tone()">{{ $inv->status->label() }}</x-chip></td>
                             <td class="whitespace-nowrap text-right">
-                                <a href="{{ route('invoices.print', $inv) }}" target="_blank" rel="noopener" class="btn btn-sm" aria-label="Open {{ $inv->number }}" data-row-target>Open</a>
+                                <a href="{{ route('invoices.print', $inv) }}" target="_blank" rel="noopener" class="btn btn-sm" aria-label="Print or save {{ $inv->number }} as PDF" data-row-target><x-icon name="printer" :size="15" /> Print</a>
                                 @if ($canCancel && $inv->status === InvoiceStatus::Issued && ! $inv->isCreditNote())
                                     <a href="#cancel-{{ $inv->id }}" data-drawer="#cancel-{{ $inv->id }}" data-drawer-title="Cancel {{ $inv->number }}" class="btn btn-sm">Cancel</a>
                                     <section id="cancel-{{ $inv->id }}" class="card text-left" aria-labelledby="cn-h-{{ $inv->id }}" data-drawer-source>

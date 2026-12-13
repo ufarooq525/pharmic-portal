@@ -5,7 +5,8 @@
 @endphp
 <x-layouts.app :title="$titles[$type]" description="{{ $titles[$type] }} for {{ $period->format('F Y') }}, {{ $source }}.">
     <x-page-header :title="$fromFiles ? 'Customer-wise sales' : 'Reports'" sub="{{ $period->format('F Y') }}, {{ $source }}. Money in rupees.">
-        <a href="{{ route('reports.export', ['type' => $type] + request()->query()) }}" class="btn">Export CSV</a>
+        <x-print-button />
+        <a href="{{ route('reports.export', ['type' => $type] + request()->query()) }}" class="btn"><x-icon name="download" :size="16" /> Export to Excel</a>
     </x-page-header>
 
     @unless ($fromFiles)

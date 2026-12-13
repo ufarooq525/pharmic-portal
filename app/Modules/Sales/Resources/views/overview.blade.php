@@ -9,7 +9,8 @@
 @endphp
 <x-layouts.app title="Sales overview" description="Every sale in {{ $period->format('F Y') }}: by distributor, direct customers and distributors' customers.">
     <x-page-header title="Sales overview" sub="Every sale in {{ $period->format('F Y') }} in one place, at trade price. Money in rupees.">
-        <a href="{{ route('sales.export', ['view' => $view] + request()->query()) }}" class="btn">Export CSV</a>
+        <x-print-button />
+        <a href="{{ route('sales.export', ['view' => $view] + request()->query()) }}" class="btn"><x-icon name="download" :size="16" /> Export to Excel</a>
     </x-page-header>
 
     <div class="grid grid-cols-[repeat(auto-fit,minmax(190px,1fr))] gap-3.5">
