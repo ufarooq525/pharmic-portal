@@ -4,6 +4,7 @@ namespace App\Modules\Ledger\Http\Requests;
 
 use App\Modules\Access\Enums\Permission;
 use App\Modules\Ledger\Enums\PaymentMethod;
+use App\Modules\Ledger\Enums\PaymentType;
 use App\Modules\Ledger\Support\Account;
 use App\Support\Http\Requests\FormRequest;
 use Illuminate\Validation\Rule;
@@ -19,7 +20,9 @@ class StorePaymentRequest extends FormRequest
             'account' => ['required', 'regex:/^[dc]:\d+$/'],
             'paid_on' => ['required', 'date', 'before_or_equal:today'],
             'amount' => ['required', 'numeric', 'gt:0', 'max:999999999'],
-            'method' => ['required', Rule::enum(PaymentMethod::class)],
+            'type' => ['nullable', Rule::enum(PaymentType::class)],
+            // How it was paid: needed for a payment, not for a claim.
+            'method' => ['nullable', 'required_unless:type,discount_claim,bonus_claim', Rule::enum(PaymentMethod::class)],
             'reference' => ['nullable', 'string', 'max:100'],
             'note' => ['nullable', 'string', 'max:255'],
         ];
@@ -40,9 +43,12 @@ class StorePaymentRequest extends FormRequest
         return Account::fromKey($this->input('account'), $this->user()?->visibleDistributorIds());
     }
 
-    /** @return array{paid_on: string, amount: float, method: string, reference: ?string, note: ?string} */
+    /** @return array{paid_on: string, amount: float, type: string, method: ?string, reference: ?string, note: ?string} */
     public function payment(): array
     {
-        return $this->safe()->except('account');
+        $type = $this->validated('type') ?: PaymentType::Payment->value;
+
+        return ['type' => $type, 'method' => $type === PaymentType::Payment->value ? $this->validated('method') : null]
+            + $this->safe()->except(['account', 'type', 'method']);
     }
 }

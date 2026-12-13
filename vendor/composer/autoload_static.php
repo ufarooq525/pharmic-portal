@@ -624,6 +624,7 @@ class ComposerStaticInit0d81f518619b31e9479c67fc012d289a
         'App\\Modules\\Ledger\\Actions\\RemovePayment' => __DIR__ . '/../..' . '/app/Modules/Ledger/Actions/RemovePayment.php',
         'App\\Modules\\Ledger\\Actions\\SetOpeningBalances' => __DIR__ . '/../..' . '/app/Modules/Ledger/Actions/SetOpeningBalances.php',
         'App\\Modules\\Ledger\\Enums\\PaymentMethod' => __DIR__ . '/../..' . '/app/Modules/Ledger/Enums/PaymentMethod.php',
+        'App\\Modules\\Ledger\\Enums\\PaymentType' => __DIR__ . '/../..' . '/app/Modules/Ledger/Enums/PaymentType.php',
         'App\\Modules\\Ledger\\Http\\Controllers\\Web\\LedgerPageController' => __DIR__ . '/../..' . '/app/Modules/Ledger/Http/Controllers/Web/LedgerPageController.php',
         'App\\Modules\\Ledger\\Http\\Controllers\\Web\\OpeningsController' => __DIR__ . '/../..' . '/app/Modules/Ledger/Http/Controllers/Web/OpeningsController.php',
         'App\\Modules\\Ledger\\Http\\Requests\\ClearTestDataRequest' => __DIR__ . '/../..' . '/app/Modules/Ledger/Http/Requests/ClearTestDataRequest.php',

@@ -140,6 +140,7 @@ return array(
     'App\\Modules\\Ledger\\Actions\\RemovePayment' => $baseDir . '/app/Modules/Ledger/Actions/RemovePayment.php',
     'App\\Modules\\Ledger\\Actions\\SetOpeningBalances' => $baseDir . '/app/Modules/Ledger/Actions/SetOpeningBalances.php',
     'App\\Modules\\Ledger\\Enums\\PaymentMethod' => $baseDir . '/app/Modules/Ledger/Enums/PaymentMethod.php',
+    'App\\Modules\\Ledger\\Enums\\PaymentType' => $baseDir . '/app/Modules/Ledger/Enums/PaymentType.php',
     'App\\Modules\\Ledger\\Http\\Controllers\\Web\\LedgerPageController' => $baseDir . '/app/Modules/Ledger/Http/Controllers/Web/LedgerPageController.php',
     'App\\Modules\\Ledger\\Http\\Controllers\\Web\\OpeningsController' => $baseDir . '/app/Modules/Ledger/Http/Controllers/Web/OpeningsController.php',
     'App\\Modules\\Ledger\\Http\\Requests\\ClearTestDataRequest' => $baseDir . '/app/Modules/Ledger/Http/Requests/ClearTestDataRequest.php',

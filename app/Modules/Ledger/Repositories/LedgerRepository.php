@@ -6,6 +6,7 @@ use App\Modules\Billing\Enums\InvoiceKind;
 use App\Modules\Billing\Models\Invoice;
 use App\Modules\Distribution\Models\Distributor;
 use App\Modules\Imports\Models\Import;
+use App\Modules\Ledger\Enums\PaymentType;
 use App\Modules\Ledger\Models\Payment;
 use App\Modules\Ledger\Support\Account;
 use App\Modules\Ledger\Support\StatementRange;
@@ -57,7 +58,7 @@ class LedgerRepository
      * "from" date, every invoice, return, credit note and payment in between with a running balance,
      * and the balance at the end of the "to" date.
      *
-     * @return array{opening: float, rows: list<array<string, mixed>>, debit: float, credit: float, closing: float}
+     * @return array{opening: float, rows: list<array<string, mixed>>, debit: float, credit: float, paid: float, claims: float, returns: float, closing: float}
      */
     public function statement(Account $account, StatementRange $range): array
     {
@@ -69,17 +70,28 @@ class LedgerRepository
             - (float) $account->payments(Payment::query())->where('paid_on', '<', $from)->sum('amount');
 
         $invoices = $account->invoices(Invoice::query())->where('issued_on', '>=', $from)->where('issued_on', '<', $next)
-            ->with(['creditNoteFor:id,number', 'lines:id,invoice_id'])->get()
+            ->with(['creditNoteFor:id,number', 'medicalRep:id,name'])->withCount('lines')->get()
             ->map(fn (Invoice $i) => [
                 'date' => CarbonImmutable::parse($i->issued_on),
                 'kind' => 'invoice',
-                'what' => $i->kind->label().' '.$i->number,
-                'detail' => trim(implode(' · ', array_filter([
-                    $i->creditNoteFor ? 'cancels '.$i->creditNoteFor->number : null,
-                    $i->kind !== InvoiceKind::CreditNote ? $i->lines->count().' '.str('product')->plural($i->lines->count()) : null,
+                'type' => match ($i->kind) {
+                    InvoiceKind::ReturnInvoice => 'Sale return',
+                    InvoiceKind::CreditNote => 'Credit note',
+                    default => 'Sale',
+                },
+                'tone' => $i->kind === InvoiceKind::Invoice ? 'mute' : 'warn',
+                'number' => $i->number,
+                // Like the distributor's narration: what was billed, the bonus and both taxes.
+                'detail' => implode(' · ', array_filter([
+                    $i->creditNoteFor ? 'Cancels '.$i->creditNoteFor->number.($i->cancel_reason ? ': '.$i->cancel_reason : '') : null,
+                    $i->kind !== InvoiceKind::CreditNote ? fmt_num(abs($i->units)).' units'.((float) $i->bonus ? ' + '.fmt_num(abs($i->bonus)).' bonus' : '').' ('.$i->lines_count.' '.str('product')->plural($i->lines_count).')' : null,
+                    'Value '.fmt_num(abs($i->value)),
+                    'ST '.fmt_num(abs($i->sales_tax)),
+                    'WHT '.fmt_num(abs($i->withholding_tax)),
+                    $i->medicalRep ? 'MR '.$i->medicalRep->name : null,
                     $i->reference ? 'Ref '.$i->reference : null,
-                    $i->cancel_reason && $i->isCreditNote() ? $i->cancel_reason : null,
-                ]))),
+                ])),
+                'what' => $i->kind->label().' '.$i->number,
                 'invoice_id' => $i->id,
                 'debit' => $i->total > 0 ? $i->total : 0.0,
                 'credit' => $i->total < 0 ? -$i->total : 0.0,
@@ -89,9 +101,13 @@ class LedgerRepository
             ->map(fn (Payment $p) => [
                 'date' => CarbonImmutable::parse($p->paid_on),
                 'kind' => 'payment',
-                'what' => 'Payment · '.$p->method->label(),
-                'detail' => trim(($p->reference ? 'Ref '.$p->reference : '').($p->note ? ' · '.$p->note : ''), ' ·'),
+                'type' => $p->type->label(),
+                'tone' => $p->type->tone(),
+                'number' => 'Entry #'.$p->id,
+                'detail' => implode(' · ', array_filter([$p->method?->label(), $p->reference ? 'Ref '.$p->reference : null, $p->note])),
+                'what' => $p->type->label().' · Entry #'.$p->id,
                 'payment_id' => $p->id,
+                'is_claim' => $p->type !== PaymentType::Payment,
                 'debit' => 0.0,
                 'credit' => $p->amount,
             ]);
@@ -111,6 +127,10 @@ class LedgerRepository
             'rows' => $rows,
             'debit' => round($entries->sum('debit'), 2),
             'credit' => round($entries->sum('credit'), 2),
+            // What the credits were: money received, claims settled, and goods back or invoices cancelled.
+            'paid' => round($payments->where('is_claim', false)->sum('credit'), 2),
+            'claims' => round($payments->where('is_claim', true)->sum('credit'), 2),
+            'returns' => round($invoices->sum('credit'), 2),
             'closing' => $balance,
         ];
     }

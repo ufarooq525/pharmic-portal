@@ -3,6 +3,7 @@
 namespace App\Modules\Ledger\Models;
 
 use App\Modules\Ledger\Enums\PaymentMethod;
+use App\Modules\Ledger\Enums\PaymentType;
 use App\Models\User;
 use App\Modules\Distribution\Models\Distributor;
 use Illuminate\Database\Eloquent\Model;
@@ -14,7 +15,7 @@ class Payment extends Model
 
     protected function casts(): array
     {
-        return ['paid_on' => 'date', 'amount' => 'float', 'method' => PaymentMethod::class];
+        return ['paid_on' => 'date', 'amount' => 'float', 'method' => PaymentMethod::class, 'type' => PaymentType::class];
     }
 
     public function distributor(): BelongsTo
