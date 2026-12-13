@@ -101,7 +101,11 @@ class IssueInvoiceRequest extends FormRequest
     /** @return list<array{product_id: int, units: float, bonus: ?float}> */
     public function lines(): array
     {
-        return array_map(fn ($l) => ['product_id' => (int) $l['product_id'], 'units' => (float) $l['units'], 'bonus' => isset($l['bonus']) && $l['bonus'] !== '' ? (float) $l['bonus'] : null], $this->validated('lines'));
+        return array_map(fn ($l) => [
+            'product_id' => (int) $l['product_id'], 'units' => (float) $l['units'],
+            'bonus' => isset($l['bonus']) && $l['bonus'] !== '' ? (float) $l['bonus'] : null,
+            'bonus_price' => isset($l['bonus_price']) && $l['bonus_price'] !== '' ? (float) $l['bonus_price'] : 0.0,
+        ], $this->validated('lines'));
     }
 
     public function previewing(): bool
