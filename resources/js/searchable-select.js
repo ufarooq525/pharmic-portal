@@ -33,6 +33,8 @@ function wants(select) {
 
 function enhance(select) {
     sweep();
+    // Keep the box exactly as wide as the plain dropdown it replaces, so nothing around it moves.
+    const width = select.offsetWidth;
     const empty = [...select.options].find((o) => o.value === '');
     const ts = new TomSelect(select, {
         plugins: ['dropdown_input'],
@@ -57,10 +59,24 @@ function enhance(select) {
     });
     // Tom Select copies the select's classes (size, spacing) to its wrapper; the box itself is drawn by .ts-control.
     ts.wrapper.classList.remove('field');
+    if (width) ts.wrapper.style.minWidth = `${width}px`;
     live.add(ts);
     ts.dropdown.querySelector('.dropdown-input')?.setAttribute('aria-label', 'Type to search');
     return ts;
 }
+
+// Once enhanced, a press on the box always opens the list, also right after a pick (the box keeps focus
+// then, and Tom Select would otherwise ignore the press because openOnFocus is off).
+document.addEventListener('mousedown', (event) => {
+    if (event.button !== 0) return;
+    const control = event.target.closest('.ts-control');
+    if (!control) return;
+    const ts = [...live].find((t) => t.control === control);
+    if (!ts || ts.isOpen || ts.isDisabled) return;
+    event.preventDefault();
+    ts.focus();
+    ts.open();
+}, true);
 
 // First use: a press or tap opens the search list straight away; Tab onto it enhances it and keeps focus.
 document.addEventListener('mousedown', (event) => {

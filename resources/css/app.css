@@ -399,7 +399,7 @@
     .spinner { @apply inline-block size-4 flex-none animate-spin rounded-full border-2 border-current border-r-transparent align-[-2px]; }
     [aria-busy='true'] { cursor: progress; }
     #main { transition: opacity .2s; }
-    body[aria-busy='true'] #main { opacity: 0.6; }
+    body[data-dim] #main { opacity: 0.6; }
 
     /* Dark sticky action bar (import review) */
     .action-bar { @apply sticky bottom-3 flex flex-wrap items-center justify-between gap-3.5 rounded-2xl bg-bar px-[18px] py-3.5 text-white; }
@@ -442,7 +442,8 @@
     border: 1px solid var(--sky-field-line); border-radius: 0.75rem; background: var(--sky-surface); color: var(--sky-ink); position: relative;
     transition: border-color .15s, box-shadow .15s;
 }
-.ts-wrapper.min-h-10 .ts-control, .ts-wrapper.min-h-9 .ts-control { min-height: 2.5rem; padding-block: 0.3rem; }
+.ts-wrapper.min-h-10 .ts-control { min-height: 2.5rem; padding-block: 0.3rem; }
+.ts-wrapper.min-h-9 .ts-control { min-height: 2.25rem; padding-block: 0.25rem; }
 .ts-wrapper .ts-control::after {
     content: ''; position: absolute; right: 0.85rem; top: 50%; width: 0.5rem; height: 0.5rem; margin-top: -0.35rem;
     border-right: 2px solid var(--sky-muted); border-bottom: 2px solid var(--sky-muted); transform: rotate(45deg); pointer-events: none;

@@ -176,20 +176,32 @@ const cleanAddress = (url) => url.pathname + url.hash;
 const loader = document.getElementById('page-loader');
 const fetchPill = document.getElementById('fetch-pill');
 let loaderTimer;
-function showLoader() {
+// quiet: an update within the page (a filter, a save, a page number). It shows only the thin bar at the
+// top; the content stays as it is until the new one replaces it, so the screen never dims or blinks.
+// Going to another page also dims the content and shows "Loading…", but only if it is slow.
+let dimTimer;
+function showLoader(quiet = false) {
     if (!loader) return;
     clearTimeout(loaderTimer);
-    // Fast pages never flash the bar; it appears only if loading takes over 120 ms.
+    clearTimeout(dimTimer);
+    // Fast pages never flash the bar; it appears only if loading takes over 150 ms.
     loaderTimer = setTimeout(() => {
         loader.dataset.active = '';
         document.body.setAttribute('aria-busy', 'true');
-        if (fetchPill) fetchPill.hidden = false;
         document.querySelectorAll('[data-refresh]').forEach((b) => b.setAttribute('aria-busy', 'true'));
-    }, 120);
+    }, 150);
+    if (!quiet) {
+        dimTimer = setTimeout(() => {
+            document.body.dataset.dim = '';
+            if (fetchPill) fetchPill.hidden = false;
+        }, 600);
+    }
 }
 function hideLoader() {
     clearTimeout(loaderTimer);
+    clearTimeout(dimTimer);
     if (loader) delete loader.dataset.active;
+    delete document.body.dataset.dim;
     document.body.removeAttribute('aria-busy');
     if (fetchPill) fetchPill.hidden = true;
     document.querySelectorAll('[data-refresh][aria-busy]').forEach((b) => b.removeAttribute('aria-busy'));
@@ -678,7 +690,7 @@ async function backgroundSubmit(form, inDrawer = false) {
     form.querySelectorAll('.field-error, [data-form-problem]').forEach((el) => el.remove());
     form.querySelectorAll('[aria-invalid]').forEach((el) => el.removeAttribute('aria-invalid'));
     lockButtons(form, true);
-    if (!inDrawer) showLoader();
+    if (!inDrawer) showLoader(true);
 
     const fail = (message) => {
         lockButtons(form, false);
@@ -928,7 +940,7 @@ function showSoftPage(doc, url, push, quiet = false) {
 
 async function softNavigate(url, push = true, quiet = false) {
     const id = ++softRequest;
-    showLoader();
+    showLoader(quiet);
     try {
         const { response, doc } = await fetchPage(url.href);
         if (id !== softRequest) return;

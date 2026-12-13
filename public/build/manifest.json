@@ -120,7 +120,7 @@
     "src": "node_modules/@fontsource/roboto-mono/files/roboto-mono-vietnamese-500-normal.woff2"
   },
   "resources/css/app.css": {
-    "file": "assets/app-BCMMMQ9m.css",
+    "file": "assets/app-DmBRqY5A.css",
     "name": "app",
     "names": [
       "app.css"
@@ -161,7 +161,7 @@
     ]
   },
   "resources/js/app.js": {
-    "file": "assets/app-bhbUh2ps.js",
+    "file": "assets/app-CiZ4j3Hy.js",
     "name": "app",
     "src": "resources/js/app.js",
     "isEntry": true
