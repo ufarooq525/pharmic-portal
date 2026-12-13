@@ -18,7 +18,7 @@ class ProductPageController
     {
         return view('catalog::products', [
             'period' => Period::fromRequest($request),
-            'products' => $list = $products->withRatesAndAliases(),
+            'products' => $list = $products->withRates(),
             'productsPage' => Paginate::collection($list, 25),
             'canEdit' => $request->user()->can('products.rates'),
             'editing' => $request->integer('edit') ?: null,

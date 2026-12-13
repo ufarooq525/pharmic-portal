@@ -18,11 +18,11 @@ class ProductRepository extends Repository
         return $this->query()->where('is_active', true)->orderBy('name')->get($columns);
     }
 
-    /** Every product with all its dated rates (newest first) and the spellings linked to it. */
-    public function withRatesAndAliases(): Collection
+    /** Every product with all its dated rates (newest first). */
+    public function withRates(): Collection
     {
         return $this->query()->orderBy('name')
-            ->with(['rates' => fn ($q) => $q->orderByDesc('effective_from'), 'aliases:id,product_id,name_in_file'])->get();
+            ->with(['rates' => fn ($q) => $q->orderByDesc('effective_from')])->get();
     }
 
     public function withCurrentRate(): Collection
