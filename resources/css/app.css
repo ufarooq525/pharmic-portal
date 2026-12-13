@@ -328,6 +328,8 @@
     .drawer[data-size='narrow'] .drawer-panel form[class*='grid'] { grid-template-columns: minmax(0, 1fr) !important; }
     .drawer[data-size='narrow'] .drawer-panel form[class*='grid'] > * { grid-column: 1 / -1; }
     .drawer-panel .card { box-shadow: none; padding: 0; border-radius: 0; }
+    /* A payslip opened in the drawer: the letterhead and signature lines are for the printed copy */
+    .drawer-panel .letterhead, .drawer-panel .print-footer { display: none; }
     /* Only shown when a page's section opens in the drawer (e.g. the payslip's print link) */
     .drawer-only { display: none; }
     .drawer-panel .drawer-only { display: flex; }
@@ -498,9 +500,31 @@
 .ts-dropdown .highlight { background: color-mix(in srgb, var(--sky-accent) 22%, transparent); border-radius: 3px; }
 @media (max-width: 639px) { .ts-wrapper { width: 100%; } .ts-dropdown .ts-dropdown-content { max-height: 45vh; } .ts-dropdown .option { padding-block: 0.7rem; } }
 
+/* Ledger statement on phones (< 640 px): each entry is a two-line card, nothing clipped and
+   "Dr/Cr" on the same line as its amount (M3). Line 1: date, type, number; line 2: debit, credit, balance. */
+@media screen and (max-width: 639.98px) {
+    .stmt-table { min-width: 0 !important; }
+    .stmt-table thead { display: none; }
+    .stmt-table tbody tr, .stmt-table tfoot tr { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .3rem .75rem; padding: .8rem .25rem; border-bottom: 1px solid var(--sky-hair); }
+    .stmt-table td { display: block; padding: 0 !important; border: 0 !important; min-width: 0 !important; background: transparent !important; box-shadow: none !important; border-radius: 0 !important; }
+    .stmt-table td:empty { display: none; }
+    .stmt-table td:first-child { grid-column: 1; }
+    .stmt-table td:nth-child(2) { grid-column: 2 / -1; justify-self: end; }
+    .stmt-table td.stmt-narration { grid-column: 1 / -1; }
+    .stmt-table td[data-label] { text-align: right; white-space: nowrap; }
+    .stmt-table td[data-label]::before { content: attr(data-label); display: block; font-size: 12px; font-weight: 700; color: var(--sky-muted); }
+    .stmt-table td[data-label]:empty { display: block; visibility: hidden; }
+    .stmt-table td.no-print { grid-column: 1 / -1; text-align: right; }
+    .stmt-table td.no-print:empty { display: none; }
+    .stmt-table tfoot tr { background: var(--sky-soft); border-radius: 12px; padding: .8rem; }
+}
+
+/* Printed documents: a detail the client has yet to give shows as a marked placeholder (M5) */
+.placeholder { border: 1px dashed #9aa3b5; border-radius: 4px; padding: 0 .35em; color: #6b7487; font-style: italic; }
+
 /* Printing any page (Print / PDF buttons, or the browser's own print): just the content, on white. */
 @media print {
-    @page { margin: 12mm; }
+    @page { margin: 12mm 12mm 16mm; @bottom-right { content: "Page " counter(page) " of " counter(pages); font: 9pt sans-serif; color: #555; } }
     html, body { background: #fff !important; color: #111 !important; }
     #sidebar, .sidebar-backdrop, .phone-bar, #toasts, .page-loader, .fetch-pill, #drawer, .no-print,
     #main .btn, #main .tabs, #main form[method="get"], #main nav[aria-label="Pages"], #main [data-refresh] { display: none !important; }
