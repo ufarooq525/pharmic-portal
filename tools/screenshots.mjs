@@ -33,7 +33,8 @@ for (const [mode, viewport, theme] of [['light', { width: 1440, height: 900 }, '
     await page.goto(`${BASE}/login`);
     await page.fill('#email', 'owner@example.com');
     await page.fill('#password', process.env.SEED_OWNER_PASSWORD || 'change-me-now');
-    await Promise.all([page.waitForNavigation(), page.click('button[type=submit]')]);
+    await page.click('form[action$="/login"] button.btn-primary');
+    await page.waitForURL((url) => !url.pathname.endsWith('/login'), { timeout: 30000 });
 
     for (const [name, path] of pages) {
         try {
