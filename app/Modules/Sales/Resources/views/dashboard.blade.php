@@ -3,13 +3,12 @@
     $t = $totals;
     $confirmed = collect($checklist)->where('tone', 'ok')->count();
     $files = count($checklist);
-    $donePct = $files ? round($confirmed / $files * 100) : 0;
-    $margin = $t['value_exfp'] > 0 ? $t['gross_profit'] / $t['value_exfp'] * 100 : 0;
-    $levels = ['out' => ['Out of stock', 'bad'], 'low' => ['Reorder', 'warn'], 'ok' => ['OK', 'ok']];
-    $palette = ['var(--sky-c1)', 'var(--sky-c2)', 'var(--sky-c3)', 'var(--sky-c4)', 'var(--sky-c5)', 'var(--sky-c6)', 'var(--sky-c7)'];
+    $open = $files - $confirmed;
     $attnIcon = ['bad' => 'alert', 'warn' => 'alert', 'mute' => 'upload', 'info' => 'file', 'ok' => 'check'];
+    $user = auth()->user();
+    $dd = $distributorData;
 
-    // Six-month area chart (viewBox 600 × 200, 24px padding).
+    // Six-month chart of invoiced sales (viewBox 600 × 200, 24px padding).
     $tmax = max(1, ...array_column($trend, 'value'));
     $pts = collect($trend)->values()->map(fn ($m, $i) => [
         'x' => round(24 + $i * (552 / max(1, count($trend) - 1)), 1),
@@ -19,143 +18,85 @@
     $area = 'M'.$pts->first()['x'].',176 L'.$pts->map(fn ($p) => $p['x'].','.$p['y'])->join(' L').' L'.$pts->last()['x'].',176 Z';
     $hasTrend = collect($trend)->sum('value') > 0;
 
-    $open = $files - $confirmed;
-    $distMax = max(1, ...array_map(fn ($d) => (float) $d['value'], $byDistributor ?: [['value' => 1]]));
-    $filtered = array_filter($filters);
-    $canUpload = auth()->user()->can('imports.upload');
-    $initials = fn (string $name) => collect(preg_split('/\s+/', trim($name)))->take(2)->map(fn ($w) => mb_strtoupper(mb_substr($w, 0, 1)))->join('');
-    $productMax = max(1, ...array_map(fn ($i) => (float) $i['value'], $byProduct ?: [['value' => 1]]));
-    $noSales = 'No invoices for '.$period->format('F').($filtered ? ' with these filters' : '').' yet';
-    $noSalesHint = 'Sales figures come from your own invoices and appear as soon as one is issued.';
-    $upload = ! $filtered && auth()->user()->can('invoices.issue') ? ['New invoice', route('invoices.index', $q)] : [null, null];
-    $shownActions = 6;
-    // A month with no confirmed sales: one message instead of four empty cards.
-    $noSalesMonth = ! $byDistributor && ! $byProduct && ! $topCustomers && ! $byRep['rows'];   // nothing invoiced and no files
+    // The things an operator does every day, one click away.
+    $quick = array_filter([
+        $user->can('invoices.issue') ? ['New invoice', route('invoices.index', $q), 'receipt'] : null,
+        $user->can('ledger.view') ? ['Record a payment', route('ledger.index', $q), 'cash'] : null,
+        $user->can('stock.receive') ? ['Receive stock', route('inventory.index', $q).'#receive', 'box'] : null,
+        $user->can('imports.upload') ? ['Upload a customer-wise file', route('imports.index', $q), 'upload'] : null,
+    ]);
+    $passing = array_filter([
+        $files && $open === 0 ? 'Every distributor’s file is in' : null,
+        ! collect($actions)->contains('what', 'Invoices without a medical rep') ? 'Every invoice names a medical rep' : null,
+        ! collect($actions)->contains('cta', 'Inventory') ? 'Every product has enough stock' : null,
+    ]);
 @endphp
-<x-layouts.app title="Dashboard" description="{{ $period->format('F Y') }} at a glance: units, sales at Ex-FP, gross profit, sales tax, MR incentive and the month-end checklist.">
+<x-layouts.app title="Dashboard" description="{{ $period->format('F Y') }} at a glance: sales, money received, what is owed, stock and what still needs doing.">
 
-    {{-- Month-end hero: where the month stands and what to do next --}}
+    {{-- The month, and the everyday jobs one click away --}}
     <section class="hero" aria-labelledby="dash-h">
         <span class="hero-glow" aria-hidden="true"></span>
-        <div class="relative flex flex-wrap items-center justify-between gap-6">
+        <div class="relative flex flex-wrap items-end justify-between gap-6">
             <div class="flex min-w-0 max-w-[62ch] flex-1 flex-col gap-3">
-                <span class="hero-eyebrow self-start"><x-icon name="checklist" :size="14" /> Month end · {{ $period->format('F Y') }}</span>
+                <span class="hero-eyebrow self-start"><x-icon name="checklist" :size="14" /> {{ $period->format('F Y') }}</span>
                 <h1 id="dash-h" class="m-0 text-[26px] font-extrabold tracking-[-0.025em] sm:text-[32px]">{{ $period->format('F Y') }} at a glance</h1>
-                <p class="hero-sub m-0">
-                    Sales come from your invoices; the distributors’ files are there to verify them.
-                    {{ $open > 0 ? $open.' of '.$files.' '.str('distributor')->plural($files).' still need attention before the month can close.' : 'Every distributor’s file is confirmed, so the month can close.' }}
-                </p>
-                @if ($files)
-                    <div class="flex flex-col gap-1.5">
-                        <div class="close-track" aria-hidden="true">
-                            @foreach ($checklist as $row)
-                                <span class="close-seg" data-tone="{{ $row['tone'] }}" title="{{ $row['name'] }}: {{ $row['label'] }}"></span>
-                            @endforeach
-                        </div>
-                        <span class="hero-sub text-[12px]">One bar per distributor · green is confirmed, amber needs a look</span>
+                <p class="hero-sub m-0">Your sales, money and stock this month, and what still needs doing.</p>
+                @if ($quick)
+                    <div class="mt-1 flex flex-wrap gap-2">
+                        @foreach ($quick as $k => [$label, $url, $icon])
+                            <a href="{{ $url }}" class="btn {{ $loop->first ? 'btn-light' : 'btn-ghost-dark' }}"><x-icon :name="$icon" :size="16" /> {{ $label }}</a>
+                        @endforeach
                     </div>
                 @endif
-                <div class="mt-1 flex flex-wrap gap-2">
-                    @if ($canUpload)
-                        <a href="{{ route('imports.index', $q) }}" class="btn btn-light"><x-icon name="upload" :size="16" /> Upload a file</a>
-                    @endif
-                    <a href="{{ route('reports.export', ['type' => 'sales'] + $q + $filtered) }}" class="btn btn-ghost-dark"><x-icon name="download" :size="16" /> Export<span class="max-sm:hidden">&nbsp;CSV</span></a>
-                    <x-refresh-button class="btn-ghost-dark" />
-                </div>
             </div>
-            <div class="ring max-sm:hidden" style="--p: {{ $donePct }}" role="img" aria-label="{{ $confirmed }} of {{ $files }} files confirmed">
-                <span class="flex flex-col items-center leading-none">
-                    <span class="num text-[24px] font-semibold">{{ $confirmed }}<span class="text-[15px] text-[#9fb0d6]">/{{ $files }}</span></span>
-                    <span class="mt-1 text-[11px] font-bold text-[#c3cbe0]">confirmed</span>
-                </span>
-            </div>
+            <form method="get" class="flex flex-col gap-1" aria-label="Choose the month">
+                <label for="d-period" class="text-[12px] font-bold text-[#c3cbe0]">Month</label>
+                <input id="d-period" name="period" type="month" value="{{ $period->format('Y-m') }}" class="field min-h-10 w-auto py-1.5" data-autosubmit>
+                <noscript><button class="btn btn-sm">Show</button></noscript>
+            </form>
         </div>
     </section>
 
-    {{-- Filters: the same ones the reports use, so both screens agree --}}
-    {{-- Phones: two per row; tablets: four across; wide screens: one row --}}
-    <form method="get" class="toolbar max-lg:grid max-lg:grid-cols-2 sm:max-lg:grid-cols-4" aria-label="Dashboard filters">
-        <div class="flex flex-col gap-1">
-            <label for="d-period" class="label">Month</label>
-            <input id="d-period" name="period" type="month" value="{{ $period->format('Y-m') }}" class="field min-h-10 w-auto py-1.5 max-lg:w-full" data-autosubmit>
-        </div>
-        @foreach ($options as $name => [$all, $list])
-            <div class="flex min-w-0 flex-col gap-1">
-                <label for="d-{{ $name }}" class="label">{{ str($all)->after('All ')->ucfirst()->singular() }}</label>
-                <select id="d-{{ $name }}" name="{{ $name }}" class="field min-h-10 w-auto min-w-[170px] py-1.5 max-lg:w-full max-lg:min-w-0" data-autosubmit>
-                    <option value="">{{ $all }}</option>
-                    @foreach ($list as $o)
-                        <option value="{{ $o->id }}" @selected($filters[$name] === $o->id)>{{ $o->name }}</option>
-                    @endforeach
-                </select>
-            </div>
-        @endforeach
-        @if ($filtered)
-            <a href="{{ route('dashboard', $q) }}" class="btn btn-sm mb-0.5 max-lg:col-span-full max-lg:justify-self-start">Clear filters</a>
-        @endif
-        <noscript><button class="btn btn-sm">Apply</button></noscript>
-    </form>
-
-    {{-- KPI tiles --}}
-    <div class="grid grid-cols-2 gap-3.5 md:grid-cols-6 xl:grid-cols-5">
-        <x-kpi class="md:col-span-2 xl:col-span-1" icon="box" tone="c1" label="Units sold" :value="fmt_num($t['units'])" :delta="$deltas['units']" :note="'+ '.fmt_num($t['bonus_units']).' bonus units'" />
-        <x-kpi class="md:col-span-2 xl:col-span-1" icon="trend" tone="c2" label="Sales at Ex-FP" :value="fmt_rs($t['value_exfp'])" :delta="$deltas['value_exfp']" note="Achieved value" />
-        <x-kpi class="md:col-span-2 xl:col-span-1" icon="profit" tone="c6" label="Gross profit" :value="fmt_rs($t['gross_profit'])" :delta="$deltas['gross_profit']" :note="fmt_pct($margin).' of sales'" />
-        <x-kpi class="md:col-span-3 xl:col-span-1" icon="receipt" tone="c3" label="Sales tax" :value="fmt_rs($t['sales_tax'])" :note="'Per product rate · WHT '.fmt_num($t['withholding_tax'])" />
-        <x-kpi class="col-span-2 md:col-span-3 xl:col-span-1" icon="people" tone="c4" label="MR incentive" :value="fmt_rs($t['incentive'])" :delta="$deltas['incentive']" note="On our invoices" />
+    {{-- Four numbers --}}
+    <div class="grid grid-cols-2 gap-3.5 lg:grid-cols-4">
+        <x-kpi icon="trend" tone="c2" label="Sales this month" :value="fmt_rs($t['value_tp'])" :delta="$deltas['value_tp']" :note="fmt_num($t['units']).' units invoiced'" />
+        <x-kpi icon="cash" tone="c6" label="Payments received" :value="fmt_rs($money['received'])" note="this month" />
+        <x-kpi icon="book" tone="c3" label="Still to collect" :value="fmt_rs($money['toCollect'])" note="owed at month end" />
+        <x-kpi icon="box" tone="c1" label="Stock value" :value="fmt_rs($stockValue)" note="at cost, month end" />
     </div>
 
     <div class="dash-grid">
-        {{-- Needs your attention --}}
+        {{-- What to do --}}
         <section class="card span-7" aria-labelledby="todo-h">
-            <x-card-head id="todo-h" title="Needs your attention" icon="bell" tone="c5">
-                @if ($actions)<span class="chip chip-warn">{{ count($actions) }} to do</span>@endif
+            <x-card-head id="todo-h" title="To do" icon="bell" tone="c5">
+                @if ($actions)<span class="chip chip-warn">{{ count($actions) }}</span>@endif
             </x-card-head>
             @if ($actions)
                 <ul class="m-0 flex list-none flex-col gap-2 p-0">
-                    @foreach (array_slice($actions, 0, $shownActions) as $a)
+                    @foreach ($actions as $a)
                         @include('sales::_attention', ['a' => $a, 'icon' => $attnIcon])
                     @endforeach
                 </ul>
-                @if (count($actions) > $shownActions)
-                    <details class="attn-more">
-                        <summary class="link-btn -ml-2 inline-flex items-center">Show {{ count($actions) - $shownActions }} more</summary>
-                        <ul class="m-0 mt-2 flex list-none flex-col gap-2 p-0">
-                            @foreach (array_slice($actions, $shownActions) as $a)
-                                @include('sales::_attention', ['a' => $a, 'icon' => $attnIcon])
-                            @endforeach
-                        </ul>
-                    </details>
-                @endif
-                {{-- The checks that pass, so the card says what is already fine (not just what is not) --}}
-                @php($passing = array_filter([
-                    $open === 0 ? 'Every distributor’s file is confirmed' : null,
-                    ! collect($actions)->contains('what', 'Invoices without a medical rep') ? 'Every invoice names a medical rep' : null,
-                    ! collect($actions)->contains('cta', 'Inventory') ? 'Every product is above its reorder level' : null,
-                ]))
-                @if ($passing)
-                    <ul class="m-0 mt-1 flex list-none flex-col gap-2 border-t border-hair p-0 pt-3.5" aria-label="Checks that pass">
-                        @foreach ($passing as $ok)
-                            <li class="flex items-center gap-2.5 text-[13px] text-muted">
-                                <span class="flex size-5 flex-none items-center justify-center rounded-full bg-ok-soft text-ok"><x-icon name="check" :size="13" /></span>{{ $ok }}
-                            </li>
-                        @endforeach
-                    </ul>
-                @endif
             @else
-                <div class="flex flex-1 items-center gap-3 rounded-2xl bg-ok-soft px-4 py-3.5 font-semibold text-ok">
+                <div class="flex items-center gap-3 rounded-2xl bg-ok-soft px-4 py-3.5 font-semibold text-ok">
                     <span class="flex size-9 flex-none items-center justify-center rounded-full bg-ok text-surface"><x-icon name="check" /></span>
-                    All clear. Every file is confirmed, every customer has a rep and stock is healthy, so the month can close.
+                    Nothing to do. Everything for {{ $period->format('F') }} is in order.
                 </div>
+            @endif
+            @if ($actions && $passing)
+                <ul class="m-0 flex list-none flex-col gap-2 border-t border-hair p-0 pt-3.5" aria-label="Already done">
+                    @foreach ($passing as $ok)
+                        <li class="flex items-center gap-2.5 text-[13px] text-muted">
+                            <span class="flex size-5 flex-none items-center justify-center rounded-full bg-ok-soft text-ok"><x-icon name="check" :size="13" /></span>{{ $ok }}
+                        </li>
+                    @endforeach
+                </ul>
             @endif
         </section>
 
-        {{-- Month-end checklist --}}
+        {{-- Closing the month --}}
         <section class="card span-5" aria-labelledby="close-h">
-            <x-card-head id="close-h" title="Month-end checklist" icon="checklist" tone="c6">
-                <span class="num font-semibold">{{ $confirmed }}/{{ $files }}</span>
-                <a href="{{ route('imports.index', $q) }}" class="btn btn-sm">Open imports</a>
-            </x-card-head>
+            <x-card-head id="close-h" title="Month end" icon="checklist" tone="c6" />
             <div id="month-lock" class="flex flex-wrap items-center justify-between gap-3 rounded-2xl px-3.5 py-3 {{ $closedMonth ? 'bg-ok-soft text-ok' : 'bg-sunk' }}">
                 <span class="flex min-w-0 flex-col">
                     @if ($closedMonth)
@@ -206,56 +147,27 @@
                     </section>
                 @endif
             @endif
-            <div class="table-wrap">
-                <table class="data">
-                    <thead><tr><th scope="col">Distributor</th><th scope="col" class="max-sm:hidden">City</th><th scope="col">Status</th></tr></thead>
-                    <tbody>
-                    @foreach ($checklist as $row)
-                        <tr>
-                            <td class="font-bold">
-                                <a href="{{ $row['import_id'] ? route('imports.show', $row['import_id']) : route('imports.index', $q + ['distributor' => $row['distributor_id']]) }}" class="text-ink no-underline hover:underline" data-row-target>{{ $row['name'] }}</a>
-                            </td>
-                            <td class="text-muted max-sm:hidden">{{ $row['city'] }}</td>
-                            <td class="whitespace-nowrap"><x-chip :tone="$row['tone']">{{ $row['label'] }}</x-chip></td>
-                        </tr>
-                    @endforeach
-                    </tbody>
-                </table>
-            </div>
+            <ul class="m-0 flex list-none flex-col gap-2 p-0 text-[14px]">
+                <li class="flex items-center justify-between gap-3">
+                    <span>Customer-wise files received</span>
+                    <a href="{{ route('imports.index', $q) }}" class="num font-bold {{ $open ? 'text-warn' : 'text-ok' }}">{{ $confirmed }} of {{ $files }}</a>
+                </li>
+                <li class="flex items-center justify-between gap-3">
+                    <span>Invoiced this month</span>
+                    <a href="{{ $user->can('invoices.view') ? route('invoices.index', $q) : '#' }}" class="num font-bold text-ink">{{ fmt_num($money['invoices']) }} {{ str('invoice')->plural($money['invoices']) }}</a>
+                </li>
+                @if ($money['payroll'] !== null)
+                    <li class="flex items-center justify-between gap-3">
+                        <span>MR payroll (incl. incentive {{ fmt_rs($t['incentive']) }})</span>
+                        <a href="{{ route('payroll.index', $q) }}" class="num font-bold text-ink">{{ fmt_rs($money['payroll']) }}</a>
+                    </li>
+                @endif
+            </ul>
         </section>
 
-        @if ($noSalesMonth)
-            <section class="card span-6" aria-labelledby="nosales-h">
-                <x-card-head id="nosales-h" title="Sales this month" icon="trend" tone="c1" />
-                <x-empty-state icon="trend" :title="$noSales" :action="$upload[0]" :href="$upload[1]">{{ $noSalesHint }} Sales by distributor and product and the rep leaderboard fill in here.</x-empty-state>
-            </section>
-        @else
-        {{-- Sales by distributor --}}
-            <section class="card span-6" aria-labelledby="dist-h">
-                <x-card-head id="dist-h" title="Sales by distributor" icon="truck" tone="c1">Value at Ex-FP</x-card-head>
-                @if ($byDistributor)
-                    <ul class="m-0 flex list-none flex-col gap-3.5 p-0">
-                        @foreach ($byDistributor as $i => $d)
-                            <li class="flex flex-col gap-1.5">
-                                <span class="flex items-baseline justify-between gap-3">
-                                    <span class="flex min-w-0 items-center gap-2"><span class="dot" style="background: {{ $palette[$i % count($palette)] }}"></span><b class="truncate">{{ $d['label'] }}</b></span>
-                                    <span class="num text-[13px] font-medium">{{ $d['display'] }}</span>
-                                </span>
-                                <span class="bar-track h-2.5" aria-hidden="true"><span class="block h-full rounded-[7px]" style="width: {{ max(2, round($d['value'] / $distMax * 100)) }}%; background: {{ $palette[$i % count($palette)] }}"></span></span>
-                                <span class="text-[12px] text-muted">{{ $d['sub'] }}</span>
-                            </li>
-                        @endforeach
-                    </ul>
-                @else
-                    <x-empty-state icon="truck" :title="$noSales" :action="$upload[0]" :href="$upload[1]">{{ $noSalesHint }}</x-empty-state>
-                @endif
-            </section>
-    
-        @endif
-
-        {{-- Trend --}}
-        <section class="card span-6" aria-labelledby="trend-h">
-            <x-card-head id="trend-h" title="Sales over six months" icon="chart" tone="c2">Value at Ex-FP</x-card-head>
+        {{-- Sales trend --}}
+        <section class="card span-7" aria-labelledby="trend-h">
+            <x-card-head id="trend-h" title="Sales, last six months" icon="chart" tone="c2">From your invoices, at Ex-FP</x-card-head>
             <figure class="m-0 flex flex-1 flex-col justify-end">
                 <svg viewBox="0 0 600 206" class="trend-chart h-auto w-full" role="img" aria-label="Monthly sales at Ex-FP: {{ collect($trend)->map(fn ($m) => $m['label'].' '.fmt_rs($m['value']))->join(', ') }}">
                     <defs>
@@ -285,125 +197,26 @@
                     @endforeach
                 </svg>
             </figure>
-            <p class="m-0 text-[12px] text-muted">Click a month to open it.</p>
+            <p class="m-0 text-[12px] text-muted">Click a month to open it. More detail: <a href="{{ route('sales.index', $q) }}">Sales overview</a> · <a href="{{ route('reports.show', ['type' => 'sales'] + $q) }}">Reports</a> · <a href="{{ route('inventory.index', $q) }}">Inventory</a></p>
         </section>
 
-        @unless ($noSalesMonth)
-        {{-- Units by product --}}
-        <section class="card span-12" aria-labelledby="prod-h">
-            <x-card-head id="prod-h" title="Units by product" icon="pill" tone="c3">Sold units, excluding bonus</x-card-head>
-            @if ($byProduct)
-                <ul class="m-0 grid list-none gap-x-8 gap-y-3.5 p-0 lg:grid-cols-2">
-                    @foreach ($byProduct as $i => $item)
-                        <li class="flex flex-col gap-1.5">
-                            <span class="flex items-baseline justify-between gap-3">
-                                <span class="flex min-w-0 items-center gap-2"><span class="dot" style="background: {{ $palette[$i % count($palette)] }}"></span><b class="truncate">{{ $item['label'] }}</b></span>
-                                <span class="num text-[13px] font-medium">{{ $item['display'] }}</span>
-                            </span>
-                            <span class="bar-track h-2.5" aria-hidden="true"><span class="block h-full rounded-[7px]" style="width: {{ max(2, round((float) $item['value'] / $productMax * 100)) }}%; background: {{ $palette[$i % count($palette)] }}"></span></span>
-                            <span class="text-[12px] text-muted">{{ $item['sub'] }}</span>
-                        </li>
-                    @endforeach
-                </ul>
-            @else
-                <x-empty-state icon="pill" :title="$noSales">{{ $noSalesHint }}</x-empty-state>
-            @endif
-        </section>
-
-        {{-- Top customers --}}
-        <section class="card span-4" aria-labelledby="cust-h">
-            <x-card-head id="cust-h" title="Top customers" icon="store" tone="c1">From distributor files · Rs, TP</x-card-head>
-            @if ($topCustomers)
-                <ol class="m-0 flex list-none flex-col p-0">
-                    @foreach ($topCustomers as $i => $c)
-                        <li class="flex items-center gap-3 border-b border-hair py-2.5 last:border-0">
-                            <span class="rank {{ $i === 0 ? 'bg-accent text-white' : '' }}">{{ $i + 1 }}</span>
-                            <span class="flex min-w-0 flex-1 flex-col">
-                                <b class="truncate">{{ $c['name'] }}</b>
-                                <span class="truncate text-[12px] text-muted">{{ $c['area'] ?: 'No area' }} · {{ str($c['distributor'])->before(' ') }} · {{ fmt_num($c['units']) }} units</span>
-                            </span>
-                            <span class="num text-right font-medium">{{ fmt_num($c['value']) }}</span>
-                        </li>
-                    @endforeach
-                </ol>
-            @else
-                <x-empty-state icon="store" title="No customer sales yet">The biggest buyers of the month show here.</x-empty-state>
-            @endif
-        </section>
-
-        {{-- Reps --}}
-        <section class="card span-4" aria-labelledby="rep-h">
-            <x-card-head id="rep-h" title="Medical rep leaderboard" icon="award" tone="c4" />
-            @if ($byRep['rows'])
-                @php($repMax = max(1, ...array_column($byRep['rows'], 'value')))
-                <ul class="m-0 flex list-none flex-col gap-3 p-0">
-                    @foreach ($byRep['rows'] as $i => $r)
-                        <li class="flex items-center gap-3">
-                            <span class="flex size-10 flex-none items-center justify-center rounded-full text-[13px] font-extrabold text-white" style="background: {{ $palette[$i % count($palette)] }}" aria-hidden="true">{{ $initials($r['name']) }}</span>
-                            <span class="flex min-w-0 flex-1 flex-col gap-1">
-                                <span class="flex items-baseline justify-between gap-2"><b class="truncate">{{ $r['name'] }}</b><span class="num text-[13px]">{{ fmt_num($r['value']) }}</span></span>
-                                <span class="bar-track h-2" aria-hidden="true"><span class="bar-fill" style="width: {{ max(2, round($r['value'] / $repMax * 100)) }}%"></span></span>
-                                <span class="text-[12px] text-muted">{{ $r['territory'] }} · incentive {{ fmt_rs($r['incentive']) }}</span>
-                            </span>
-                        </li>
-                    @endforeach
-                </ul>
-            @else
-                <x-empty-state icon="award" title="No rep sales yet">Reps rank here once invoices naming them are issued.</x-empty-state>
-            @endif
-            @if ($byRep['waiting'] > 0)
-                <p class="m-0 rounded-[12px] bg-warn-soft px-3 py-2 text-[13px] text-warn">{{ fmt_rs($byRep['waiting']) }} incentive is on invoices with no medical rep. <a href="{{ route('invoices.index', $q) }}" class="font-bold text-warn">Invoices</a></p>
-            @endif
-        </section>
-
-        @endunless
-
-        {{-- Money --}}
-        <section class="card {{ $noSalesMonth ? 'span-12' : 'span-4' }}" aria-labelledby="money-h">
-            <x-card-head id="money-h" title="Money this month" icon="cash" tone="c6" />
-            <dl class="m-0 grid grid-cols-2 gap-2.5 {{ $noSalesMonth ? 'md:grid-cols-4' : '' }}">
-                @foreach (array_filter([
-                    ['Invoiced', fmt_rs($money['invoiced']), 'incl. sales tax and WHT', route('ledger.index', $q)],
-                    ['Received', fmt_rs($money['received']), 'payments recorded', route('ledger.index', $q)],
-                    ['Invoices issued', fmt_num($money['invoices']), fmt_rs($money['invoicesTotal']), auth()->user()->can('invoices.view') ? route('invoices.index', $q) : null],
-                    $money['payroll'] !== null ? ['Net payroll', fmt_rs($money['payroll']), 'base + incentive', route('payroll.index', $q)] : null,
-                ]) as [$label, $value, $sub, $url])
+        {{-- The distributors' files, in brief --}}
+        <section class="card span-5" aria-labelledby="dd-h">
+            <x-card-head id="dd-h" title="Distributor data" icon="people" tone="c4">From their customer-wise files</x-card-head>
+            <dl class="m-0 grid grid-cols-2 gap-2.5">
+                @foreach ([
+                    ['Files received', $confirmed.' of '.$files, route('imports.index', $q)],
+                    ['They sold on', fmt_rs($dd['soldOn']), route('sales.index', $q)],
+                    ['Their customers', fmt_num($dd['customers']), route('customer-wise.index', $q)],
+                    ['Still need an MR', fmt_num($dd['needRep']), route('customers.index', ['status' => 'needs_rep'] + $q)],
+                ] as [$label, $value, $url])
                     <div class="flex min-w-0 flex-col gap-1 rounded-2xl bg-sunk px-3.5 py-3">
                         <dt class="text-[12px] font-bold text-muted">{{ $label }}</dt>
-                        <dd class="m-0 truncate text-[18px] font-extrabold tracking-[-0.02em] tabular-nums">@if ($url)<a href="{{ $url }}" class="text-ink no-underline hover:underline">{{ $value }}</a>@else{{ $value }}@endif</dd>
-                        <dd class="m-0 text-[12px] text-muted">{{ $sub }}</dd>
+                        <dd class="m-0 truncate text-[18px] font-extrabold tracking-[-0.02em] tabular-nums"><a href="{{ $url }}" class="text-ink no-underline hover:underline">{{ $value }}</a></dd>
                     </div>
                 @endforeach
             </dl>
-            <div class="mt-auto flex items-center justify-between gap-3 rounded-2xl bg-soft px-4 py-3 text-softfg">
-                <span class="font-bold">Taxes to deposit</span>
-                <span class="text-[18px] font-extrabold tracking-[-0.02em] tabular-nums">{{ fmt_rs($t['sales_tax'] + $t['withholding_tax']) }}</span>
-            </div>
-        </section>
-
-        {{-- Stock --}}
-        <section class="card span-12" aria-labelledby="stock-h">
-            <x-card-head id="stock-h" title="Stock watch" icon="warehouse" tone="c5">
-                <a href="{{ route('inventory.index', $q) }}" class="inline-flex items-center gap-1 font-bold text-accent-text no-underline hover:underline">Inventory <x-icon name="arrow" :size="14" /></a>
-            </x-card-head>
-            @if ($stock)
-                <ul class="m-0 grid list-none gap-x-8 gap-y-3.5 p-0 lg:grid-cols-2">
-                    @foreach (array_slice($stock, 0, 6) as $s)
-                        @php([$lvl, $tone] = $levels[$s['level']])
-                        <li class="flex items-center gap-3">
-                            <span class="flex min-w-0 flex-1 flex-col gap-1">
-                                <span class="flex items-baseline justify-between gap-2"><b class="truncate">{{ $s['name'] }}</b><span class="num whitespace-nowrap text-[13px] text-muted">{{ fmt_num($s['closing']) }} units</span></span>
-                                <span class="bar-track h-2" aria-hidden="true"><span class="block h-full rounded-[7px] bg-{{ $tone }}" style="width: {{ $s['cover'] === null ? 100 : max(3, min(100, round($s['cover'] / 6 * 100))) }}%"></span></span>
-                            </span>
-                            <span class="w-14 flex-none text-right text-[12px] text-muted max-sm:hidden">{{ $s['cover'] !== null ? fmt_num($s['cover'], 1).' mo' : '–' }}</span>
-                            <x-chip :tone="$tone">{{ $lvl }}</x-chip>
-                        </li>
-                    @endforeach
-                </ul>
-                <p class="m-0 text-[12px] text-muted">The six products with the least stock left. The bar shows months of cover, full at six months.</p>
-            @else
-                <x-empty-state icon="warehouse" title="No stock recorded yet" action="Inventory" :href="route('inventory.index', $q)">Receive stock to start tracking cover.</x-empty-state>
-            @endif
+            <p class="m-0 text-[12px] text-muted">For checking only: these figures never change your stock, ledger or incentive.</p>
         </section>
     </div>
 </x-layouts.app>

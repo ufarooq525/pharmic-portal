@@ -156,7 +156,7 @@ class IncentiveFromInvoicesTest extends TestCase
         $this->get('/reports/sales?period=2026-10')->assertOk()->assertSee('from issued invoices');
         $this->get('/reports/customers?period=2026-10')->assertRedirect('/customer-wise?period=2026-10');
         $this->get('/customer-wise?period=2026-10')->assertOk()->assertSee('ZAMAN MEDICAL STORE')->assertSee('Customer-wise sales');
-        $this->get('/dashboard?period=2026-10')->assertOk()->assertSee('Sales come from your invoices');
+        $this->get('/dashboard?period=2026-10')->assertOk()->assertSee('From your invoices, at Ex-FP');
     }
 
     public function test_the_sales_overview_puts_our_invoices_next_to_what_distributors_sold_on(): void
