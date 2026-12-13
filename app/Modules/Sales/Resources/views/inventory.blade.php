@@ -101,7 +101,7 @@
                 <div class="grid gap-4 sm:grid-cols-[repeat(auto-fit,minmax(170px,1fr))]">
                     <div class="flex flex-col gap-1.5">
                         <label for="r-date" class="label">Date received</label>
-                        <input id="r-date" name="received_on" type="date" required max="{{ now()->toDateString() }}" value="{{ old('received_on', now()->toDateString()) }}" class="field">
+                        <input id="r-date" name="received_on" type="date" required max="{{ now()->toDateString() }}" value="{{ old('received_on', \App\Support\Period::defaultDay($period)) }}" data-working-month="{{ $period->format('Y-m') }}" class="field">
                     </div>
                     <div class="flex flex-col gap-1.5">
                         <label for="r-ref" class="label">Invoice / GRN no.</label>

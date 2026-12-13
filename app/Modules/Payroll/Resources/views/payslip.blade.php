@@ -30,12 +30,12 @@
         </div>
         <table class="data">
             <tbody>
-            <tr><td>Base salary</td><td class="r">{{ fmt_num($row['base']) }}</td></tr>
+            <tr><td>Base salary</td><td class="r">{{ (float) $row['base'] ? fmt_num($row['base']) : 'Not set up' }}</td></tr>
             <tr><td>Incentive on {{ fmt_rs($row['sales']) }} invoiced (Ex-FP)</td><td class="r">{{ fmt_num($row['incentive']) }}</td></tr>
             @if ($row['allowance'])<tr><td>Allowance</td><td class="r">{{ fmt_num($row['allowance']) }}</td></tr>@endif
             @if ($row['deductions'])<tr><td>Deductions</td><td class="r">−{{ fmt_num($row['deductions']) }}</td></tr>@endif
             </tbody>
-            <tfoot><tr><td>Net pay</td><td class="r">{{ fmt_rs($row['net']) }}</td></tr></tfoot>
+            <tfoot><tr><td>Net pay</td><td class="r">{{ (float) $row['base'] ? fmt_rs($row['net']) : 'Set up the base salary first' }}</td></tr></tfoot>
         </table>
         @if ($row['note'])<p class="m-0 text-muted">{{ $row['note'] }}</p>@endif
 

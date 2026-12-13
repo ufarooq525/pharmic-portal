@@ -124,7 +124,7 @@
                                                 <form method="post" action="{{ route('distributors.unlink', [$current, $a]) }}" data-ajax data-confirm="Unlink “{{ $a->name_in_file }}”?">
                                                     @csrf
                                                     @method('delete')
-                                                    <button class="btn btn-sm" aria-label="Unlink {{ $a->name_in_file }}">Unlink</button>
+                                                    <button class="btn btn-sm btn-destructive" aria-label="Unlink {{ $a->name_in_file }}">Unlink</button>
                                                 </form>
                                             </td>
                                         @endif

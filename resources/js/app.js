@@ -5,6 +5,8 @@
  */
 
 import './searchable-select.js';
+import './date-fields.js';
+import './inline-validation.js';
 
 const THEME_KEY = 'pharmic-theme';
 

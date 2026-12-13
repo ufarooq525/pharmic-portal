@@ -104,7 +104,7 @@
                 <thead>
                 <tr>
                     @if ($canAssign)<th scope="col" class="w-10"><label class="sr-only" for="select-all">Tick every customer on this page</label><input id="select-all" type="checkbox" class="size-4 accent-[var(--sky-accent)]" data-select-all></th>@endif
-                    <th scope="col">Customer</th><th scope="col">Distributor</th><th scope="col" class="r">{{ $period->format('M') }} units</th><th scope="col" class="r">Bonus</th><th scope="col" class="r">Sales at trade price</th>
+                    <th scope="col">Customer</th><th scope="col">Distributor</th><th scope="col" class="r">{{ $period->format('M') }} units</th><th scope="col" class="r">Bonus</th><th scope="col" class="r">Sales at trade price (Rs)</th>
                     <th scope="col">Last bought</th><th scope="col">Status</th><th scope="col">Medical rep</th>
                 </tr>
                 </thead>
@@ -122,7 +122,7 @@
                         </td>
                         <td class="r">{{ $c->month_units !== null ? fmt_num($c->month_units) : '' }}</td>
                         <td class="r">{{ (float) $c->month_bonus ? fmt_num($c->month_bonus) : '' }}</td>
-                        <td class="r">{{ $c->month_value !== null ? fmt_rs($c->month_value) : '' }}</td>
+                        <td class="r">{{ $c->month_value !== null ? fmt_num($c->month_value) : '' }}</td>
                         <td class="whitespace-nowrap">{{ $c->last_seen->format('M Y') }}</td>
                         <td><x-chip :tone="$tone">{{ $label }}</x-chip></td>
                         <td>
@@ -154,7 +154,7 @@
                     <tr class="font-bold">
                         @if ($canAssign)<td></td>@endif
                         <td colspan="2">Total, {{ $period->format('F Y') }} · {{ fmt_num($customers->total()) }} customers</td>
-                        <td class="r">{{ fmt_num($totals->units) }}</td><td class="r">{{ fmt_num($totals->bonus) }}</td><td class="r">{{ fmt_rs($totals->value) }}</td>
+                        <td class="r">{{ fmt_num($totals->units) }}</td><td class="r">{{ fmt_num($totals->bonus) }}</td><td class="r">{{ fmt_num($totals->value) }}</td>
                         <td colspan="3" class="text-[12px] font-normal text-muted">From the distributors’ files, for checking only. Not part of stock or incentive.</td>
                     </tr>
                     </tfoot>

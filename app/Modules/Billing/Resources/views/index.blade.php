@@ -86,7 +86,7 @@
                     </div>
                     <div class="flex flex-col gap-1.5">
                         <label for="inv-date" class="label">Date</label>
-                        <input id="inv-date" name="issued_on" type="date" required max="{{ now()->toDateString() }}" value="{{ old('issued_on', now()->toDateString()) }}" class="field">
+                        <input id="inv-date" name="issued_on" type="date" required max="{{ now()->toDateString() }}" value="{{ old('issued_on', \App\Support\Period::defaultDay($period)) }}" data-working-month="{{ $period->format('Y-m') }}" class="field">
                     </div>
                     <div class="flex flex-col gap-1.5">
                         <label for="inv-ref" class="label">Reference (optional)</label>
@@ -167,7 +167,7 @@
                             <td class="whitespace-nowrap text-right">
                                 <a href="{{ route('invoices.print', $inv) }}" target="_blank" rel="noopener" class="btn btn-sm" aria-label="Print or save {{ $inv->number }} as PDF" data-row-target><x-icon name="printer" :size="15" /> Print</a>
                                 @if ($canCancel && $inv->status === InvoiceStatus::Issued && ! $inv->isCreditNote())
-                                    <a href="#cancel-{{ $inv->id }}" data-drawer="#cancel-{{ $inv->id }}" data-drawer-title="Cancel {{ $inv->number }}" class="btn btn-sm">Cancel</a>
+                                    <span class="action-apart"><a href="#cancel-{{ $inv->id }}" data-drawer="#cancel-{{ $inv->id }}" data-drawer-title="Cancel {{ $inv->number }}" class="btn btn-sm btn-destructive" aria-label="Cancel {{ $inv->number }}">Cancel invoice</a></span>
                                     <section id="cancel-{{ $inv->id }}" class="card text-left" aria-labelledby="cn-h-{{ $inv->id }}" data-drawer-source>
                                         <h2 id="cn-h-{{ $inv->id }}" class="card-title">Cancel {{ $inv->number }} with a credit note</h2>
                                         <p class="m-0 text-muted">A credit note reverses {{ $inv->number }} ({{ fmt_rs($inv->total) }}){{ $inv->isTransferOut() ? '' : ' in the ledger' }} and undoes its stock movement{{ $inv->customer && $inv->distributor?->is_direct ? ' and its sales' : '' }}. The {{ mb_strtolower($inv->kind->label()) }} stays on record, marked cancelled.</p>
@@ -178,7 +178,7 @@
                                                 <input id="cn-reason-{{ $inv->id }}" name="reason" required maxlength="255" class="field" placeholder="e.g. Wrong quantity">
                                             </div>
                                             <div class="flex gap-2">
-                                                <button class="btn border-transparent bg-bad text-surface" data-busy-label="Cancelling…">Cancel {{ mb_strtolower($inv->kind->label()) }}</button>
+                                                <button class="btn btn-danger" data-busy-label="Cancelling…">Cancel {{ mb_strtolower($inv->kind->label()) }}</button>
                                                 <button type="button" class="btn" data-drawer-close>Keep it</button>
                                             </div>
                                         </form>
