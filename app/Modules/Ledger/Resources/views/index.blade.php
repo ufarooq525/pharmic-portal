@@ -103,7 +103,7 @@
                         <label class="no-print flex items-center gap-2 text-[13px] font-bold"><input type="checkbox" class="size-4 accent-[var(--sky-accent)]" data-stmt-details> Show details</label>
                     </div>
                     <div class="table-wrap">
-                        <table class="data">
+                        <table class="data stmt-table">
                             <thead>
                             <tr>
                                 <th scope="col">Date</th><th scope="col">Type</th><th scope="col">Narration</th><th scope="col" class="r">Debit</th><th scope="col" class="r">Credit</th><th scope="col" class="r">Balance</th>
@@ -114,16 +114,16 @@
                             <tr>
                                 <td class="whitespace-nowrap tabular-nums">{{ $broughtForward === null ? $range->from->format('d-m-Y') : '' }}</td>
                                 <td></td>
-                                <td class="font-semibold">{{ $broughtForward === null ? 'Opening balance' : 'Brought forward from page '.($entries->currentPage() - 1) }}</td>
-                                <td class="r"></td><td class="r"></td>
-                                <td class="r whitespace-nowrap font-bold">{{ $drcr($broughtForward ?? $s['opening']) }}</td>
+                                <td class="stmt-narration font-semibold">{{ $broughtForward === null ? 'Opening balance' : 'Brought forward from page '.($entries->currentPage() - 1) }}</td>
+                                <td class="r" data-label="Debit"></td><td class="r" data-label="Credit"></td>
+                                <td class="r whitespace-nowrap font-bold" data-label="Balance">{{ $drcr($broughtForward ?? $s['opening']) }}</td>
                                 @if ($canRemove)<td class="no-print"></td>@endif
                             </tr>
                             @foreach ($entries as $r)
                                 <tr>
                                     <td class="whitespace-nowrap tabular-nums">{{ $r['date']->format('d-m-Y') }}</td>
                                     <td><span class="inline-block whitespace-nowrap rounded-full px-2.5 py-0.5 text-[13px] font-bold {{ $tones[$r['tone']] ?? $tones['mute'] }}">{{ $r['type'] }}</span></td>
-                                    <td class="min-w-[260px]">
+                                    <td class="stmt-narration min-w-[260px]">
                                         @if ($r['kind'] === 'invoice')
                                             <a href="{{ route('invoices.print', $r['invoice_id']) }}" target="_blank" rel="noopener" class="font-semibold">{{ $r['number'] }}</a>
                                         @else
@@ -135,9 +135,9 @@
                                             <span class="block text-[13px] text-muted">{{ $head }}@if ($rest)<span class="stmt-detail"> · {{ $rest }}</span>@endif</span>
                                         @endif
                                     </td>
-                                    <td class="r">{{ $r['debit'] ? fmt_num($r['debit']) : '' }}</td>
-                                    <td class="r text-ok">{{ $r['credit'] ? fmt_num($r['credit']) : '' }}</td>
-                                    <td class="r whitespace-nowrap font-bold">{{ $drcr($r['balance']) }}</td>
+                                    <td class="r" data-label="Debit">{{ $r['debit'] ? fmt_num($r['debit']) : '' }}</td>
+                                    <td class="r text-ok" data-label="Credit">{{ $r['credit'] ? fmt_num($r['credit']) : '' }}</td>
+                                    <td class="r whitespace-nowrap font-bold" data-label="Balance">{{ $drcr($r['balance']) }}</td>
                                     @if ($canRemove)
                                         <td class="no-print text-right">
                                             @if ($r['kind'] === 'payment')
@@ -154,8 +154,8 @@
                             </tbody>
                             <tfoot>
                             <tr>
-                                <td></td><td></td><td>Total · {{ $closingLabel }}</td>
-                                <td class="r">{{ fmt_num($s['debit']) }}</td><td class="r">{{ fmt_num($s['credit']) }}</td><td class="r whitespace-nowrap">{{ $drcr($s['closing']) }}</td>
+                                <td></td><td></td><td class="stmt-narration">Total · {{ $closingLabel }}</td>
+                                <td class="r" data-label="Debit">{{ fmt_num($s['debit']) }}</td><td class="r" data-label="Credit">{{ fmt_num($s['credit']) }}</td><td class="r whitespace-nowrap" data-label="Balance">{{ $drcr($s['closing']) }}</td>
                                 @if ($canRemove)<td class="no-print"></td>@endif
                             </tr>
                             </tfoot>

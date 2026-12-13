@@ -67,3 +67,20 @@ if (! function_exists('fmt_price')) {
         return number_format((float) $value, 2);
     }
 }
+
+if (! function_exists('amount_in_words')) {
+    /**
+     * An amount in words the way Pakistani invoices write it, in lakh and crore:
+     * 2361094.50 → "Rupees twenty-three lakh sixty-one thousand ninety-four and fifty paisa only".
+     */
+    function amount_in_words(float|int|string|null $value): string
+    {
+        $value = round(abs((float) $value), 2);
+        $rupees = (int) floor($value);
+        $paisa = (int) round(($value - $rupees) * 100);
+        $spell = new NumberFormatter('en_IN', NumberFormatter::SPELLOUT);
+        $words = 'Rupees '.$spell->format($rupees).($paisa ? ' and '.$spell->format($paisa).' paisa' : '').' only';
+
+        return ucfirst($words);
+    }
+}
