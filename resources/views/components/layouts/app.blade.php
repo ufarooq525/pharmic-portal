@@ -32,7 +32,7 @@
     </script>
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
-<body>
+<body @if (request()->boolean('print')) data-print @endif>
 <div id="page-loader" class="page-loader" role="progressbar" aria-label="Loading" aria-hidden="true"></div>
 {{-- Shown while page data loads in the background (navigation, search, refresh, saving) --}}
 <div id="fetch-pill" class="fetch-pill" role="status" hidden><span class="spinner" aria-hidden="true"></span> Loading…</div>
@@ -137,7 +137,7 @@
 
     <div class="flex min-w-0 flex-1 flex-col">
         {{-- Phone/tablet top bar --}}
-        <header class="sticky top-0 z-30 flex items-center gap-3 border-b border-line bg-surface/90 px-4 py-2.5 backdrop-blur lg:hidden">
+        <header class="phone-bar sticky top-0 z-30 flex items-center gap-3 border-b border-line bg-surface/90 px-4 py-2.5 backdrop-blur lg:hidden">
             <button type="button" class="icon-btn" data-sidebar-open aria-controls="sidebar" aria-expanded="false" aria-label="Open menu">
                 <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
             </button>
@@ -210,5 +210,9 @@
 </dialog>
 
 <div id="toasts" class="toasts" aria-live="polite"></div>
+@if (request()->boolean('print'))
+    {{-- Opened from a Print button: start printing once the page has drawn. --}}
+    <script>window.addEventListener('load', () => setTimeout(() => window.print(), 300));</script>
+@endif
 </body>
 </html>

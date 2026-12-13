@@ -472,3 +472,17 @@
 .ts-dropdown .no-results { padding: 0.7rem; color: var(--sky-muted); }
 .ts-dropdown .highlight { background: color-mix(in srgb, var(--sky-accent) 22%, transparent); border-radius: 3px; }
 @media (max-width: 639px) { .ts-wrapper { width: 100%; } .ts-dropdown .ts-dropdown-content { max-height: 45vh; } .ts-dropdown .option { padding-block: 0.7rem; } }
+
+/* Printing any page (Print / PDF buttons, or the browser's own print): just the content, on white. */
+@media print {
+    @page { margin: 12mm; }
+    html, body { background: #fff !important; color: #111 !important; }
+    #sidebar, .sidebar-backdrop, .phone-bar, #toasts, .page-loader, .fetch-pill, #drawer, .no-print,
+    #main .btn, #main .tabs, #main form[method="get"], #main nav[aria-label="Pages"], #main [data-refresh] { display: none !important; }
+    #main { max-width: none !important; padding: 0 !important; gap: 10px !important; }
+    .card, .hero, .kpi { box-shadow: none !important; background: #fff !important; color: #111 !important; border: 1px solid #ddd !important; break-inside: avoid; }
+    .table-wrap { overflow: visible !important; }
+    table.data { width: 100% !important; font-size: 11px; }
+    table.data th, table.data td { color: #111 !important; border-bottom: 1px solid #e5e5e5 !important; padding: 4px 6px !important; }
+    a { color: inherit !important; text-decoration: none !important; }
+}
