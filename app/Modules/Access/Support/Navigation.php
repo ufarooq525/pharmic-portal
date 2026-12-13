@@ -18,16 +18,21 @@ class Navigation
     private const GROUPS = [
         'Month end' => [
             ['dashboard', 'Dashboard', ['dashboard'], P::DashboardView, null],
-            // One item for uploading and reviewing: the review opens from each distributor's file on the Imports page.
-            ['imports.index', 'Imports', ['imports.*'], P::ImportsView, 'pending'],
-            ['customers.index', 'Customers', ['customers.*'], P::CustomersView, null],
+            ['sales.index', 'Sales overview', ['sales.*'], P::DashboardView, null],
         ],
+        // Your own business: everything here is driven by your invoices.
         'Stock & money' => [
-            ['tabs:inventory', 'Inventory', ['inventory.*', 'products.*'], null, null],
-            ['reports.show', 'Reports', ['reports.*'], P::DashboardView, null],
             ['invoices.index', 'Invoices', ['invoices.*'], P::InvoicesView, null],
+            ['tabs:inventory', 'Inventory', ['inventory.*', 'products.*'], null, null],
             ['ledger.index', 'Ledger', ['ledger.*'], P::LedgerView, null],
+            ['reports.show', 'Reports', ['reports.*'], P::DashboardView, null],
             ['payroll.index', 'MR payroll', ['payroll.*'], P::PayrollView, null],
+        ],
+        // The distributors' customer-wise files, kept separate: statistics only, never stock, ledger or pay.
+        'Distributor data' => [
+            ['imports.index', 'Customer-wise uploads', ['imports.*'], P::ImportsView, 'pending'],
+            ['customers.index', 'Distributor customers', ['customers.*'], P::CustomersView, null],
+            ['customer-wise.index', 'Customer-wise sales', ['customer-wise.*'], P::DashboardView, null],
         ],
         'Setup' => [
             ['tabs:distributors', 'Distributors', ['distributors.*', 'aliases.*'], null, null],

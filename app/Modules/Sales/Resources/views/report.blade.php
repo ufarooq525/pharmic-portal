@@ -1,26 +1,20 @@
 @php
-    $format = fn ($value, $kind) => match (true) {
-        $value === null || $value === '' => '–',
-        $kind === 'money' => fmt_num($value),
-        $kind === 'num' => fmt_num($value),
-        $kind === 'pct' => fmt_pct($value),
-        default => $value,
-    };
-    $numeric = fn ($kind) => in_array($kind, ['num', 'money', 'pct'], true);
-    $tabs = ['sales' => 'Sales', 'bonus' => 'Bonus', 'incentive' => 'Incentive', 'taxes' => 'Sales tax & WHT', 'customers' => 'Customer-wise (verify)'];
+    $tabs = ['sales' => 'Sales', 'bonus' => 'Bonus', 'incentive' => 'Incentive', 'taxes' => 'Sales tax & WHT'];
     $fromFiles = $type === 'customers';
-    $source = $fromFiles ? 'from the distributors’ confirmed files, to verify' : 'from issued invoices, less returns and credit notes';
+    $source = $fromFiles ? 'from the distributors’ confirmed customer-wise files' : 'from issued invoices, less returns and credit notes';
 @endphp
 <x-layouts.app :title="$titles[$type]" description="{{ $titles[$type] }} for {{ $period->format('F Y') }}, {{ $source }}.">
-    <x-page-header title="Reports" sub="{{ $period->format('F Y') }}, {{ $source }}. Money in rupees.">
+    <x-page-header :title="$fromFiles ? 'Customer-wise sales' : 'Reports'" sub="{{ $period->format('F Y') }}, {{ $source }}. Money in rupees.">
         <a href="{{ route('reports.export', ['type' => $type] + request()->query()) }}" class="btn">Export CSV</a>
     </x-page-header>
 
-    <nav class="tabs" aria-label="Reports">
-        @foreach ($tabs as $key => $label)
-            <a href="{{ route('reports.show', ['type' => $key] + request()->query()) }}" class="tab" @if ($type === $key) aria-current="page" @endif>{{ $label }}</a>
-        @endforeach
-    </nav>
+    @unless ($fromFiles)
+        <nav class="tabs" aria-label="Reports">
+            @foreach ($tabs as $key => $label)
+                <a href="{{ route('reports.show', ['type' => $key] + request()->query()) }}" class="tab" @if ($type === $key) aria-current="page" @endif>{{ $label }}</a>
+            @endforeach
+        </nav>
+    @endunless
 
     <section class="card flex flex-col gap-4" aria-labelledby="rep-h">
         <div class="flex flex-wrap items-end justify-between gap-3">
@@ -43,38 +37,7 @@
             </form>
         </div>
 
-        @if ($rows->isNotEmpty())
-            <div class="table-wrap">
-                <table class="data">
-                    <thead>
-                    <tr>
-                        @foreach ($columns as [$label, $kind])
-                            <th scope="col" @class(['r' => $numeric($kind)])>{{ $label }}</th>
-                        @endforeach
-                    </tr>
-                    </thead>
-                    <tbody>
-                    @foreach ($rows as $row)
-                        <tr>
-                            @foreach ($columns as $key => [$label, $kind])
-                                <td @class(['r' => $numeric($kind), 'font-semibold' => $loop->first])>{{ $format($row[$key] ?? null, $kind) }}</td>
-                            @endforeach
-                        </tr>
-                    @endforeach
-                    </tbody>
-                    <tfoot>
-                    <tr>
-                        @foreach ($columns as $key => [$label, $kind])
-                            <td @class(['r' => $numeric($kind)])>{{ $loop->first ? ($rows->hasPages() ? 'Total, all pages' : 'Total') : ($totals[$key] !== null ? $format($totals[$key], $kind) : '') }}</td>
-                        @endforeach
-                    </tr>
-                    </tfoot>
-                </table>
-            </div>
-            {{ $rows->links() }}
-        @else
-            <x-empty>{{ $fromFiles ? 'No confirmed sales' : 'No invoices' }} match these filters for {{ $period->format('F Y') }}.</x-empty>
-        @endif
+        @include('sales::_report-table', ['empty' => ($fromFiles ? 'No confirmed files' : 'No invoices').' match these filters for '.$period->format('F Y').'.'])
 
         @if ($type === 'incentive')
             <p class="text-[12px] text-muted">Incentive comes from the company’s own invoices, not the distributors’ files: Ex-FP value × the product’s incentive % on the invoice date, credited to the medical rep chosen on each invoice. Return invoices and credit notes take it back.</p>
@@ -83,7 +46,7 @@
         @elseif ($type === 'taxes')
             <p class="text-[12px] text-muted">Sales tax and withholding tax charged on each invoice: the trade-price value at the product’s rates on the invoice date. Returns and credit notes take them back.</p>
         @elseif ($fromFiles)
-            <p class="text-[12px] text-muted">What each distributor reports selling to its customers, from their confirmed monthly files (and direct customers’ invoices). Use it to check their figures; it does not change stock, the ledger, the other reports or incentive.</p>
+            <p class="text-[12px] text-muted">What each distributor reports selling to its customers, from their confirmed customer-wise files. It is kept separate: it never changes stock, the ledger, your invoice reports or incentive. Medical reps are assigned to these customers under Distributor customers.</p>
         @endif
     </section>
 </x-layouts.app>

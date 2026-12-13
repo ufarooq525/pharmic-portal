@@ -14,6 +14,7 @@ use App\Modules\Imports\Models\Import;
 use App\Modules\Payroll\Repositories\PayrollRepository;
 use App\Modules\Sales\Enums\ReportType;
 use App\Modules\Sales\Repositories\ReportRepository;
+use App\Modules\Sales\Repositories\SalesOverviewRepository;
 use Carbon\CarbonImmutable;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -153,7 +154,33 @@ class IncentiveFromInvoicesTest extends TestCase
         $this->assertEqualsWithDelta(10, $build(ReportType::Customers)['totals']['units'], 0.001);   // the file, to verify
 
         $this->get('/reports/sales?period=2026-10')->assertOk()->assertSee('from issued invoices');
-        $this->get('/reports/customers?period=2026-10')->assertOk()->assertSee('ZAMAN MEDICAL STORE')->assertSee('to verify');
+        $this->get('/reports/customers?period=2026-10')->assertRedirect('/customer-wise?period=2026-10');
+        $this->get('/customer-wise?period=2026-10')->assertOk()->assertSee('ZAMAN MEDICAL STORE')->assertSee('Customer-wise sales');
         $this->get('/dashboard?period=2026-10')->assertOk()->assertSee('Sales come from your invoices');
+    }
+
+    public function test_the_sales_overview_puts_our_invoices_next_to_what_distributors_sold_on(): void
+    {
+        $this->confirmFileSellingTo(MedicalRep::orderBy('id')->value('id'));   // Irfan's file: 10 + 2 GYN to Zaman, Rs 4,170
+        $this->issue('invoice', 30, 'none');                                    // we invoiced Irfan 30 units
+        $customer = Customer::where('name', 'ZAMAN MEDICAL STORE')->firstOrFail();
+
+        $overview = app(SalesOverviewRepository::class);
+        $period = CarbonImmutable::parse('2026-10-01');
+        $irfan = collect($overview->build('distributors', $period, [])['rows'])->firstWhere('distributor', 'Irfan Enterprises');
+        $this->assertEqualsWithDelta(30, $irfan['invoiced_units'], 0.001);
+        $this->assertEqualsWithDelta(10, $irfan['sold_units'], 0.001);
+        $this->assertEqualsWithDelta(20, $irfan['difference'], 0.001);
+        $this->assertSame(1, $irfan['customers']);
+
+        $headline = $overview->totals($period, []);
+        $this->assertEqualsWithDelta((float) Invoice::sum('value'), $headline['to_distributors'], 0.01);
+        $this->assertEqualsWithDelta(4170, $headline['by_distributors'], 0.01);
+        $this->assertSame([], $overview->build('direct', $period, [])['rows']);
+        $this->assertSame($customer->name, $overview->build('customers', $period, [])['rows'][0]['customer']);
+
+        $this->get('/sales?period=2026-10')->assertOk()->assertSee('Irfan Enterprises')->assertSee('They sold on (units)');
+        $this->get('/sales?period=2026-10&view=customers')->assertOk()->assertSee('ZAMAN MEDICAL STORE');
+        $this->get('/sales/export?period=2026-10&view=distributors')->assertOk()->assertHeader('Content-Type', 'text/csv; charset=UTF-8');
     }
 }
