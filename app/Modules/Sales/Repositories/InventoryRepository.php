@@ -117,6 +117,10 @@ class InventoryRepository
                 'adjusted' => (float) ($m->adjusted ?? 0),
                 'transferred' => (float) ($m->transferred ?? 0),
                 'closing' => $closing,
+                // Simple view: everything that came in (deliveries, return invoices, upward corrections)
+                // and everything that went out (invoiced units with their bonus, transfers out, downward corrections).
+                'stock_in' => (float) ($m->purchases ?? 0) + (float) ($m->returned ?? 0) + max(0, (float) ($m->adjusted ?? 0)),
+                'stock_out' => (float) ($m->sold ?? 0) + (float) ($m->transferred ?? 0) + max(0, -(float) ($m->adjusted ?? 0)),
                 'value_cost' => $closing * ($rate->cost_price ?? 0),
                 'value_exfp' => $closing * ($rate->exfp_price ?? 0),
                 'sales_tax_rate' => $rate?->sales_tax_rate,

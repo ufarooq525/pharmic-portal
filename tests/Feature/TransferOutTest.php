@@ -75,7 +75,7 @@ class TransferOutTest extends TestCase
         // The screens that list invoices, stock and the ledger still open, and the stock table shows it.
         $this->get('/invoices?period=2026-10')->assertOk()->assertSee('TO-2610-0001')->assertSee('Expired batch 2410');
         $this->get("/invoices/{$to->id}/print")->assertOk()->assertSee('No account, no ledger, no tax');
-        $this->get('/inventory?period=2026-10')->assertOk()->assertSee('Transfer out');
+        $this->get('/inventory?period=2026-10')->assertOk()->assertSee('transferred out 5');
         $this->get('/ledger')->assertOk();
 
         // Cancelling it brings the stock back.

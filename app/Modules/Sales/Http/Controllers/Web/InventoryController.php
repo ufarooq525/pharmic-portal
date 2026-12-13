@@ -45,7 +45,7 @@ class InventoryController
         return back()->with('status', "{$product->fresh()->name} saved. Every month’s balance is worked out from the starting stock again.");
     }
 
-    /** Inventory → Stock receipts tab. */
+    /** Inventory → Stock received tab. */
     public function receipts(Request $request, StockReceiptRepository $receipts): View
     {
         return view('sales::receipts', [

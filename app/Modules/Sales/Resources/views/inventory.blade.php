@@ -5,7 +5,7 @@
     $levels = ['out' => ['Out of stock', 'bad'], 'low' => ['Reorder', 'warn'], 'ok' => ['OK', 'ok']];
 @endphp
 <x-layouts.app title="Inventory" description="Stock movement and closing stock for {{ $period->format('F Y') }}.">
-    @include('sales::_inventory-header', ['tab' => 'stock', 'sub' => 'Stock for '.$period->format('F Y').'. Stock receipts add units; invoices take out units sold plus bonus units; return invoices bring them back; transfers out write off expired, old or damaged stock. Opening stock comes from the client’s Excel sheet.'])
+    @include('sales::_inventory-header', ['tab' => 'stock', 'sub' => 'What you have in '.$period->format('F Y').': the stock you started the month with, what came in, what went out, and what is left. Click a product to see every movement.'])
 
     <div class="grid grid-cols-[repeat(auto-fit,minmax(190px,1fr))] gap-3.5">
         <x-kpi label="Closing units" :value="fmt_num($sum('closing'))" note="all products" />
@@ -17,28 +17,23 @@
     <section class="card flex flex-col gap-4" aria-labelledby="inv-h">
         <div class="flex flex-wrap items-center justify-between gap-3">
             <h2 id="inv-h" class="card-title card-title-icon"><span class="card-icon" style="--tone: var(--sky-c5)"><x-icon name="warehouse" /></span>Stock by product</h2>
-            <div class="flex flex-wrap items-center gap-2">
-                @if ($canReceive || $canEditRates)
-                    <a href="{{ request()->fullUrlWithQuery(['edit' => $editRows ? null : 1]) }}" class="btn btn-sm">{{ $editRows ? 'Done editing' : 'Edit in table' }}</a>
-                @endif
-                @if ($canReceive)
-                    <a href="#receive" data-drawer="#receive" data-drawer-title="Add stock" class="btn btn-primary btn-sm"><x-icon name="plus" :size="16" /> Add stock</a>
-                @endif
-            </div>
+            @if ($canReceive || $canEditRates)
+                <a href="{{ request()->fullUrlWithQuery(['edit' => $editRows ? null : 1]) }}" class="btn btn-sm">{{ $editRows ? 'Done' : 'Correct starting stock' }}</a>
+            @endif
         </div>
         @if ($editRows)
             <p class="m-0 text-[13px] text-muted">
                 Correct a row and press its Save.
-                @if ($canReceive) Starting stock is the stock you started with{{ ($first = $starting->min('moved_on')) ? ' on '.$first->format('j M Y') : '' }}; every month’s opening and closing is worked out from it. To add stock that arrived later, use Add stock. @endif
+                @if ($canReceive) Starting stock is the stock you had when you began using the portal{{ ($first = $starting->min('moved_on')) ? ' ('.$first->format('j M Y').')' : '' }}; every month’s opening and closing is worked out from it. For stock that arrived later, use Receive stock. @endif
             </p>
         @endif
         <div class="table-wrap">
             <table class="data">
                 <thead>
                 <tr>
-                    <th scope="col">Product</th><th scope="col" class="r">{{ $editRows && $canReceive ? 'Starting stock' : 'Opening' }}</th><th scope="col" class="r">Received</th><th scope="col" class="r" title="Units sold before returns">Sold (gross)</th><th scope="col" class="r">Bonus</th>
-                    <th scope="col" class="r">Returns</th><th scope="col" class="r">Transfer out</th><th scope="col" class="r">Closing</th><th scope="col" class="r">Value at cost</th><th scope="col" class="r">Value at Ex-FP</th>
-                    <th scope="col" class="r">Sales tax</th><th scope="col" class="r">WHT</th><th scope="col" class="r">Lasts</th><th scope="col">Stock</th>
+                    <th scope="col">Product</th><th scope="col" class="r">{{ $editRows && $canReceive ? 'Starting stock' : 'Opening' }}</th>
+                    <th scope="col" class="r" title="Stock received + return invoices">In</th><th scope="col" class="r" title="Invoiced units + bonus + Transfer out">Out</th>
+                    <th scope="col" class="r">Closing</th><th scope="col" class="r">Value at cost</th><th scope="col" class="r">Lasts</th><th scope="col">Status</th>
                     <th scope="col" class="sticky-end"><span class="sr-only">Actions</span></th>
                 </tr>
                 </thead>
@@ -66,22 +61,14 @@
                         @else
                             <td class="r">{{ fmt_num($r['opening']) }}</td>
                         @endif
-                        <td class="r">{{ fmt_num($r['purchases']) }}</td>
-                        <td class="r">{{ fmt_num($r['sold']) }}</td>
-                        <td class="r">{{ fmt_num($r['bonus']) }}</td>
-                        <td class="r">{{ fmt_num($r['returned']) }}</td>
-                        <td class="r">{{ fmt_num($r['transferred']) }}</td>
+                        <td class="r" title="Received {{ fmt_num($r['purchases']) }} · returned {{ fmt_num($r['returned']) }}">{{ fmt_num($r['stock_in']) }}</td>
+                        <td class="r" title="Invoiced {{ fmt_num($r['sold']) }} + bonus {{ fmt_num($r['bonus']) }} · transferred out {{ fmt_num($r['transferred']) }}">{{ fmt_num($r['stock_out']) }}</td>
                         <td class="r font-extrabold">{{ fmt_num($r['closing']) }}</td>
                         <td class="r">{{ fmt_num($r['value_cost']) }}</td>
-                        <td class="r">{{ fmt_num($r['value_exfp']) }}</td>
-                        <td class="r"><span class="block">{{ $r['sales_tax_rate'] !== null ? fmt_pct($r['sales_tax_rate']) : '–' }}</span><span class="text-[12px] text-muted">{{ fmt_num($r['sales_tax']) }}</span></td>
-                        <td class="r">
-                            <span class="block">{{ $r['withholding_tax_rate'] !== null ? fmt_pct($r['withholding_tax_rate']) : '–' }}</span><span class="text-[12px] text-muted">{{ fmt_num($r['withholding_tax']) }}</span>
-                        </td>
                         <td class="r">{{ $r['cover'] !== null ? fmt_num($r['cover'], 1).' mo' : '–' }}</td>
                         <td><x-chip :tone="$levels[$r['level']][1]">{{ $levels[$r['level']][0] }}</x-chip></td>
                         <td class="sticky-end whitespace-nowrap text-right">
-                            {{-- Row click opens the stock card; the pencil opens the rate form. Both in the drawer. --}}
+                            {{-- Row click opens the stock card (every movement) in the drawer. --}}
                             @if ($editRows)
                                 <form id="{{ $f }}" method="post" action="{{ route('inventory.products.update', [$r['id']] + $q) }}" data-ajax class="inline">
                                     @csrf @method('put')
@@ -89,29 +76,26 @@
                                 </form>
                             @endif
                             <a href="{{ route('inventory.card', [$r['id']] + $q) }}" data-drawer="#stock-card" data-drawer-title="Stock card · {{ $r['name'] }}" class="icon-btn" aria-label="Stock card for {{ $r['name'] }}" title="Stock card" data-row-target><x-icon name="eye" /></a>
-                            @if ($canEditRates)
-                                <a href="{{ route('products.index', $q + ['edit' => $r['id']]) }}#rate-form" data-drawer="#rate-form" data-drawer-title="Rates for {{ $r['name'] }}" class="icon-btn" aria-label="Edit rates and taxes for {{ $r['name'] }}" title="Edit rates and taxes"><x-icon name="pencil" /></a>
-                            @endif
                         </td>
                     </tr>
                 @endforeach
                 </tbody>
                 <tfoot>
                 <tr>
-                    <td>Total</td><td class="r">{{ fmt_num($sum('opening')) }}</td><td class="r">{{ fmt_num($sum('purchases')) }}</td><td class="r">{{ fmt_num($sum('sold')) }}</td><td class="r">{{ fmt_num($sum('bonus')) }}</td>
-                    <td class="r">{{ fmt_num($sum('returned')) }}</td><td class="r">{{ fmt_num($sum('transferred')) }}</td><td class="r">{{ fmt_num($sum('closing')) }}</td><td class="r">{{ fmt_num($sum('value_cost')) }}</td>
-                    <td class="r">{{ fmt_num($sum('value_exfp')) }}</td><td class="r">{{ fmt_num($sum('sales_tax')) }}</td><td class="r">{{ fmt_num($sum('withholding_tax')) }}</td><td></td><td></td><td class="sticky-end"></td>
+                    <td>Total</td><td class="r">{{ fmt_num($sum('opening')) }}</td><td class="r">{{ fmt_num($sum('stock_in')) }}</td><td class="r">{{ fmt_num($sum('stock_out')) }}</td>
+                    <td class="r">{{ fmt_num($sum('closing')) }}</td><td class="r">{{ fmt_num($sum('value_cost')) }}</td><td></td><td></td><td class="sticky-end"></td>
                 </tr>
                 </tfoot>
             </table>
         </div>
         {{ $stockPage->links() }}
-        <p class="text-[12px] text-muted">Sales tax and WHT show each product’s rate, and under it the tax on this month’s invoices in Rs. Rates are set per product under Inventory → Products & prices, each with the date it starts. “Lasts” is closing stock divided by average units out per month over the last three months.</p>
+        <p class="text-[12px] text-muted"><b>In</b> = stock received + return invoices. <b>Out</b> = units invoiced with their bonus, plus transfers out (expired or damaged). <b>Closing</b> = opening + in − out. <b>Lasts</b> = how many months the closing stock covers at the last three months’ pace. Prices and tax rates are under Products & prices.</p>
     </section>
 
     @if ($canReceive)
         <section id="receive" class="card scroll-mt-4" aria-labelledby="rcv-h" data-drawer-source>
             <h2 id="rcv-h" class="card-title">Receive stock</h2>
+            <p class="m-0 text-[13px] text-muted">Use this when a delivery of goods arrives from the supplier or factory. It adds the units to stock and appears under Stock received.</p>
             <form method="post" action="{{ route('inventory.receipts.store') }}" enctype="multipart/form-data" class="flex flex-col gap-4">
                 @csrf
                 <div class="grid gap-4 sm:grid-cols-[repeat(auto-fit,minmax(170px,1fr))]">

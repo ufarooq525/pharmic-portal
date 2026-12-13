@@ -1,5 +1,5 @@
 @props(['page', 'current'])
-{{-- Tabs of a page with sections (Inventory: Stock / Products & prices / Stock receipts; Distributors: Profiles / Name matching).
+{{-- Tabs of a page with sections (Inventory: Stock on hand / Stock received / Products & prices; Distributors: Profiles / Name matching).
      Only the tabs this person can open; hidden when there is just one. --}}
 @php
     $q = request()->only('period');

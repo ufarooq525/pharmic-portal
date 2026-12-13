@@ -1,9 +1,9 @@
-{{-- Inventory → Stock receipts: every receipt posted, newest first, with revert. --}}
-<x-layouts.app title="Inventory · Stock receipts" description="Stock receipts posted to inventory, newest first.">
-    @include('sales::_inventory-header', ['tab' => 'receipts', 'sub' => 'Every stock receipt posted, newest first. A wrong receipt can be reverted; it stays here marked “Reverted”.'])
+{{-- Inventory → Stock received: every delivery posted, newest first, with revert. --}}
+<x-layouts.app title="Inventory · Stock received" description="Deliveries of stock received, newest first.">
+    @include('sales::_inventory-header', ['tab' => 'receipts', 'sub' => 'Every delivery of goods you have received into stock, newest first. Add one with Receive stock. A wrong one can be reverted; it stays here marked “Reverted”.'])
 
     <section id="receipts" class="card scroll-mt-4" aria-labelledby="rcpt-h">
-        <h2 id="rcpt-h" class="card-title card-title-icon"><span class="card-icon" style="--tone: var(--sky-c2)"><x-icon name="truck" /></span>Stock receipts</h2>
+        <h2 id="rcpt-h" class="card-title card-title-icon"><span class="card-icon" style="--tone: var(--sky-c2)"><x-icon name="truck" /></span>Stock received</h2>
         @if ($receipts->isNotEmpty())
             <div class="table-wrap">
                 <table class="data">

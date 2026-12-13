@@ -122,7 +122,7 @@ class PortalTest extends TestCase
         $this->get('/activity')->assertOk()->assertSee('Who did what and when');
         $this->get('/medical-reps')->assertOk()->assertSee('Uzma Bibi');
         $this->get('/distributors/name-matching')->assertOk()->assertSee('GYNOF OL TAB (N)');
-        $this->get('/inventory/receipts?period=2026-10')->assertOk()->assertSee('Stock receipts');
+        $this->get('/inventory/receipts?period=2026-10')->assertOk()->assertSee('Stock received');
         // Old Master data addresses still work.
         $this->get('/products?period=2026-10')->assertRedirect('/inventory/products?period=2026-10');
         $this->get('/master-data/reps')->assertRedirect('/medical-reps');

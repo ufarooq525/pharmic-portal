@@ -47,9 +47,9 @@ class Navigation
      */
     public const TABS = [
         'inventory' => [
-            ['stock', 'inventory.index', 'Stock', P::StockView],
+            ['stock', 'inventory.index', 'Stock on hand', P::StockView],
+            ['receipts', 'inventory.receipts.index', 'Stock received', P::StockView],
             ['products', 'products.index', 'Products & prices', P::ProductsView],
-            ['receipts', 'inventory.receipts.index', 'Stock receipts', P::StockView],
         ],
         'distributors' => [
             ['profiles', 'distributors.index', 'Profiles & file formats', P::DistributorsView],
