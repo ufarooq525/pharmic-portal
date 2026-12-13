@@ -60,7 +60,7 @@ class OpeningsTest extends TestCase
         $this->assertSame(150000.0, $irfan->fresh()->opening_balance);
         $this->assertSame(-2500.0, $city->fresh()->opening_balance);
 
-        $this->get('/ledger?account=c:'.$city->id)->assertOk()->assertSee('-2,500');
+        $this->get('/ledger?account=c:'.$city->id)->assertOk()->assertSee('2,500 Cr');   // an advance: Cr
         $this->get('/openings')->assertOk()->assertSee('2 of');
     }
 

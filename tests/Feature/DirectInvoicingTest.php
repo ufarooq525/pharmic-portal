@@ -80,6 +80,15 @@ class DirectInvoicingTest extends TestCase
         $this->assertEqualsWithDelta([0, 3000], [$range['debit'], $range['credit']], 0.01);
         $this->assertEqualsWithDelta($range['opening'] - 3000, $range['closing'], 0.01);
         $this->get("/ledger?account=$to&from=2026-10-22&to=2026-10-22")->assertOk()->assertSee('22 Oct 2026')->assertSee('Payment');
+
+        // Claims settle the balance like payments but need no payment method; the statement reads like a ledger book.
+        $this->post('/ledger/payments', ['account' => $to, 'paid_on' => '2026-10-22', 'amount' => 165, 'type' => 'discount_claim', 'note' => 'Discount claim for Oct-26'])->assertSessionHasNoErrors();
+        $this->post('/ledger/payments', ['account' => $to, 'paid_on' => '2026-10-22', 'amount' => 10, 'type' => 'payment'])->assertSessionHasErrors('method');
+        $st = app(LedgerRepository::class)->statement(Account::fromKey($to, null), \App\Modules\Ledger\Support\StatementRange::year(2026));
+        $this->assertEqualsWithDelta(165, $st['claims'], 0.001);
+        $this->assertEqualsWithDelta(3000, $st['paid'], 0.001);
+        $this->get("/ledger?account=$to&year=2026")->assertOk()->assertSee('Discount claim')->assertSee('Type')->assertSee('Narration')->assertSee(' Dr');
+        $this->get(route("ledger.export", ["account" => $to, "year" => 2026]))->assertOk()->assertSee('Dr/Cr');
         $this->get("/ledger/statement/export?account=$to&from=2026-10-01&to=2026-10-31")->assertOk();
 
         // The distributor's ledger is not touched.

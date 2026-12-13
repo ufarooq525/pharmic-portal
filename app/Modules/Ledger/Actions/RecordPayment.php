@@ -15,7 +15,7 @@ class RecordPayment extends Action
     {
         MonthLock::assertOpen($data['paid_on'], 'its payments');
         $payment = Payment::create($data + ['distributor_id' => $account->distributor->id, 'customer_id' => $account->customer?->id, 'recorded_by' => $user->id]);
-        $this->log('Recorded payment', "{$account->name()}: ".fmt_rs($payment->amount)." on {$payment->paid_on->format('j M Y')} by ".$payment->method->label()
+        $this->log('Recorded '.strtolower($payment->type->label()), "{$account->name()}: ".fmt_rs($payment->amount)." on {$payment->paid_on->format('j M Y')}".($payment->method ? ' by '.$payment->method->label() : '')
             .($payment->reference ? ", ref {$payment->reference}" : ''));
 
         return $payment;

@@ -66,13 +66,14 @@ class LedgerPageController
         $range = $this->range($request);
         $s = $this->ledger->statement($account, $range);
 
+        $drcr = fn (float $v) => $v < 0 ? 'Cr' : 'Dr';
         $rows = array_merge(
-            [[$range->from->format('Y-m-d'), 'Opening balance', '', '', '', $s['opening']]],
-            array_map(fn ($r) => [$r['date']->format('Y-m-d'), $r['what'], $r['detail'], $r['debit'] ?: '', $r['credit'] ?: '', $r['balance']], $s['rows']),
-            [[$range->to->format('Y-m-d'), 'Closing balance', '', $s['debit'], $s['credit'], $s['closing']]],
+            [[$range->from->format('d-m-Y'), '', 'Opening balance', '', '', abs($s['opening']), $drcr($s['opening'])]],
+            array_map(fn ($r) => [$r['date']->format('d-m-Y'), $r['type'], trim($r['number'].' / '.$r['detail'], ' /'), $r['debit'] ?: '', $r['credit'] ?: '', abs($r['balance']), $drcr($r['balance'])], $s['rows']),
+            [['', '', 'Total', $s['debit'], $s['credit'], abs($s['closing']), $drcr($s['closing'])]],
         );
 
-        return CsvDownload::make(str($account->name())->slug().'-ledger-'.$range->slug().'.csv', ['Date', 'Entry', 'Detail', 'Debit (invoices)', 'Credit (returns, credit notes, payments)', 'Balance'], $rows);
+        return CsvDownload::make(str($account->name())->slug().'-ledger-'.$range->slug().'.csv', ['Date', 'Type', 'Narration', 'Debit', 'Credit', 'Balance', 'Dr/Cr'], $rows);
     }
 
     public function exportBalances(Request $request): StreamedResponse
