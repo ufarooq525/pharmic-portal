@@ -36,6 +36,7 @@ class DashboardRepository
         private readonly PayrollRepository $payroll,
         private readonly IncentiveRepository $incentives,
         private readonly InvoiceLineRepository $invoiceLines,
+        private readonly InventoryRepository $inventory,
     ) {}
 
     /**
@@ -51,6 +52,8 @@ class DashboardRepository
 
         return [
             'outstanding' => $ledger->sum('balance'),
+            // Still to collect: only what accounts owe (an account in credit doesn't reduce it).
+            'toCollect' => $ledger->sum(fn ($r) => max(0, $r['balance'])),
             'received' => $ledger->sum('received'),
             'invoiced' => $ledger->sum('invoiced'),
             'invoices' => $issued['count'],
@@ -83,7 +86,7 @@ class DashboardRepository
         $this->filters = array_merge($this->filters, array_intersect_key($filters, $this->filters));
 
         // Cached per month, scope and filters; any upload, confirm, invoice or stock change (new or edited) produces a new key.
-        $stamp = implode('|', [Import::max('updated_at'), json_encode(DB::table('invoices')->selectRaw('MAX(id) AS id, MAX(updated_at) AS at')->first()), json_encode(DB::table('stock_movements')->selectRaw('MAX(id) AS id, MAX(updated_at) AS at')->first()), DB::table('customer_medical_rep')->max('updated_at'), json_encode($scope), json_encode($this->filters)]);
+        $stamp = implode('|', [Import::max('updated_at'), json_encode(DB::table('invoices')->selectRaw('MAX(id) AS id, MAX(updated_at) AS at')->first()), json_encode(DB::table('stock_movements')->selectRaw('MAX(id) AS id, MAX(updated_at) AS at')->first()), json_encode(DB::table('customer_medical_rep')->selectRaw('MAX(updated_at) AS at, COUNT(*) AS n')->first()), DB::table('product_rates')->max('updated_at'), json_encode($scope), json_encode($this->filters)]);
 
         return Cache::remember('dashboard:'.$period->format('Y-m').':'.md5($stamp), now()->addMinutes(10), fn () => $this->build($period));
     }
@@ -124,6 +127,8 @@ class DashboardRepository
             'byProduct' => $this->byProduct($period),
             'topCustomers' => $this->topCustomers($period),
             'stock' => $this->stockCover($period),
+            'stockValue' => $this->inventory->stockFor($period)->sum('value_cost'),
+            'distributorData' => $this->distributorData($period),
             'filters' => $this->filters,
         ];
     }
@@ -257,6 +262,17 @@ class DashboardRepository
             ->selectRaw('products.name, SUM(il.units) AS units, SUM(il.bonus) AS bonus, SUM(il.units * il.exfp_price) AS value')
             ->groupBy('products.id', 'products.name')->orderByDesc('units')->get()
             ->map(fn ($r) => ['label' => $r->name, 'value' => (float) $r->units, 'display' => fmt_num($r->units), 'sub' => '+ '.fmt_num($r->bonus).' bonus · '.fmt_rs($r->value)])->all();
+    }
+
+    /** The distributors' customer-wise files for the month, in brief: what they sold on, to how many customers, how many still need an MR. */
+    private function distributorData(CarbonImmutable $period): array
+    {
+        $files = DB::table('sale_lines as sl')->whereDate('sl.period', $period)->whereNull('sl.invoice_id')
+            ->when($this->scope, fn ($q, $ids) => $q->whereIn('sl.distributor_id', $ids));
+        $row = (clone $files)->selectRaw('COALESCE(SUM(sl.value_tp), 0) AS sold_on, COUNT(DISTINCT sl.customer_id) AS customers')->first();
+        $needRep = (clone $files)->whereNotIn('sl.customer_id', DB::table('customer_medical_rep')->select('customer_id'))->distinct()->count('sl.customer_id');
+
+        return ['soldOn' => (float) $row->sold_on, 'customers' => (int) $row->customers, 'needRep' => (int) $needRep];
     }
 
     /** The biggest buyers, as the distributors' files report them (to verify, not for stock or pay). */
