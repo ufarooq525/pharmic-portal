@@ -132,7 +132,9 @@ class PortalTest extends TestCase
         $this->get('/distributors?distributor='.Distributor::where('name', 'Irfan Enterprises')->value('id'))->assertOk()
             ->assertSee('IRFAN ENTERPRISES')->assertSee('GYNOFOL TAB')->assertSee('955');
 
-        foreach (['sales', 'customers', 'bonus', 'incentive', 'taxes'] as $type) {
+        $this->get('/customer-wise?period=2026-10')->assertOk()->assertSee('Customer-wise sales');
+        $this->get('/sales?period=2026-10')->assertOk()->assertSee('Sales overview');
+        foreach (['sales', 'bonus', 'incentive', 'taxes'] as $type) {
             $this->get("/reports/{$type}?period=2026-10")->assertOk();
         }
 
