@@ -67,6 +67,8 @@ function enhance(select) {
 
 // Once enhanced, a press on the box always opens the list, also right after a pick (the box keeps focus
 // then, and Tom Select would otherwise ignore the press because openOnFocus is off).
+// The press and its click are kept from Tom Select's own handlers, which would close the list again.
+let opened = null;
 document.addEventListener('mousedown', (event) => {
     if (event.button !== 0) return;
     const control = event.target.closest('.ts-control');
@@ -74,8 +76,17 @@ document.addEventListener('mousedown', (event) => {
     const ts = [...live].find((t) => t.control === control);
     if (!ts || ts.isOpen || ts.isDisabled) return;
     event.preventDefault();
+    event.stopPropagation();
+    opened = control;
     ts.focus();
     ts.open();
+}, true);
+document.addEventListener('click', (event) => {
+    if (opened && opened.contains(event.target)) {
+        event.preventDefault();
+        event.stopPropagation();
+    }
+    opened = null;
 }, true);
 
 // First use: a press or tap opens the search list straight away; Tab onto it enhances it and keeps focus.
