@@ -58,7 +58,7 @@
         <div class="flex flex-wrap items-center gap-3 rounded-2xl border border-dashed border-warn bg-surface px-4 py-3.5" role="note">
             <span class="flex size-9 flex-none items-center justify-center rounded-full bg-warn-soft text-warn"><x-icon name="alert" /></span>
             <p class="m-0 min-w-0 flex-1">
-                <b>Set up salaries first: {{ $allMissing ? 'no medical rep has' : $noSalary->count().' of '.$r->count().' medical reps have no' }} base salary{{ $allMissing ? ' yet' : '' }}.</b>
+                <b>Set up salaries first: {{ $allMissing ? 'no medical rep has a base salary yet' : $noSalary->count().' of '.$r->count().' medical reps have no base salary' }}.</b>
                 <span class="text-muted">Until then this page shows incentive only, not what to pay. {{ $setUpUrl ? '' : 'Ask someone who manages medical reps to set them.' }}</span>
             </p>
             @if ($setUpUrl)<a href="{{ $setUpUrl }}" class="btn btn-primary btn-sm">Set up salaries</a>@endif

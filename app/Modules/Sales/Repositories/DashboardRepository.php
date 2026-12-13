@@ -204,7 +204,7 @@ class DashboardRepository
 
         $noRep = (int) $this->incentives->unassigned($period, $this->incentiveFilters())->invoices;
         if ($noRep) {
-            $actions[] = ['what' => 'Invoices without a medical rep', 'detail' => "{$noRep} {$month} ".str('invoice')->plural($noRep).' earn no one incentive', 'cta' => 'Invoices', 'tone' => 'warn', 'url' => route('invoices.index', $q)];
+            $actions[] = ['what' => 'Invoices without a medical rep', 'detail' => "{$noRep} {$month} ".($noRep === 1 ? 'invoice earns' : 'invoices earn').' no incentive for anyone', 'cta' => 'Invoices', 'tone' => 'warn', 'url' => route('invoices.index', $q)];
         }
 
         // The distributors' customers that still need an MR: one row, opening the list already filtered.

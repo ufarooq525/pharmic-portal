@@ -141,6 +141,15 @@
         {{-- Sales trend --}}
         <section class="card span-5" aria-labelledby="trend-h">
             <x-card-head id="trend-h" title="Sales, last six months" icon="chart" tone="c2">From your invoices, at trade price</x-card-head>
+            @if ($plotted->count() === 1)
+                {{-- One month of history is a figure, not a chart --}}
+                @php($only = $plotted->first())
+                <div class="flex flex-1 flex-col items-start justify-center gap-1.5 py-6">
+                    <span class="label">{{ \Carbon\CarbonImmutable::parse($only['month'].'-01')->format('F Y') }}</span>
+                    <b class="num text-[30px] font-extrabold tracking-[-0.02em]">{{ fmt_rs($only['value']) }}</b>
+                    <span class="text-[13px] text-muted">History starts {{ \Carbon\CarbonImmutable::parse($only['month'].'-01')->format('F Y') }}. The chart appears once there are two months of invoices.</span>
+                </div>
+            @else
             <figure class="m-0 flex flex-1 flex-col justify-end">
                 <svg viewBox="0 0 600 206" class="trend-chart h-auto w-full" role="img" aria-label="Monthly sales at trade price: {{ collect($trend)->map(fn ($m) => $m['label'].' '.($m['value'] > 0 ? fmt_rs($m['value']) : 'no invoices'))->join(', ') }}">
                     <defs>
@@ -170,6 +179,7 @@
                     @endforeach
                 </svg>
             </figure>
+            @endif
             <p class="m-0 text-[12px] text-muted">Click a month to open it. More detail: <a href="{{ route('sales.index', $q) }}">Sales overview</a> · <a href="{{ route('reports.show', ['type' => 'sales'] + $q) }}">Reports</a> · <a href="{{ route('inventory.index', $q) }}">Inventory</a></p>
         </section>
 
