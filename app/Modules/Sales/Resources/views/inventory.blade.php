@@ -1,6 +1,6 @@
 @php
     $sum = fn ($k) => $rows->sum($k);
-    $stockPage = \App\Support\Paginate::collection($rows, 10, 'stock_page');
+    $stockPage = \App\Support\Paginate::collection($rows, 50, 'stock_page');
     $q = ['period' => $period->format('Y-m')];
     $levels = ['out' => ['Out of stock', 'bad'], 'low' => ['Reorder', 'warn'], 'ok' => ['OK', 'ok']];
 @endphp
