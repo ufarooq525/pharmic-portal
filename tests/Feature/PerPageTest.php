@@ -43,8 +43,8 @@ class PerPageTest extends TestCase
 
     public function test_a_list_worked_out_in_php_takes_the_chosen_size_under_its_own_name(): void
     {
-        // 12 products; the stock table shows 10 by default and has its own page name (stock_page).
-        $this->get('/inventory?period=2026-10')->assertOk()->assertSee('1–10</b> of <b class="num text-ink">12', false)->assertSee('stock_per_page=25', false);
-        $this->get('/inventory?period=2026-10&stock_per_page=25')->assertOk()->assertSee('1–12</b> of <b class="num text-ink">12', false);
+        // 12 products; the stock table shows up to 50 by default (all of them) and has its own page name (stock_page).
+        $this->get('/inventory?period=2026-10')->assertOk()->assertSee('1–12</b> of <b class="num text-ink">12', false)->assertSee('stock_per_page=10', false);
+        $this->get('/inventory?period=2026-10&stock_per_page=10')->assertOk()->assertSee('1–10</b> of <b class="num text-ink">12', false);
     }
 }
