@@ -21,9 +21,9 @@ Route::middleware('auth')->group(function () {
     Route::middleware('permission:dashboard.view')->group(function () {
         Route::get('sales', [SalesOverviewController::class, 'index'])->name('sales.index');
         Route::get('sales/export', [SalesOverviewController::class, 'export'])->name('sales.export');
-        // Customer-wise sales from the distributors' files: its own page under Distributor data.
-        Route::get('customer-wise', [ReportController::class, 'customerWise'])->name('customer-wise.index');
-        Route::get('reports/customers', fn (\Illuminate\Http\Request $r) => redirect()->to('/customer-wise'.($r->getQueryString() ? '?'.$r->getQueryString() : '')));
+        // Customer-wise sales now live on Distributor customers (one home for that list); old addresses go there.
+        Route::get('customer-wise', fn (\Illuminate\Http\Request $r) => redirect()->to('/customers'.($r->getQueryString() ? '?'.$r->getQueryString() : ''), 301))->name('customer-wise.index');
+        Route::get('reports/customers', fn (\Illuminate\Http\Request $r) => redirect()->to('/customers'.($r->getQueryString() ? '?'.$r->getQueryString() : ''), 301));
         Route::get('reports/{type?}', [ReportController::class, 'show'])->whereIn('type', ReportType::values())->name('reports.show');
         Route::get('reports/{type}/export', [ReportController::class, 'export'])->whereIn('type', ReportType::values())->name('reports.export');
     });

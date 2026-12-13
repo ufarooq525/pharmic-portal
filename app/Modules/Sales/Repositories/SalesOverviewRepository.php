@@ -4,7 +4,6 @@ namespace App\Modules\Sales\Repositories;
 
 use App\Modules\Billing\Repositories\InvoiceLineRepository;
 use App\Modules\Distribution\Models\Distributor;
-use App\Modules\Sales\Enums\ReportType;
 use App\Modules\Sales\Support\ReportTable;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
@@ -13,17 +12,16 @@ use Illuminate\Support\Facades\DB;
  * Every sale of a month in one place, at trade price:
  *  - distributors: what we invoiced each distributor, next to what that distributor reports selling
  *    on to its customers (their customer-wise file). The difference is roughly what is still with them;
- *  - direct: what we invoiced our own direct customers;
- *  - customers: each distributor's customers, from the files (statistics only).
+ *  - direct: what we invoiced our own direct customers.
  * Invoices less return invoices and credit notes; transfers out are not sales.
  */
 class SalesOverviewRepository
 {
-    public const VIEWS = ['distributors' => 'By distributor', 'direct' => 'Direct customers', 'customers' => 'Distributor customers'];
+    // Each distributor's customers live on Distributor customers (one home for that list).
+    public const VIEWS = ['distributors' => 'By distributor', 'direct' => 'Direct customers'];
 
     public function __construct(
         private readonly InvoiceLineRepository $invoiceLines,
-        private readonly ReportRepository $reports,
     ) {}
 
     /** @param  array{distributor?: ?int, product?: ?int, rep?: ?int, scope?: ?list<int>}  $filters */
@@ -31,7 +29,6 @@ class SalesOverviewRepository
     {
         return match ($view) {
             'direct' => $this->direct($period, $filters),
-            'customers' => $this->reports->build(ReportType::Customers, $period, $filters),
             default => $this->distributors($period, $filters),
         };
     }
@@ -100,7 +97,7 @@ class SalesOverviewRepository
 
         return ReportTable::make([
             'customer' => ['Customer', 'text'], 'area' => ['Area', 'text'], 'rep' => ['Medical rep', 'text'], 'invoices' => ['Invoices', 'num'],
-            'units' => ['Units', 'num'], 'bonus' => ['Bonus', 'num'], 'value' => ['Value (Rs TP)', 'money'], 'gross' => ['Incl. taxes', 'money'],
+            'units' => ['Units', 'num'], 'bonus' => ['Bonus', 'num'], 'value' => ['Sales at trade price', 'money'], 'gross' => ['Invoiced incl. taxes', 'money'],
         ], $rows);
     }
 

@@ -154,8 +154,12 @@ class IncentiveFromInvoicesTest extends TestCase
         $this->assertEqualsWithDelta(10, $build(ReportType::Customers)['totals']['units'], 0.001);   // the file, to verify
 
         $this->get('/reports/sales?period=2026-10')->assertOk()->assertSee('from issued invoices');
-        $this->get('/reports/customers?period=2026-10')->assertRedirect('/customer-wise?period=2026-10');
-        $this->get('/customer-wise?period=2026-10')->assertOk()->assertSee('ZAMAN MEDICAL STORE')->assertSee('Customer-wise sales');
+        // Customer-wise sales live on Distributor customers now; the old addresses go there (R4b).
+        $this->get('/reports/customers?period=2026-10')->assertRedirect('/customers?period=2026-10');
+        $this->get('/customer-wise?period=2026-10')->assertRedirect('/customers?period=2026-10');
+        $this->get('/customers?period=2026-10')->assertOk()->assertSee('ZAMAN MEDICAL STORE')->assertSee('Sales at trade price')->assertSee('for checking only');
+        $this->get('/customers?period=2026-10&product='.$this->gyn)->assertOk()->assertSee('ZAMAN MEDICAL STORE')->assertSee('Remove filter Product', false);
+        $this->get('/customers/export?period=2026-10')->assertOk()->assertHeader('Content-Type', 'text/csv; charset=UTF-8');
         $this->get('/dashboard?period=2026-10')->assertOk()->assertSee('From your invoices, at Ex-FP');
     }
 
@@ -177,17 +181,17 @@ class IncentiveFromInvoicesTest extends TestCase
         $this->assertEqualsWithDelta((float) Invoice::sum('value'), $headline['to_distributors'], 0.01);
         $this->assertEqualsWithDelta(4170, $headline['by_distributors'], 0.01);
         $this->assertSame([], $overview->build('direct', $period, [])['rows']);
-        $this->assertSame($customer->name, $overview->build('customers', $period, [])['rows'][0]['customer']);
+        $this->assertSame(['distributors', 'direct'], array_keys(SalesOverviewRepository::VIEWS));   // R4a: no customers tab
 
         $this->get('/sales?period=2026-10')->assertOk()->assertSee('Irfan Enterprises')->assertSee('They sold on (units)');
-        $this->get('/sales?period=2026-10&view=customers')->assertOk()->assertSee('ZAMAN MEDICAL STORE');
+        $this->get('/customers?period=2026-10')->assertOk()->assertSee($customer->name);
         $this->get('/sales/export?period=2026-10&view=distributors')->assertOk()->assertHeader('Content-Type', 'text/csv; charset=UTF-8');
     }
 
     public function test_reports_and_statements_print_every_row_on_one_page(): void
     {
         $this->confirmFileSellingTo(MedicalRep::orderBy('id')->value('id'));
-        $this->get('/customer-wise?period=2026-10&print=1&per_page=10')->assertOk()->assertSee('data-print', false)->assertSee('window.print()', false)->assertSee('ZAMAN MEDICAL STORE');
+        $this->get('/customers?period=2026-10&print=1&per_page=10')->assertOk()->assertSee('data-print', false)->assertSee('window.print()', false)->assertSee('ZAMAN MEDICAL STORE');
         $this->get('/reports/sales?period=2026-10')->assertOk()->assertSee('Print / PDF')->assertSee('Export to Excel');
         $this->get('/sales?period=2026-10')->assertOk()->assertSee('Print / PDF');
         $this->issue('invoice', 3, 'none');

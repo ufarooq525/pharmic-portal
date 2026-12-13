@@ -6,8 +6,8 @@ use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
 
 /**
- * The dates a ledger statement covers: a whole year (the default, from the year tabs) or any from–to
- * range the user picks, down to a single day. The statement opens with the balance on the "from" date
+ * The dates a ledger statement covers: one of the Period choices (this month, last month, this year,
+ * all relative to the working month) or any from–to range the user picks, down to a single day. The statement opens with the balance on the "from" date
  * and closes with the balance at the end of the "to" date.
  */
 final class StatementRange
@@ -23,6 +23,12 @@ final class StatementRange
         $start = CarbonImmutable::create($year);
 
         return new self($start->startOfYear(), $start->endOfYear()->startOfDay(), $year);
+    }
+
+    /** A whole calendar month, e.g. the working month. */
+    public static function month(CarbonImmutable $month): self
+    {
+        return new self($month->startOfMonth()->startOfDay(), $month->endOfMonth()->startOfDay(), null);
     }
 
     /** A from–to range from the query string (?from=2026-12-01&to=2026-12-15); null when absent or invalid. */
@@ -48,11 +54,14 @@ final class StatementRange
         return $this->from->equalTo($this->to);
     }
 
-    /** "2026", "11 Dec 2026", or "1 Dec – 15 Dec 2026". */
+    /** "2026", "November 2026", "11 Dec 2026", or "1 Dec – 15 Dec 2026". */
     public function label(): string
     {
         if ($this->isYear()) {
             return (string) $this->year;
+        }
+        if ($this->from->day === 1 && $this->to->equalTo($this->from->endOfMonth()->startOfDay())) {
+            return $this->from->format('F Y');
         }
         if ($this->isSingleDay()) {
             return $this->from->format('j M Y');

@@ -105,9 +105,9 @@ class PortalTest extends TestCase
         $this->actingAs($this->owner());
 
         // A simple dashboard: four numbers, a to-do list, month end, the sales trend and the distributors' data in brief.
-        $this->get('/dashboard?period=2026-10')->assertOk()->assertSee('October 2026 at a glance')->assertSee('To do')
-            ->assertSee('Month end')->assertSee('Payments received')->assertSee('Still to collect')->assertSee('Stock value')
-            ->assertSee('Distributor data')->assertSee('Sales, last six months')->assertSee('New invoice');
+        $this->get('/dashboard?period=2026-10')->assertOk()->assertSee('October 2026 at a glance')->assertSee('Month-end checklist')
+            ->assertSee('October 2026 is')->assertSee('Payments received')->assertSee('To collect')->assertSee('Stock value at cost')
+            ->assertSee('Sales, last six months')->assertSee('New invoice')->assertSee('Working month · October 2026');
         $this->get('/imports/review?period=2026-10')->assertRedirect(route('imports.index', ['period' => '2026-10']));
         $this->get('/imports?period=2026-10')->assertOk()->assertSee('Irfan Enterprises');
         $this->get('/imports/'.Import::first()->id)->assertOk()->assertSee('ZAMAN MEDICAL STORE');
@@ -127,12 +127,12 @@ class PortalTest extends TestCase
         $this->get('/products?period=2026-10')->assertRedirect('/inventory/products?period=2026-10');
         $this->get('/master-data/reps')->assertRedirect('/medical-reps');
         $this->get('/master-data/name-matching?distributor=1')->assertRedirect('/distributors/name-matching?distributor=1');
-        $this->get('/ledger?year=2026&account=d:'.Distributor::where('name', 'Irfan Enterprises')->value('id'))->assertOk()->assertSee('Outstanding today')->assertSee('Record payment')->assertDontSee('Balances for October 2026');
+        $this->get('/ledger?year=2026&account=d:'.Distributor::where('name', 'Irfan Enterprises')->value('id'))->assertOk()->assertSee('accounts owe')->assertSee('Record payment')->assertSee('This year (2026)')->assertDontSee('Balances for October 2026');
         $this->get('/ledger/balances/export?period=2026-10')->assertOk()->assertHeader('Content-Type', 'text/csv; charset=UTF-8');
         $this->get('/distributors?distributor='.Distributor::where('name', 'Irfan Enterprises')->value('id'))->assertOk()
             ->assertSee('IRFAN ENTERPRISES')->assertSee('GYNOFOL TAB')->assertSee('955');
 
-        $this->get('/customer-wise?period=2026-10')->assertOk()->assertSee('Customer-wise sales');
+        $this->get('/customer-wise?period=2026-10')->assertRedirect('/customers?period=2026-10');
         $this->get('/sales?period=2026-10')->assertOk()->assertSee('Sales overview');
         foreach (['sales', 'bonus', 'incentive', 'taxes'] as $type) {
             $this->get("/reports/{$type}?period=2026-10")->assertOk();

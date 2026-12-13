@@ -43,7 +43,6 @@
     $navIcons = [
         'dashboard' => '<rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/>',
         'sales.index' => '<path d="M3 3v18h18"/><path d="m7 15 4-4 3 3 5-6"/>',
-        'customer-wise.index' => '<path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9Z"/><path d="M14 3v6h6"/><path d="M8 17v-3M12 17v-5M16 17v-2"/>',
         'imports.index' => '<path d="M12 15V3"/><path d="m7 8 5-5 5 5"/><path d="M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/>',
         'imports.review' => '<path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h5"/><path d="M14 3v5h5"/><path d="M19 8v3"/><circle cx="16.5" cy="16.5" r="3"/><path d="m21 21-2.4-2.4"/>',
         'customers.index' => '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.4 3.4-5.5 6.5-5.5s5.7 2.1 6.5 5.5"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18.5 14.8c1.6.8 2.7 2.6 3 5.2"/>',
@@ -80,18 +79,18 @@
             </button>
         </div>
 
-        <a href="#period" class="side-link sb-only" title="Month end: {{ $period->format('F Y') }}" data-expand-to-period data-swap="period-link">
+        <a href="#period" class="side-link sb-only" title="Working month: {{ $period->format('F Y') }}" data-expand-to-period data-swap="period-link">
             <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2.5"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>
-            <span class="sr-only">Month end {{ $period->format('F Y') }}</span>
+            <span class="sr-only">Working month {{ $period->format('F Y') }}</span>
         </a>
-        <form method="get" action="{{ url()->current() }}" data-swap="period-form" class="sb-label mx-1 flex items-center gap-1.5 rounded-[14px] bg-soft py-1 pl-3 pr-1.5 text-[13px] font-bold text-softfg">
+        <form method="get" action="{{ url()->current() }}" data-swap="period-form" class="sb-label mx-1 flex flex-col gap-0 rounded-[14px] bg-soft pt-1.5 pb-0.5 pl-3 pr-1.5 text-[13px] font-bold text-softfg">
             @foreach (request()->except(['period', 'page']) as $key => $value)
                 @if (is_string($value))
                     <input type="hidden" name="{{ $key }}" value="{{ $value }}">
                 @endif
             @endforeach
-            <label for="period" class="whitespace-nowrap">Month end</label>
-            <input id="period" name="period" type="month" value="{{ $period->format('Y-m') }}" class="min-h-9 w-full min-w-0 cursor-pointer rounded-[10px] border-0 bg-transparent px-1.5 font-bold text-softfg" data-autosubmit>
+            <label for="period" class="whitespace-nowrap text-[11px] font-extrabold uppercase tracking-[.06em]">Working month</label>
+            <input id="period" name="period" type="month" value="{{ $period->format('Y-m') }}" class="-ml-1.5 min-h-9 w-full min-w-0 cursor-pointer rounded-[10px] border-0 bg-transparent px-1.5 text-[14px] font-bold text-softfg" data-autosubmit>
             <noscript><button class="btn btn-sm">Go</button></noscript>
         </form>
 

@@ -2,13 +2,8 @@
     $r = collect($rows);
     $page = \App\Support\Paginate::collection($r, 25);
     $q = ['period' => $period->format('Y-m')];
-    // Month filter: every month with payroll, plus the one on screen (and the current month, to start a new one).
     $current = $period->format('Y-m');
-    $monthOptions = $months->keyBy(fn ($m) => $m->format('Y-m'));
-    $hasPay = $monthOptions->has($current);
-    $monthOptions->put($current, $period);
-    $monthOptions->put(now()->format('Y-m'), \Carbon\CarbonImmutable::now()->startOfMonth());
-    $monthOptions = $monthOptions->sortKeysDesc();
+    $hasPay = $months->contains(fn ($m) => $m->format('Y-m') === $current);
     $prev = $period->subMonthNoOverflow()->format('Y-m');
     $next = $period->addMonthNoOverflow()->format('Y-m');
     $latest = $months->first();
@@ -17,30 +12,19 @@
 <x-layouts.app title="MR payroll" description="Base salary plus the percentage incentive each medical rep earned on the company's invoices.">
     <x-page-header title="MR payroll" sub="Base salary plus the percentage incentive each medical rep earned on {{ $period->format('F') }} invoices. Each invoice counts for the medical rep chosen on it; returns and cancellations take it back." />
 
-    {{-- Month filter: pick any month that has payroll, or step back and forward a month --}}
-    <form method="get" action="{{ route('payroll.index') }}" class="toolbar" aria-label="Payroll month">
-        <x-keep-page-size />
-        <div class="flex min-w-0 flex-col gap-1 max-sm:w-full">
-            <label for="pay-month" class="label">Payroll for</label>
-            <div class="flex min-w-0 items-center gap-1.5">
-                <a href="{{ route('payroll.index', ['period' => $prev]) }}" class="btn btn-icon" aria-label="Previous month, {{ $period->subMonthNoOverflow()->format('F Y') }}" title="Previous month">
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
-                </a>
-                <select id="pay-month" name="period" class="field min-h-11 w-auto min-w-0 flex-1 sm:min-w-[230px] sm:flex-none" data-autosubmit>
-                    @foreach ($monthOptions as $key => $m)
-                        <option value="{{ $key }}" @selected($key === $current)>{{ $m->format('F Y') }}{{ $months->contains(fn ($x) => $x->format('Y-m') === $key) ? '' : ' · no invoices yet' }}</option>
-                    @endforeach
-                </select>
-                <a href="{{ route('payroll.index', ['period' => $next]) }}" class="btn btn-icon" aria-label="Next month, {{ $period->addMonthNoOverflow()->format('F Y') }}" title="Next month">
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
-                </a>
-            </div>
-        </div>
-        <noscript><button class="btn">Show</button></noscript>
-        @if ($months->count())
-            <p class="m-0 self-center text-[13px] text-muted">{{ $months->count() }} {{ str('month')->plural($months->count()) }} with payroll, latest {{ $latest->format('F Y') }}.</p>
+    {{-- The month is the working month (sidebar); previous and next step through it --}}
+    <nav class="flex flex-wrap items-center gap-2" aria-label="Payroll month">
+        <a href="{{ route('payroll.index', ['period' => $prev]) }}" class="btn btn-icon" aria-label="Previous month, {{ $period->subMonthNoOverflow()->format('F Y') }}" title="Previous month">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
+        </a>
+        <b class="min-w-[140px] text-center">{{ $period->format('F Y') }}</b>
+        <a href="{{ route('payroll.index', ['period' => $next]) }}" class="btn btn-icon" aria-label="Next month, {{ $period->addMonthNoOverflow()->format('F Y') }}" title="Next month">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+        </a>
+        @if ($months->count() && ! $hasPay)
+            <span class="text-[13px] text-muted">No invoices this month. Latest payroll: <a href="{{ route('payroll.index', ['period' => $latest->format('Y-m')]) }}">{{ $latest->format('F Y') }}</a>.</span>
         @endif
-    </form>
+    </nav>
 
     @if ($noRepSales > 0)
         {{-- Some of the month's invoices name no medical rep, so their incentive goes to nobody --}}
