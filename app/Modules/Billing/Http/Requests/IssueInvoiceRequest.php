@@ -98,7 +98,7 @@ class IssueInvoiceRequest extends FormRequest
         return CarbonImmutable::parse($this->validated('issued_on'))->startOfDay();
     }
 
-    /** @return list<array{product_id: int, units: float, bonus: ?float}> */
+    /** @return list<array{product_id: int, units: float, bonus: ?float, bonus_price: float}> */
     public function lines(): array
     {
         return array_map(fn ($l) => [
