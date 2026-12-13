@@ -88,7 +88,7 @@ class DirectInvoicingTest extends TestCase
         $this->assertEqualsWithDelta(165, $st['claims'], 0.001);
         $this->assertEqualsWithDelta(3000, $st['paid'], 0.001);
         $this->get("/ledger?account=$to&year=2026")->assertOk()->assertSee('Discount claim')->assertSee('Type')->assertSee('Narration')->assertSee(' Dr');
-        $this->get(route("ledger.export", ["account" => $to, "year" => 2026]))->assertOk()->assertSee('Dr/Cr');
+        $this->assertStringContainsString('Dr/Cr', $this->get(route('ledger.export', ['account' => $to, 'year' => 2026]))->assertOk()->streamedContent());
         $this->get("/ledger/statement/export?account=$to&from=2026-10-01&to=2026-10-31")->assertOk();
 
         // The distributor's ledger is not touched.
