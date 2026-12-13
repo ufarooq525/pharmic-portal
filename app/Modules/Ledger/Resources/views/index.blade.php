@@ -5,8 +5,10 @@
     $closingLabel = $s && $s['closing'] < 0 ? 'Paid in advance' : 'Balance due';
     $closingNote = $range->to->greaterThanOrEqualTo(now()->startOfDay()) ? 'Today' : $range->to->format('j M Y');
     $openingNote = $range->from->format('j M Y');
-    $rangeQuery = fn (array $extra = []) => array_merge(['account' => $current?->key(), 'period' => $period->format('Y-m')], $range->query(), $extra);
-    $m = collect($month);
+    // The Period choice travels with every link: custom keeps its dates, the others just their name.
+    $choiceQuery = $preset === 'custom' ? $range->query() : ($preset === 'month' ? [] : ['range' => $preset]);
+    $rangeQuery = fn (array $extra = []) => array_merge(['account' => $current?->key(), 'period' => $period->format('Y-m')], $choiceQuery, $extra);
+    $owing = $accounts->filter(fn ($a) => ($balances[$a->key()] ?? 0) > 0);
     // The statement pages through the year; a later page starts from the balance brought forward.
     $entries = $s ? \App\Support\Paginate::collection($s['rows'], 50, 'entries_page', 'statement') : null;
     $broughtForward = $entries && $entries->currentPage() > 1 ? $s['rows'][$entries->firstItem() - 2]['balance'] : null;
@@ -18,40 +20,28 @@
 <x-layouts.app title="Ledger" description="Each distributor's and direct customer's account: invoices, return invoices, credit notes and payments.">
     <x-page-header title="Ledger" sub="What each distributor and direct customer owes today: invoices (including both taxes) less return invoices, credit notes and payments. Check a distributor’s statement against theirs at month end." />
 
-    {{-- Today's position, plus what the chosen month added: a December payment shows when December is picked --}}
-    <div class="no-print grid grid-cols-[repeat(auto-fit,minmax(190px,1fr))] gap-3.5">
-        <x-kpi label="Outstanding today" :value="fmt_rs($accounts->sum(fn ($a) => $balances[$a->key()] ?? 0))" :note="$accounts->filter(fn ($a) => ($balances[$a->key()] ?? 0) > 0)->count().' of '.$accounts->count().' accounts owe'" />
-        <x-kpi :label="'Invoiced in '.$monthName" :value="fmt_rs($m->sum('invoiced'))" note="less returns, incl. both taxes" />
-        <x-kpi :label="'Received in '.$monthName" :value="fmt_rs($m->sum('received'))" note="payments recorded" />
-    </div>
-
     <div class="flex flex-wrap items-start gap-5">
         <nav aria-label="Accounts" class="no-print flex w-full max-w-[340px] flex-[1_1_300px] flex-col gap-1 rounded-[20px] bg-surface p-2.5 shadow-[var(--sky-shadow)]">
-            @if ($accounts->count() > 8)
-                <form method="get" class="px-1 pb-1.5" aria-label="Open an account">
-                    <input type="hidden" name="period" value="{{ $period->format('Y-m') }}">
-                    @foreach ($range->query() as $k => $v)<input type="hidden" name="{{ $k }}" value="{{ $v }}">@endforeach
-                    <label for="acc-pick" class="sr-only">Open an account</label>
-                    <select id="acc-pick" name="account" class="field min-h-10 py-1.5" data-autosubmit data-search>
-                        <option value="">Find a distributor or customer…</option>
-                        @foreach ($accounts as $a)
-                            <option value="{{ $a->key() }}">{{ $a->name() }}{{ $a->isDirectCustomer() ? ' (direct)' : '' }}</option>
-                        @endforeach
-                    </select>
-                </form>
-            @endif
+            {{-- One line for the whole book, then a live search over the accounts --}}
+            <p class="m-0 px-3 pt-1.5 pb-1 text-[13px]"><b>{{ $owing->count() }} of {{ $accounts->count() }}</b> accounts owe <b class="num">Rs {{ fmt_num($owing->sum(fn ($a) => $balances[$a->key()])) }}</b> today</p>
+            <div class="px-1 pb-1.5">
+                <label for="acc-find" class="sr-only">Find a distributor or customer</label>
+                <input id="acc-find" type="search" class="field min-h-10 py-1.5" placeholder="Find a distributor or customer…" autocomplete="off" data-filter-list="#acc-list">
+            </div>
+            <div id="acc-list" class="flex flex-col gap-1">
             @foreach ($accounts as $d)
                 @php($due = $balances[$d->key()] ?? 0)
                 @php($isCurrent = $current?->key() === $d->key())
-                <a href="{{ route('ledger.index', array_merge(['account' => $d->key(), 'period' => $period->format('Y-m')], $range->query())) }}" @if ($isCurrent) aria-current="page" @endif
+                <a href="{{ route('ledger.index', $rangeQuery(['account' => $d->key()])) }}" @if ($isCurrent) aria-current="page" @endif data-filter-item
                    class="flex min-h-14 items-center justify-between gap-2.5 rounded-[14px] border-2 px-3 py-2.5 text-ink no-underline {{ $isCurrent ? 'border-accent bg-soft' : 'border-transparent hover:bg-sunk' }}">
                     <span class="flex min-w-0 flex-col"><b class="font-bold">{{ $d->name() }}</b><span class="text-[12px] text-muted">{{ $d->sub() }} · {{ isset($lastPaid[$d->key()]) ? 'paid '.\Carbon\Carbon::parse($lastPaid[$d->key()])->format('j M') : 'no payment yet' }}</span></span>
                     @php($dueTone = $owed($due))
                     <x-chip :tone="$dueTone" class="num">{{ $due < 0 ? 'Advance ' : '' }}{{ fmt_num(abs($due)) }}</x-chip>
                 </a>
             @endforeach
+            </div>
+            <p class="m-0 px-3 py-2 text-[12px] text-muted" data-filter-empty hidden>No account matches.</p>
             <p class="m-0 px-3 py-2 text-[12px] text-muted">Balance due today, Rs. Highest first.</p>
-            <a href="{{ route('ledger.balances.export', ['period' => $period->format('Y-m')]) }}" class="btn btn-sm mx-2 mb-1 justify-center"><x-icon name="download" :size="15" /> {{ $period->format('F') }} balances (Excel)</a>
         </nav>
 
         @if ($current && $s)
@@ -65,32 +55,36 @@
                 <div class="flex flex-wrap items-end justify-between gap-3">
                     <h2 class="m-0 text-[22px] font-extrabold tracking-[-0.015em] print:hidden">{{ $current->name() }} · {{ $range->label() }}</h2>
                     <div class="flex flex-wrap items-center gap-2">
-                        <nav class="tabs" aria-label="Year">
-                            @foreach (range((int) now()->format('Y') - 2, (int) now()->format('Y')) as $y)
-                                <a href="{{ route('ledger.index', ['account' => $current->key(), 'year' => $y, 'period' => $period->format('Y-m')]) }}" class="tab" @if ($range->isYear() && $y === $year) aria-current="page" @endif>{{ $y }}</a>
-                            @endforeach
-                        </nav>
-                        <x-print-button class="btn-sm" label="Print statement" />
-                        <a href="{{ route('ledger.export', $rangeQuery()) }}" class="btn btn-sm"><x-icon name="download" :size="15" /> Statement (Excel)</a>
+                        <x-print-export :export="route('ledger.export', $rangeQuery())" export-label="Statement (Excel)" print-label="Print statement">
+                            <a href="{{ route('ledger.balances.export', ['period' => $period->format('Y-m')]) }}" class="menu-item" role="menuitem"><x-icon name="download" :size="15" /> All balances, {{ $period->format('F Y') }} (Excel)</a>
+                        </x-print-export>
                         @if ($canRecord)<a href="#pay-form" data-drawer="#pay-form" class="btn btn-primary btn-sm">+ Record payment</a>@endif
                     </div>
                 </div>
 
-                {{-- Any from–to range, down to a single day, e.g. to check against a distributor's own statement --}}
-                <form method="get" action="{{ route('ledger.index') }}" class="flex flex-wrap items-end gap-2" aria-label="Statement dates">
+                {{-- One way to pick the dates: a Period choice, applied at once; Custom adds From and To (down to one day) --}}
+                <form method="get" action="{{ route('ledger.index') }}" class="no-print flex flex-wrap items-end gap-2" aria-label="Statement period" data-period-form>
                     <input type="hidden" name="account" value="{{ $current->key() }}">
                     <input type="hidden" name="period" value="{{ $period->format('Y-m') }}">
                     <div class="flex flex-col gap-1">
-                        <label for="st-from" class="label">From</label>
-                        <input id="st-from" type="date" name="from" value="{{ $range->from->toDateString() }}" class="field min-h-9 w-auto py-1" required>
+                        <label for="st-range" class="label">Period</label>
+                        <select id="st-range" name="range" class="field min-h-9 w-auto py-1" data-period-choice>
+                            @foreach ($presets as $key => $label)
+                                <option value="{{ $key }}" @selected($preset === $key)>{{ $label }}{{ $key === 'month' ? ' ('.$period->format('M Y').')' : ($key === 'last' ? ' ('.$period->subMonth()->format('M Y').')' : ($key === 'year' ? ' ('.$period->format('Y').')' : '')) }}</option>
+                            @endforeach
+                        </select>
                     </div>
-                    <div class="flex flex-col gap-1">
-                        <label for="st-to" class="label">To</label>
-                        <input id="st-to" type="date" name="to" value="{{ $range->to->toDateString() }}" class="field min-h-9 w-auto py-1" required>
+                    <div class="flex items-end gap-2" data-period-custom @unless ($preset === 'custom') hidden @endunless>
+                        <div class="flex flex-col gap-1">
+                            <label for="st-from" class="label">From</label>
+                            <input id="st-from" type="date" name="from" value="{{ $range->from->toDateString() }}" class="field min-h-9 w-auto py-1" @unless ($preset === 'custom') disabled @endunless>
+                        </div>
+                        <div class="flex flex-col gap-1">
+                            <label for="st-to" class="label">To</label>
+                            <input id="st-to" type="date" name="to" value="{{ $range->to->toDateString() }}" class="field min-h-9 w-auto py-1" @unless ($preset === 'custom') disabled @endunless>
+                        </div>
                     </div>
-                    <button class="btn btn-sm">Show</button>
-                    <a href="{{ route('ledger.index', ['account' => $current->key(), 'period' => $period->format('Y-m'), 'from' => now()->toDateString(), 'to' => now()->toDateString()]) }}" class="btn btn-sm">Today</a>
-                    <a href="{{ route('ledger.index', ['account' => $current->key(), 'period' => $period->format('Y-m'), 'from' => now()->startOfMonth()->toDateString(), 'to' => now()->toDateString()]) }}" class="btn btn-sm">This month</a>
+                    <noscript><button class="btn btn-sm">Show</button></noscript>
                 </form>
 
                 <div class="grid grid-cols-[repeat(auto-fit,minmax(150px,1fr))] gap-2.5">

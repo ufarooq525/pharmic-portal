@@ -32,7 +32,6 @@ class Navigation
         'Distributor data' => [
             ['imports.index', 'Customer-wise uploads', ['imports.*'], P::ImportsView, 'pending'],
             ['customers.index', 'Distributor customers', ['customers.*'], P::CustomersView, null],
-            ['customer-wise.index', 'Customer-wise sales', ['customer-wise.*'], P::DashboardView, null],
         ],
         'Setup' => [
             ['tabs:distributors', 'Distributors', ['distributors.*', 'aliases.*'], null, null],

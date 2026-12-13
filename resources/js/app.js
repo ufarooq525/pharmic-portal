@@ -1158,3 +1158,44 @@ document.addEventListener('change', (event) => {
         box?.classList.toggle('border-field-line', !r.checked);
     });
 });
+
+// Print / Export menus: close when clicking elsewhere or pressing Escape.
+document.addEventListener('click', (event) => {
+    document.querySelectorAll('details.menu[open]').forEach((menu) => { if (!menu.contains(event.target)) menu.open = false; });
+});
+document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape') document.querySelectorAll('details.menu[open]').forEach((menu) => { menu.open = false; });
+});
+
+// A live search over a list (Ledger accounts): hides the items whose text doesn't match.
+document.addEventListener('input', (event) => {
+    const input = event.target.closest?.('[data-filter-list]');
+    if (!input) return;
+    const list = document.querySelector(input.dataset.filterList);
+    if (!list) return;
+    const term = input.value.trim().toLowerCase();
+    let shown = 0;
+    list.querySelectorAll('[data-filter-item]').forEach((item) => {
+        const match = !term || item.textContent.toLowerCase().includes(term);
+        item.hidden = !match;
+        if (match) shown += 1;
+    });
+    const empty = list.parentElement.querySelector('[data-filter-empty]');
+    if (empty) empty.hidden = shown > 0;
+});
+
+// The Ledger Period control: a choice applies at once; Custom shows From and To, which apply when changed.
+document.addEventListener('change', (event) => {
+    const form = event.target.closest?.('[data-period-form]');
+    if (!form) return;
+    const custom = form.querySelector('[data-period-custom]');
+    if (event.target.matches('[data-period-choice]')) {
+        const isCustom = event.target.value === 'custom';
+        custom.hidden = !isCustom;
+        custom.querySelectorAll('input').forEach((input) => { input.disabled = !isCustom; });
+        if (isCustom) { custom.querySelector('input')?.focus(); return; }
+    } else if (!custom?.contains(event.target)) {
+        return;
+    }
+    form.requestSubmit();
+});

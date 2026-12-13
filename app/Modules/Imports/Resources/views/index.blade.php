@@ -83,20 +83,13 @@
                 <form id="upload" method="post" action="{{ route('imports.store') }}" enctype="multipart/form-data" class="flex flex-col gap-4" data-upload>
                     @csrf
                     <input type="hidden" name="distributor_id" value="{{ $current->id }}">
-                    {{-- The month the sales are for, chosen first: a file uploaded in November is often October's. --}}
-                    @php($uploadMonth = old('period', $period->format('Y-m')))
-                    @php($monthChoices = collect(range(0, 11))->map(fn ($i) => now()->startOfMonth()->subMonthsNoOverflow($i))->push(\Carbon\Carbon::createFromFormat('!Y-m', $uploadMonth))->unique(fn ($m) => $m->format('Y-m'))->sortByDesc(fn ($m) => $m->format('Y-m')))
-                    <div class="flex flex-wrap items-end gap-3 rounded-[18px] bg-surface px-4 py-3 shadow-[var(--sky-shadow)]">
-                        <div class="flex flex-col gap-1.5">
-                            <label for="month" class="label">Which month are the sales in this file for?</label>
-                            <select id="month" name="period" required class="field w-auto min-w-[220px]" data-upload-month-select>
-                                @foreach ($monthChoices as $m)
-                                    <option value="{{ $m->format('Y-m') }}" @selected($m->format('Y-m') === $uploadMonth)>{{ $m->format('F Y') }}</option>
-                                @endforeach
-                            </select>
-                        </div>
-                        <p class="m-0 max-w-[52ch] pb-2 text-[13px] text-muted">The month printed on the distributor’s report, not the month you are uploading in. If it doesn’t match the file, the check will say so.</p>
-                    </div>
+                    {{-- The file is for the working month (chosen once, in the sidebar): a file uploaded in December is usually November's. --}}
+                    @php($uploadMonth = $period->format('Y-m'))
+                    <input type="hidden" name="period" value="{{ $uploadMonth }}">
+                    <p class="m-0 rounded-[18px] bg-surface px-4 py-3 text-[14px] shadow-[var(--sky-shadow)]">
+                        Sales month: <b>{{ $period->format('F Y') }}</b>, the working month. For another month, change <b>Working month</b> in the sidebar first.
+                        <span class="block text-[13px] text-muted">Use the month printed on the distributor’s report, not the month you are uploading in. If it doesn’t match the file, the check will say so.</span>
+                    </p>
                     <label for="file" data-dropzone class="relative flex min-h-[260px] cursor-pointer flex-col items-center justify-center gap-2.5 rounded-[20px] border-2 border-dashed border-line2 bg-surface p-6 text-center transition-colors data-[over]:border-accent data-[over]:bg-soft">
                         <span class="flex size-16 items-center justify-center rounded-[20px] bg-soft text-accent-text">
                             <svg aria-hidden="true" width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4"/><path d="m7 9 5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>

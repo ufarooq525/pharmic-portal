@@ -60,7 +60,7 @@ class ReportRepository
 
         return ReportTable::make([
             'product' => ['Product', 'text'], 'units' => ['Units', 'num'], 'bonus' => ['Bonus', 'num'], 'value_exfp' => ['Value Ex-FP', 'money'],
-            'value_tp' => ['Value TP', 'money'], 'cost' => ['Cost', 'money'], 'profit' => ['Profit', 'money'], 'margin' => ['Margin', 'pct'],
+            'value_tp' => ['Sales at trade price', 'money'], 'cost' => ['Cost', 'money'], 'profit' => ['Profit', 'money'], 'margin' => ['Margin', 'pct'],
         ], $rows, ['margin' => fn ($t) => $t['value_exfp'] > 0 ? $t['profit'] / $t['value_exfp'] * 100 : null]);
     }
 
@@ -80,7 +80,7 @@ class ReportRepository
 
         return ReportTable::make([
             'distributor' => ['Distributor', 'text'], 'customer' => ['Customer', 'text'], 'area' => ['Area', 'text'], 'code' => ['Code', 'text'], 'rep' => ['Medical rep', 'text'],
-            'units' => ['Units', 'num'], 'bonus' => ['Bonus', 'num'], 'value_tp' => ['Value TP', 'money'],
+            'units' => ['Units', 'num'], 'bonus' => ['Bonus', 'num'], 'value_tp' => ['Sales at trade price', 'money'],
             'sales_tax' => ['Sales tax', 'money'], 'withholding_tax' => ['WHT', 'money'],
         ], $rows);
     }
@@ -133,7 +133,7 @@ class ReportRepository
 
         return ReportTable::make([
             'product' => ['Product', 'text'], 'sales_tax_rate' => ['Sales tax %', 'pct'], 'withholding_tax_rate' => ['WHT %', 'pct'],
-            'value_tp' => ['Taxable value (TP)', 'money'], 'sales_tax' => ['Sales tax', 'money'], 'withholding_tax' => ['WHT', 'money'], 'gross' => ['Value incl. taxes', 'money'],
+            'value_tp' => ['Sales at trade price', 'money'], 'sales_tax' => ['Sales tax', 'money'], 'withholding_tax' => ['WHT', 'money'], 'gross' => ['Invoiced incl. taxes', 'money'],
         ], $rows, ['sales_tax_rate' => fn () => null, 'withholding_tax_rate' => fn () => null]);
     }
 }

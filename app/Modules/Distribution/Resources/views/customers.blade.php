@@ -9,8 +9,9 @@
 <x-layouts.app title="Distributor customers" description="Customer register: distributors' customers from their monthly files, and your own direct customers.">
     <x-page-header title="Distributor customers" sub="Each distributor’s customers, added from their customer-wise files (never deleted). Assign each one a medical rep here. Your own direct customers are listed too, and invoiced directly.">
         @if ($canAddDirect && ! $addingDirect && ! $editingDirect)
-            <a href="{{ route('customers.index', ['add' => 'direct']) }}#direct-form" data-drawer="#direct-form" class="btn btn-primary"><x-icon name="plus" :size="16" /> Direct customer</a>
+            <a href="{{ route('customers.index', ['add' => 'direct']) }}#direct-form" data-drawer="#direct-form" class="btn btn-primary"><x-icon name="plus" :size="16" /> New direct customer</a>
         @endif
+        <x-print-export :export="route('customers.export', request()->query())" />
     </x-page-header>
 
     @if ($canAddDirect)
@@ -60,25 +61,21 @@
     @endif
 
     <section class="card flex flex-col gap-4" aria-label="Customers" data-select-scope>
-        <form method="get" class="flex flex-wrap items-end gap-3">
-            <x-keep-page-size />
-            <input type="hidden" name="period" value="{{ $period->format('Y-m') }}">
-            <input type="hidden" name="status" value="{{ $status }}">
-            <div class="flex min-w-60 flex-1 flex-col gap-1.5">
-                <label for="q" class="label">Search</label>
-                <input id="q" name="q" type="search" value="{{ $search }}" placeholder="Name, area or customer code" class="field">
-            </div>
-            <div class="flex flex-col gap-1.5">
-                <label for="distributor" class="label">Distributor</label>
-                <select id="distributor" name="distributor" class="field w-auto" data-autosubmit>
-                    <option value="">All distributors</option>
-                    @foreach ($distributors as $d)
-                        <option value="{{ $d->id }}" @selected($distributorId === $d->id)>{{ $d->name }}</option>
-                    @endforeach
-                </select>
-            </div>
-            <button class="btn">Search</button>
-        </form>
+        {{-- Search on the left; the shared Distributor / Product / Medical rep bar on the right --}}
+        <div class="flex flex-wrap items-start justify-between gap-3">
+            <form method="get" class="flex min-w-60 flex-1 items-end gap-2" role="search">
+                <x-keep-page-size />
+                @foreach (['period' => $period->format('Y-m'), 'status' => $status] + $filters as $k => $v)
+                    @if (filled($v))<input type="hidden" name="{{ $k }}" value="{{ $v }}">@endif
+                @endforeach
+                <div class="flex flex-1 flex-col gap-1.5">
+                    <label for="q" class="label">Search</label>
+                    <input id="q" name="q" type="search" value="{{ $search }}" placeholder="Name, area or customer code" class="field">
+                </div>
+                <button class="btn">Search</button>
+            </form>
+            <x-filter-bar :filters="$filters" :keep="['period' => $period->format('Y-m'), 'status' => $status, 'q' => $search]" :options="['distributor' => ['Distributor', $distributors], 'product' => ['Product', $products], 'rep' => ['Medical rep', $repOptions]]" />
+        </div>
 
         <nav class="tabs" aria-label="Customer status">
             @foreach ($statuses as $key => $label)
@@ -107,7 +104,7 @@
                 <thead>
                 <tr>
                     @if ($canAssign)<th scope="col" class="w-10"><label class="sr-only" for="select-all">Tick every customer on this page</label><input id="select-all" type="checkbox" class="size-4 accent-[var(--sky-accent)]" data-select-all></th>@endif
-                    <th scope="col">Customer</th><th scope="col">Distributor</th><th scope="col" class="r">{{ $period->format('M') }} units</th><th scope="col" class="r">{{ $period->format('M') }} value</th>
+                    <th scope="col">Customer</th><th scope="col">Distributor</th><th scope="col" class="r">{{ $period->format('M') }} units</th><th scope="col" class="r">Bonus</th><th scope="col" class="r">Sales at trade price</th>
                     <th scope="col">Last bought</th><th scope="col">Status</th><th scope="col">Medical rep</th>
                 </tr>
                 </thead>
@@ -123,8 +120,9 @@
                                 <a href="{{ route('customers.index', ['edit_direct' => $c->id]) }}" class="block text-[12px]">Edit</a>
                             @endif
                         </td>
-                        <td class="r">{{ $c->month_units !== null ? fmt_num($c->month_units) : '–' }}</td>
-                        <td class="r">{{ $c->month_value !== null ? fmt_rs($c->month_value) : '–' }}</td>
+                        <td class="r">{{ $c->month_units !== null ? fmt_num($c->month_units) : '' }}</td>
+                        <td class="r">{{ (float) $c->month_bonus ? fmt_num($c->month_bonus) : '' }}</td>
+                        <td class="r">{{ $c->month_value !== null ? fmt_rs($c->month_value) : '' }}</td>
                         <td class="whitespace-nowrap">{{ $c->last_seen->format('M Y') }}</td>
                         <td><x-chip :tone="$tone">{{ $label }}</x-chip></td>
                         <td>
@@ -148,9 +146,19 @@
                         </td>
                     </tr>
                 @empty
-                    <tr><td colspan="{{ $canAssign ? 8 : 7 }}"><x-empty>No customers match. Customers appear here once a distributor file is confirmed, or when you add a direct customer.</x-empty></td></tr>
+                    <tr><td colspan="{{ $canAssign ? 9 : 8 }}"><x-empty>No customers match. Customers appear here once a distributor file is confirmed, or when you add a direct customer.</x-empty></td></tr>
                 @endforelse
                 </tbody>
+                @if ($customers->count())
+                    <tfoot>
+                    <tr class="font-bold">
+                        @if ($canAssign)<td></td>@endif
+                        <td colspan="2">Total, {{ $period->format('F Y') }} · {{ fmt_num($customers->total()) }} customers</td>
+                        <td class="r">{{ fmt_num($totals->units) }}</td><td class="r">{{ fmt_num($totals->bonus) }}</td><td class="r">{{ fmt_rs($totals->value) }}</td>
+                        <td colspan="3" class="text-[12px] font-normal text-muted">From the distributors’ files, for checking only. Not part of stock or incentive.</td>
+                    </tr>
+                    </tfoot>
+                @endif
             </table>
         </div>
         {{ $customers->links() }}

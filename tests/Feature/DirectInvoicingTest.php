@@ -71,7 +71,7 @@ class DirectInvoicingTest extends TestCase
         $this->assertEqualsWithDelta($invoice->total, $s['debit'], 0.01);
         $this->assertEqualsWithDelta(834 + 4.17 + 3000, $s['credit'], 0.01);
         $this->assertSame(8.0, (float) SaleLine::where('customer_id', $customer->id)->sum('units'));
-        $this->get("/ledger?account=$to")->assertOk()->assertSee('Al Shifa Pharmacy')->assertSee('INV-2610-0001');
+        $this->get("/ledger?account=$to&period=2026-10")->assertOk()->assertSee('Al Shifa Pharmacy')->assertSee('INV-2610-0001');
 
         // A from–to statement: the balance on 21 Oct (invoice less the return), then only the payment.
         $range = app(LedgerRepository::class)->statement(Account::fromKey($to, null), \App\Modules\Ledger\Support\StatementRange::fromRequest(\Illuminate\Http\Request::create('/ledger?from=2026-10-21&to=2026-10-22')));

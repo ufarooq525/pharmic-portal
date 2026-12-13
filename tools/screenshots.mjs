@@ -20,7 +20,7 @@ const pages = [
     ['payroll', `/payroll?${P}`],
     ['uploads', `/imports?${P}`],
     ['customers', `/customers?${P}`],
-    ['customer-wise', `/customer-wise?${P}`],
+    ['customers-filtered', `/customers?${P}&product=1`],
 ];
 
 fs.mkdirSync(OUT, { recursive: true });

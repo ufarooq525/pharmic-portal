@@ -9,7 +9,7 @@
 
     <div class="grid grid-cols-[repeat(auto-fit,minmax(190px,1fr))] gap-3.5">
         <x-kpi label="Closing units" :value="fmt_num($sum('closing'))" note="all products" />
-        <x-kpi label="Value at cost" :value="fmt_rs($sum('value_cost'))" note="closing stock" />
+        <x-kpi label="Stock value at cost" :value="fmt_rs($sum('value_cost'))" note="closing stock" />
         <x-kpi label="Value at Ex-FP" :value="fmt_rs($sum('value_exfp'))" note="closing stock" />
         <x-kpi label="Need reordering" :value="fmt_num($rows->where('level', '!=', 'ok')->count())" note="under 1.5 months of cover" />
     </div>

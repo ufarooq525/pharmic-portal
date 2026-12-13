@@ -18,9 +18,7 @@
     $directAccounts = $accounts->filter->isDirectCustomer();
 @endphp
 <x-layouts.app title="Invoices" description="Invoices and return invoices to distributors and direct customers, with sales tax and withholding tax. Stock and the ledger follow them.">
-    <x-page-header title="Invoices" sub="Invoice a distributor or one of your own customers when goods go out; issue a return invoice when goods come back; transfer out stock that is expired, old or damaged. Stock and the ledger update straight away.">
-        <a href="{{ route('customers.index', ['add' => 'direct']) }}" class="btn"><x-icon name="plus" :size="16" /> Direct customer</a>
-    </x-page-header>
+    <x-page-header title="Invoices" sub="Invoice a distributor or one of your own customers when goods go out; issue a return invoice when goods come back; transfer out stock that is expired, old or damaged. Stock and the ledger update straight away." />
 
     @if ($issued)
         <section class="card gap-3" aria-labelledby="issued-h">
@@ -73,7 +71,7 @@
                                 @endforeach
                             </optgroup>
                         </select>
-                        <span class="text-[12px] text-muted">Not in the list? <a href="{{ route('customers.index', ['add' => 'direct']) }}">Add a direct customer</a>.</span>
+                        <span class="text-[12px] text-muted">Not in the list? <a href="{{ route('customers.index', ['add' => 'direct']) }}">New direct customer</a>.</span>
                     </div>
                     <div class="flex min-w-0 flex-col gap-1.5" data-account-only @if ($isTransfer) hidden @endif>
                         <label for="inv-rep" class="label">Medical rep</label>
