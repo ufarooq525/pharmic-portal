@@ -6,6 +6,7 @@ use App\Modules\Billing\Repositories\InvoiceLineRepository;
 use App\Modules\Distribution\Models\MedicalRep;
 use App\Modules\Payroll\Repositories\IncentiveRepository;
 use App\Modules\Sales\Models\SaleLine;
+use App\Modules\Sales\Support\ReportTable;
 use App\Modules\Sales\Enums\ReportType;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
@@ -57,25 +58,28 @@ class ReportRepository
             ->groupBy('products.id', 'products.name')->orderByDesc('value_exfp')->get()
             ->map(fn ($r) => (array) $r + ['margin' => $r->value_exfp > 0 ? $r->profit / $r->value_exfp * 100 : null]);
 
-        return $this->shape([
+        return ReportTable::make([
             'product' => ['Product', 'text'], 'units' => ['Units', 'num'], 'bonus' => ['Bonus', 'num'], 'value_exfp' => ['Value Ex-FP', 'money'],
             'value_tp' => ['Value TP', 'money'], 'cost' => ['Cost', 'money'], 'profit' => ['Profit', 'money'], 'margin' => ['Margin', 'pct'],
         ], $rows, ['margin' => fn ($t) => $t['value_exfp'] > 0 ? $t['profit'] / $t['value_exfp'] * 100 : null]);
     }
 
-    /** Per customer, from the distributors' confirmed files: to verify against what they report. */
+    /** Per customer, from the distributors' confirmed files (statistics only: no stock, ledger or pay). */
     private function customers(Builder $lines): array
     {
-        $rows = $lines->join('customers', 'customers.id', '=', 'sale_lines.customer_id')
-            ->join('distributors', 'distributors.id', '=', 'sale_lines.distributor_id')->toBase()
-            ->selectRaw('distributors.name AS distributor, customers.name AS customer, customers.area, customers.code,
+        $rows = $lines->whereNull('sale_lines.invoice_id')   // the files only, not direct customers' invoices
+            ->join('customers', 'customers.id', '=', 'sale_lines.customer_id')
+            ->join('distributors', 'distributors.id', '=', 'sale_lines.distributor_id')
+            ->leftJoin('customer_medical_rep as cmr', 'cmr.customer_id', '=', 'customers.id')
+            ->leftJoin('medical_reps as mr', 'mr.id', '=', 'cmr.medical_rep_id')->toBase()
+            ->selectRaw('distributors.name AS distributor, customers.name AS customer, customers.area, customers.code, mr.name AS rep,
                 SUM(sale_lines.units) AS units, SUM(sale_lines.bonus_units) AS bonus, SUM(sale_lines.value_tp) AS value_tp,
                 SUM(sale_lines.sales_tax) AS sales_tax, SUM(sale_lines.withholding_tax) AS withholding_tax')
-            ->groupBy('customers.id', 'distributors.name', 'customers.name', 'customers.area', 'customers.code')->orderByDesc('value_tp')->get()
-            ->map(fn ($r) => (array) $r);
+            ->groupBy('customers.id', 'distributors.name', 'customers.name', 'customers.area', 'customers.code', 'mr.name')->orderByDesc('value_tp')->get()
+            ->map(fn ($r) => ['rep' => $r->rep ?? 'Not assigned'] + (array) $r);
 
-        return $this->shape([
-            'distributor' => ['Distributor', 'text'], 'customer' => ['Customer', 'text'], 'area' => ['Area', 'text'], 'code' => ['Code', 'text'],
+        return ReportTable::make([
+            'distributor' => ['Distributor', 'text'], 'customer' => ['Customer', 'text'], 'area' => ['Area', 'text'], 'code' => ['Code', 'text'], 'rep' => ['Medical rep', 'text'],
             'units' => ['Units', 'num'], 'bonus' => ['Bonus', 'num'], 'value_tp' => ['Value TP', 'money'],
             'sales_tax' => ['Sales tax', 'money'], 'withholding_tax' => ['WHT', 'money'],
         ], $rows);
@@ -92,7 +96,7 @@ class ReportRepository
             ->orderBy('i.issued_on')->orderBy('i.number')->get()
             ->map(fn ($r) => (array) $r);
 
-        return $this->shape([
+        return ReportTable::make([
             'billed_to' => ['Billed to', 'text'], 'invoice' => ['Invoice', 'text'], 'product' => ['Product', 'text'], 'units' => ['Units', 'num'],
             'bonus' => ['Bonus units', 'num'], 'cost' => ['Bonus at cost', 'money'], 'value_exfp' => ['Bonus at Ex-FP', 'money'],
         ], $rows);
@@ -112,7 +116,7 @@ class ReportRepository
             }
         }
 
-        return $this->shape([
+        return ReportTable::make([
             'rep' => ['Medical rep', 'text'], 'territory' => ['Territory', 'text'], 'invoices' => ['Invoices', 'num'], 'units' => ['Units invoiced', 'num'],
             'sales' => ['Sales invoiced (Ex-FP)', 'money'], 'incentive' => ['Incentive', 'money'],
         ], $rows->map(fn ($r) => array_diff_key($r, ['medical_rep_id' => true])));
@@ -127,25 +131,9 @@ class ReportRepository
             ->groupBy('products.id', 'products.name', 'il.sales_tax_rate', 'il.withholding_tax_rate')->orderBy('products.name')->get()
             ->map(fn ($r) => (array) $r);
 
-        return $this->shape([
+        return ReportTable::make([
             'product' => ['Product', 'text'], 'sales_tax_rate' => ['Sales tax %', 'pct'], 'withholding_tax_rate' => ['WHT %', 'pct'],
             'value_tp' => ['Taxable value (TP)', 'money'], 'sales_tax' => ['Sales tax', 'money'], 'withholding_tax' => ['WHT', 'money'], 'gross' => ['Value incl. taxes', 'money'],
         ], $rows, ['sales_tax_rate' => fn () => null, 'withholding_tax_rate' => fn () => null]);
-    }
-
-    private function shape(array $columns, $rows, array $override = []): array
-    {
-        $rows = collect($rows)->values();
-        $totals = [];
-
-        foreach ($columns as $key => [, $kind]) {
-            $totals[$key] = in_array($kind, ['num', 'money'], true) ? $rows->sum(fn ($r) => (float) ($r[$key] ?? 0)) : null;
-        }
-
-        foreach ($override as $key => $fn) {
-            $totals[$key] = $fn($totals);
-        }
-
-        return ['columns' => $columns, 'rows' => $rows->all(), 'totals' => $totals];
     }
 }

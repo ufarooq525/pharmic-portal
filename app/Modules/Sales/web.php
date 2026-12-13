@@ -5,6 +5,7 @@ use App\Modules\Sales\Http\Controllers\Web\DashboardPageController;
 use App\Modules\Sales\Http\Controllers\Web\InventoryController;
 use App\Modules\Sales\Http\Controllers\Web\MonthLockController;
 use App\Modules\Sales\Http\Controllers\Web\ReportController;
+use App\Modules\Sales\Http\Controllers\Web\SalesOverviewController;
 use App\Modules\Sales\Http\Controllers\Web\StockReceiptController;
 use Illuminate\Support\Facades\Route;
 
@@ -18,6 +19,11 @@ Route::middleware('auth')->group(function () {
     // A product's row saved from the table; the request checks the permission each field needs.
     Route::put('inventory/products/{product}', [InventoryController::class, 'correct'])->middleware('permission:products.rates|stock.receive')->name('inventory.products.update');
     Route::middleware('permission:dashboard.view')->group(function () {
+        Route::get('sales', [SalesOverviewController::class, 'index'])->name('sales.index');
+        Route::get('sales/export', [SalesOverviewController::class, 'export'])->name('sales.export');
+        // Customer-wise sales from the distributors' files: its own page under Distributor data.
+        Route::get('customer-wise', [ReportController::class, 'customerWise'])->name('customer-wise.index');
+        Route::get('reports/customers', fn (\Illuminate\Http\Request $r) => redirect()->to('/customer-wise'.($r->getQueryString() ? '?'.$r->getQueryString() : '')));
         Route::get('reports/{type?}', [ReportController::class, 'show'])->whereIn('type', ReportType::values())->name('reports.show');
         Route::get('reports/{type}/export', [ReportController::class, 'export'])->whereIn('type', ReportType::values())->name('reports.export');
     });

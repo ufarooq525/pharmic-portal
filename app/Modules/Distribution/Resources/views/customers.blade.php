@@ -6,8 +6,8 @@
         return ['Inactive', 'bad'];
     };
 @endphp
-<x-layouts.app title="Customers" description="Customer register: distributors' customers from their monthly files, and your own direct customers.">
-    <x-page-header title="Customer register" sub="Distributors’ customers come from their monthly files (added on confirm, never deleted). Direct customers are your own, added here and invoiced directly.">
+<x-layouts.app title="Distributor customers" description="Customer register: distributors' customers from their monthly files, and your own direct customers.">
+    <x-page-header title="Distributor customers" sub="Each distributor’s customers, added from their customer-wise files (never deleted). Assign each one a medical rep here. Your own direct customers are listed too, and invoiced directly.">
         @if ($canAddDirect && ! $addingDirect && ! $editingDirect)
             <a href="{{ route('customers.index', ['add' => 'direct']) }}#direct-form" data-drawer="#direct-form" class="btn btn-primary"><x-icon name="plus" :size="16" /> Direct customer</a>
         @endif
