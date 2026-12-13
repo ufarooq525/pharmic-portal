@@ -46,7 +46,7 @@
                 <tbody>
                 @foreach ($breakdown as $b)
                     <tr>
-                        <td>{{ $b->name }}<span class="block text-[12px] text-muted">{{ $b->area }}</span></td>
+                        <td>{{ $b->name }}<span class="block text-[13px] text-muted">{{ $b->area }}</span></td>
                         <td class="r">{{ fmt_num($b->units) }}</td>
                         <td class="r">{{ fmt_num($b->sales) }}</td>
                         <td class="r">{{ fmt_num($b->incentive) }}</td>

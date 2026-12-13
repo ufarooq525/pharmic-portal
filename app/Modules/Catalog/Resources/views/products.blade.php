@@ -48,7 +48,7 @@
                                 <label for="{{ $f }}-bonus_free" class="sr-only">Bonus scheme: free, for {{ $product->name }}</label>
                                 <input id="{{ $f }}-bonus_free" name="bonus_free" form="{{ $f }}" type="number" step="1" min="0" value="{{ $rate?->bonus_free ?? 0 }}" required class="field num min-h-9 w-14 py-1 text-right text-[13px]">
                             </td>
-                            <td class="whitespace-nowrap text-[12px] text-muted">{{ $rate && $rate->effective_from->equalTo($from) ? 'from' : 'on save: from' }} {{ $from->format('j M Y') }}</td>
+                            <td class="whitespace-nowrap text-[13px] text-muted">{{ $rate && $rate->effective_from->equalTo($from) ? 'from' : 'on save: from' }} {{ $from->format('j M Y') }}</td>
                         @elseif ($rate)
                             <td class="r">{{ fmt_num($rate->exfp_price, 2) }}</td>
                             <td class="r">{{ fmt_num($rate->trade_price, 2) }}</td>
@@ -78,7 +78,7 @@
             </table>
         </div>
         {{ $productsPage->links() }}
-        <p class="text-[12px] text-muted">Sales tax and withholding tax are each worked out on the trade-price value of every sale line, at the rate in force for that month, and stored with the sale.</p>
+        <p class="text-[13px] text-muted">Sales tax and withholding tax are each worked out on the trade-price value of every sale line, at the rate in force for that month, and stored with the sale.</p>
     </section>
 
     @if ($canEdit && ($product = $products->firstWhere('id', $editing)))

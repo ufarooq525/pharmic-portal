@@ -12,7 +12,7 @@
             @foreach ($distributors as $d)
                 <a href="{{ route('distributors.index', ['distributor' => $d->id]) }}" @if ($current?->id === $d->id) aria-current="page" @endif
                    class="flex min-h-14 items-center justify-between gap-2.5 rounded-[14px] border-2 px-3 py-2.5 text-ink no-underline {{ $current?->id === $d->id ? 'border-accent bg-soft' : 'border-transparent hover:bg-sunk' }}">
-                    <span class="flex min-w-0 flex-col"><b class="font-bold">{{ $d->name }}</b><span class="text-[12px] text-muted">{{ $d->city }} · {{ $d->aliases_count }} product {{ str('link')->plural($d->aliases_count) }}</span></span>
+                    <span class="flex min-w-0 flex-col"><b class="font-bold">{{ $d->name }}</b><span class="text-[13px] text-muted">{{ $d->city }} · {{ $d->aliases_count }} product {{ str('link')->plural($d->aliases_count) }}</span></span>
                     @if ($d->layout)
                         <x-chip tone="info">{{ $d->layout->shortLabel() }}</x-chip>
                     @else

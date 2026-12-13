@@ -55,7 +55,7 @@
     <div class="grid grid-cols-2 gap-2.5 sm:grid-cols-5">
         @foreach ([['Units', $c['units']], ['Bonus', $c['bonus']], ['Value, Rs', $c['value']], ['Sales tax', $c['sales_tax']], ['WHT', $c['withholding_tax']]] as [$label, $value])
             <div class="flex flex-col gap-0.5 rounded-2xl bg-sunk px-3.5 py-2.5">
-                <span class="text-[12px] font-bold text-muted">{{ $label }}</span>
+                <span class="text-[13px] font-bold text-muted">{{ $label }}</span>
                 <span class="num text-[17px] font-semibold">{{ fmt_num($value) }}</span>
             </div>
         @endforeach
@@ -79,12 +79,12 @@
                 @foreach ($c['lines'] as $i => $l)
                     <tr @if (! $l['product']) class="bg-bad-soft" @endif>
                         <td>
-                            <span class="font-mono text-[12.5px]">{{ $l['code_in_file'] ? $l['code_in_file'].' · ' : '' }}{{ $l['name_in_file'] }}</span>
+                            <span class="font-mono text-[13px]">{{ $l['code_in_file'] ? $l['code_in_file'].' · ' : '' }}{{ $l['name_in_file'] }}</span>
                             @if ($l['added'])<x-chip tone="info" class="ml-1.5" title="Not in the PDF: added by hand">Added</x-chip>
                             @elseif ($l['edited'])<x-chip tone="info" class="ml-1.5" title="{{ $l['read_as'] }}">Edited</x-chip>@endif
-                            @if ($l['read_as'])<span class="block text-[12px] text-muted">{{ $l['read_as'] }}</span>@endif
-                            @if ($l['note'])<span class="block text-[12px] {{ $l['product'] ? 'text-muted' : 'font-semibold text-bad' }}">{{ $l['note'] }}</span>@endif
-                            <span class="block text-[12px] text-muted">{{ $l['bonus_why'] }}</span>
+                            @if ($l['read_as'])<span class="block text-[13px] text-muted">{{ $l['read_as'] }}</span>@endif
+                            @if ($l['note'])<span class="block text-[13px] {{ $l['product'] ? 'text-muted' : 'font-semibold text-bad' }}">{{ $l['note'] }}</span>@endif
+                            <span class="block text-[13px] text-muted">{{ $l['bonus_why'] }}</span>
                             @if ($l['source_text'])
                                 <span class="mt-1 block rounded-md bg-sunk px-2 py-1 font-mono text-[11.5px] text-muted" title="The line as printed in the PDF">Page {{ $l['source_page'] }}: {{ $l['source_text'] }}</span>
                             @endif
@@ -136,7 +136,7 @@
     @endif
 
     @if ($canEdit)
-        <p class="m-0 text-[12px] text-muted">
+        <p class="m-0 text-[13px] text-muted">
             Correct a misread figure in its row and press Save; value left empty is worked out from the month’s trade price.
             @unless ($bonusEditable) Bonus comes from the distributor’s bonus setting, not from these lines. @endunless
             After each change the lines are checked against the file’s grand total again.

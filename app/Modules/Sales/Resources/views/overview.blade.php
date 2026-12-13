@@ -2,7 +2,7 @@
 @php
     $q = request()->except(['view', 'page']);
     $notes = [
-        'distributors' => 'What you invoiced each distributor (less returns and credit notes), next to what that distributor reports selling on to its customers in its customer-wise file. The difference is roughly what is still with the distributor. A distributor whose file is not confirmed yet shows nothing sold on.',
+        'distributors' => 'What you invoiced each distributor (less returns and credit notes), next to what that distributor reports selling on in its customer-wise file. Difference = we invoiced minus they sold on: roughly what is still with the distributor; a minus (in red) means they report selling more than you invoiced. "No file" means their file for the month is not confirmed yet.',
         'direct' => 'Your own direct customers, from the invoices you issued them, less returns and credit notes. The medical rep is the one chosen on the invoice.',
     ];
 @endphp
@@ -31,6 +31,6 @@
 
         @include('sales::_report-table', ['empty' => 'No sales match these filters for '.$period->format('F Y').'.'])
 
-        <p class="text-[12px] text-muted">{{ $notes[$view] }}</p>
+        <p class="text-[13px] text-muted">{{ $notes[$view] }}</p>
     </section>
 </x-layouts.app>

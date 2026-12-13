@@ -27,7 +27,7 @@
         <span class="login-hero-glow" aria-hidden="true"></span>
         <div class="relative flex items-center gap-3">
             <span class="flex size-11 items-center justify-center rounded-xl bg-accent text-lg font-extrabold text-white" aria-hidden="true">P</span>
-            <span class="flex flex-col leading-tight"><span class="text-[19px] font-extrabold tracking-[-0.02em]">Pharmic LH</span><span class="text-[12.5px] font-semibold text-[#9fb0d6]">Distribution portal</span></span>
+            <span class="flex flex-col leading-tight"><span class="text-[19px] font-extrabold tracking-[-0.02em]">Pharmic LH</span><span class="text-[13px] font-semibold text-[#9fb0d6]">Distribution portal</span></span>
         </div>
 
         <div class="relative flex flex-col gap-5 max-lg:hidden">
@@ -47,7 +47,7 @@
             <div class="close-track max-w-[340px]">
                 <span class="close-seg" data-tone="ok"></span><span class="close-seg" data-tone="ok"></span><span class="close-seg" data-tone="ok"></span><span class="close-seg" data-tone="warn"></span><span class="close-seg"></span><span class="close-seg"></span>
             </div>
-            <span class="hero-sub text-[12px]">Only confirmed files count.</span>
+            <span class="hero-sub text-[13px]">Only confirmed files count.</span>
         </div>
     </aside>
 

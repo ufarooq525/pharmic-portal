@@ -58,9 +58,9 @@
             <p class="m-0">{{ $invoice->note }}</p>
         @endif
         @if ($isTransfer)
-            <p class="m-0 text-[12px] text-muted">Valued at trade price on the date. The units left stock; nothing was sold or charged.</p>
+            <p class="m-0 text-[13px] text-muted">Valued at trade price on the date. The units left stock; nothing was sold or charged.</p>
         @else
-        <p class="m-0 text-[12px] text-muted">{{ $isReturn ? 'Goods returned; the amounts reduce what is owed.' : 'Bonus units are free unless a bonus price is shown under them.' }} Sales tax and withholding tax are worked out per product at the rate in force on the invoice date.</p>
+        <p class="m-0 text-[13px] text-muted">{{ $isReturn ? 'Goods returned; the amounts reduce what is owed.' : 'Bonus units are free unless a bonus price is shown under them.' }} Sales tax and withholding tax are worked out per product at the rate in force on the invoice date.</p>
         @endif
     </main>
 </body>

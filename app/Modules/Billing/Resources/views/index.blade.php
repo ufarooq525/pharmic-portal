@@ -3,7 +3,8 @@
     use App\Modules\Billing\Enums\InvoiceStatus;
     $q = ['period' => $period->format('Y-m')];
     $preview = session('invoice_preview');
-    $oldLines = old('lines') ?: [[], [], []];
+    // One line to start; the next appears when the last one gets a product (M2). A duplicate starts with its lines.
+    $oldLines = old('lines') ?: ($duplicate ? $duplicate->lines->map(fn ($l) => ['product_id' => $l->product_id, 'units' => (float) $l->units ?: '', 'bonus' => (float) $l->bonus ?: '', 'bonus_price' => (float) $l->bonus_price ?: ''])->all() : [[]]);
     $kinds = array_merge($canIssue ? InvoiceKind::issuable() : [], $canTransferOut ? [InvoiceKind::TransferOut] : []);
     $chosenKind = InvoiceKind::tryFrom((string) old('kind', $kind->value));
     $chosenKind = in_array($chosenKind, $kinds, true) ? $chosenKind : ($kinds[0] ?? InvoiceKind::Invoice);
@@ -13,7 +14,8 @@
         InvoiceKind::ReturnInvoice->value => 'Goods coming back: stock in, account credited',
         InvoiceKind::TransferOut->value => 'Expired, old or damaged: stock out, no account or tax',
     ];
-    $chosenAccount = old('account', $filter?->key());
+    $chosenAccount = old('account', $duplicate ? ($duplicate->customer_id ? 'c:'.$duplicate->customer_id : 'd:'.$duplicate->distributor_id) : $filter?->key());
+    $chosenRep = old('medical_rep', $duplicate?->medical_rep_id ? (string) $duplicate->medical_rep_id : (str_starts_with((string) $chosenAccount, 'd:') ? (string) ($lastReps[(int) substr($chosenAccount, 2)] ?? '') : ''));
     $distributorAccounts = $accounts->reject->isDirectCustomer();
     $directAccounts = $accounts->filter->isDirectCustomer();
 @endphp
@@ -39,7 +41,7 @@
     @endif
 
     @if ($kinds !== [])
-        <section class="card gap-4" aria-labelledby="new-h">
+        <section id="new-invoice" class="card scroll-mt-4 gap-4" aria-labelledby="new-h">
             <h2 id="new-h" class="card-title card-title-icon"><span class="card-icon" style="--tone: var(--sky-c1)"><x-icon name="receipt" /></span><span data-kind-text data-kind-prefix="New ">New {{ mb_strtolower($chosenKind->label()) }}</span></h2>
             <form method="post" action="{{ $isTransfer ? route('invoices.transfer-out') : route('invoices.store') }}" class="flex flex-col gap-4" id="invoice-form">
                 @csrf
@@ -49,7 +51,7 @@
                         @foreach ($kinds as $k)
                             <label class="flex cursor-pointer items-center gap-2 rounded-xl border px-3.5 py-2.5 {{ $chosenKind === $k ? 'border-accent bg-soft' : 'border-field-line' }}">
                                 <input type="radio" name="kind" value="{{ $k->value }}" @checked($chosenKind === $k) class="size-4 accent-[var(--sky-accent)]" data-kind-label="{{ mb_strtolower($k->label()) }}" data-action="{{ $k === InvoiceKind::TransferOut ? route('invoices.transfer-out') : route('invoices.store') }}" data-transfer="{{ $k === InvoiceKind::TransferOut ? '1' : '0' }}">
-                                <span class="flex flex-col leading-tight"><b>{{ $k->label() }}</b><span class="text-[12px] text-muted">{{ $kindHelp[$k->value] }}</span></span>
+                                <span class="flex flex-col leading-tight"><b>{{ $k->label() }}</b><span class="text-[13px] text-muted">{{ $kindHelp[$k->value] }}</span></span>
                             </label>
                         @endforeach
                     </div>
@@ -62,7 +64,7 @@
                             <option value="">Choose a distributor or direct customer…</option>
                             <optgroup label="Distributors">
                                 @foreach ($distributorAccounts as $a)
-                                    <option value="{{ $a->key() }}" @selected($chosenAccount === $a->key())>{{ $a->name() }} · {{ $a->sub() }}</option>
+                                    <option value="{{ $a->key() }}" @selected($chosenAccount === $a->key()) data-rep="{{ $lastReps[$a->distributor->id] ?? '' }}">{{ $a->name() }} · {{ $a->sub() }}</option>
                                 @endforeach
                             </optgroup>
                             <optgroup label="Direct customers">
@@ -71,18 +73,18 @@
                                 @endforeach
                             </optgroup>
                         </select>
-                        <span class="text-[12px] text-muted">Not in the list? <a href="{{ route('customers.index', ['add' => 'direct']) }}">New direct customer</a>.</span>
+                        <span class="text-[13px] text-muted">Not in the list? <a href="{{ route('customers.index', ['add' => 'direct']) }}">New direct customer</a>.</span>
                     </div>
                     <div class="flex min-w-0 flex-col gap-1.5" data-account-only @if ($isTransfer) hidden @endif>
                         <label for="inv-rep" class="label">Medical rep</label>
                         <select id="inv-rep" name="medical_rep" required class="field" data-invoice-rep @disabled($isTransfer)>
                             <option value="">Choose a rep…</option>
                             @foreach ($reps as $r)
-                                <option value="{{ $r->id }}" @selected((string) old('medical_rep') === (string) $r->id)>{{ $r->name }}</option>
+                                <option value="{{ $r->id }}" @selected((string) $chosenRep === (string) $r->id)>{{ $r->name }}</option>
                             @endforeach
-                            <option value="none" @selected(old('medical_rep') === 'none')>No medical rep (no incentive)</option>
+                            <option value="none" @selected($chosenRep === 'none')>No medical rep (no incentive)</option>
                         </select>
-                        <span class="text-[12px] text-muted">Their incentive comes from this invoice. A direct customer’s own rep is filled in.</span>
+                        <span class="text-[13px] text-muted">Their incentive comes from this invoice. A direct customer’s own rep, or the rep on the distributor’s last invoice, is filled in.</span>
                     </div>
                     <div class="flex flex-col gap-1.5">
                         <label for="inv-date" class="label">Date</label>
@@ -107,10 +109,14 @@
                         </table>
                     </div>
                     <template id="invoice-line-template">@include('billing::_line-input', ['i' => '__i__', 'line' => [], 'noBonus' => $isTransfer])</template>
-                    <button type="button" class="btn btn-sm self-start" data-add-row="#invoice-lines" data-template="#invoice-line-template"><x-icon name="plus" :size="15" /> Add line</button>
-                    <p class="m-0 text-[12px] text-muted" data-account-only @if ($isTransfer) hidden @endif><b>Bonus:</b> any product can go as bonus. For a bonus item on its own, leave Units at 0 and enter the Bonus quantity. Bonus goes out free (Rs 0) unless you enter a Bonus price per unit. Bonus units always leave stock.</p>
-                    <span class="text-[12px] text-muted" data-account-only @if ($isTransfer) hidden @endif>Prices, sales tax and withholding tax come from each product’s rate on the invoice date.</span>
-                    <span class="text-[12px] text-muted" data-transfer-only @unless ($isTransfer) hidden @endunless>Valued at each product’s trade price on the date, with no sales tax or withholding tax. No account or ledger is charged.</span>
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <button type="button" class="btn btn-sm" data-add-row="#invoice-lines" data-template="#invoice-line-template"><x-icon name="plus" :size="15" /> Add line</button>
+                        {{-- Live, before taxes: the exact invoice with taxes is under "Check figures" --}}
+                        <p class="m-0 rounded-full bg-sunk px-3.5 py-1.5 text-[13px]" data-invoice-total aria-live="polite" hidden></p>
+                    </div>
+                    <p class="m-0 text-[13px] text-muted" data-account-only @if ($isTransfer) hidden @endif><b>Bonus:</b> any product can go as bonus. For a bonus item on its own, leave Units at 0 and enter the Bonus quantity. Bonus goes out free (Rs 0) unless you enter a Bonus price per unit. Bonus units always leave stock.</p>
+                    <span class="text-[13px] text-muted" data-account-only @if ($isTransfer) hidden @endif>Prices, sales tax and withholding tax come from each product’s rate on the invoice date.</span>
+                    <span class="text-[13px] text-muted" data-transfer-only @unless ($isTransfer) hidden @endunless>Valued at each product’s trade price on the date, with no sales tax or withholding tax. No account or ledger is charged.</span>
                 </div>
 
                 <div class="flex flex-col gap-1.5">
@@ -161,11 +167,14 @@
                             <td class="whitespace-nowrap text-muted tabular-nums">{{ $inv->issued_on?->format('j M') }}</td>
                             <td class="num font-semibold">{{ $inv->number }}</td>
                             <td>{{ $inv->kind->label() }}</td>
-                            <td>@if ($inv->isTransferOut())<span class="text-muted">No account</span>@if ($inv->note)<span class="block text-[12px] text-muted">{{ $inv->note }}</span>@endif @else{{ $inv->billTo() }}<span class="block text-[12px] text-muted">{{ $inv->customer && $inv->distributor->is_direct ? 'Direct customer · ' : '' }}{{ $inv->medicalRep ? 'MR '.$inv->medicalRep->name : 'No MR' }}</span>@endif</td>
+                            <td>@if ($inv->isTransferOut())<span class="text-muted">No account</span>@if ($inv->note)<span class="block text-[13px] text-muted">{{ $inv->note }}</span>@endif @else{{ $inv->billTo() }}<span class="block text-[13px] text-muted">{{ $inv->customer && $inv->distributor->is_direct ? 'Direct customer · ' : '' }}{{ $inv->medicalRep ? 'MR '.$inv->medicalRep->name : 'No MR' }}</span>@endif</td>
                             <td class="r">{{ fmt_num($inv->total) }}</td>
                             <td><x-chip :tone="$inv->status === InvoiceStatus::Cancelled ? 'mute' : $inv->kind->tone()">{{ $inv->status->label() }}</x-chip></td>
                             <td class="whitespace-nowrap text-right">
                                 <a href="{{ route('invoices.print', $inv) }}" target="_blank" rel="noopener" class="btn btn-sm" aria-label="Print or save {{ $inv->number }} as PDF" data-row-target><x-icon name="printer" :size="15" /> Print</a>
+                                @if ($canIssue && $inv->kind === \App\Modules\Billing\Enums\InvoiceKind::Invoice)
+                                    <a href="{{ route('invoices.index', ['period' => $period->format('Y-m'), 'duplicate' => $inv->id]) }}#new-invoice" class="btn btn-sm" aria-label="New invoice like {{ $inv->number }}" title="Start a new invoice with the same bill-to, rep and products">Duplicate</a>
+                                @endif
                                 @if ($canCancel && $inv->status === InvoiceStatus::Issued && ! $inv->isCreditNote())
                                     <span class="action-apart"><a href="#cancel-{{ $inv->id }}" data-drawer="#cancel-{{ $inv->id }}" data-drawer-title="Cancel {{ $inv->number }}" class="btn btn-sm btn-destructive" aria-label="Cancel {{ $inv->number }}">Cancel invoice</a></span>
                                     <section id="cancel-{{ $inv->id }}" class="card text-left" aria-labelledby="cn-h-{{ $inv->id }}" data-drawer-source>

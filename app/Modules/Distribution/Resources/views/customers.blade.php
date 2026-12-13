@@ -77,15 +77,17 @@
             <x-filter-bar :filters="$filters" :keep="['period' => $period->format('Y-m'), 'status' => $status, 'q' => $search]" :options="['distributor' => ['Distributor', $distributors], 'product' => ['Product', $products], 'rep' => ['Medical rep', $repOptions]]" />
         </div>
 
+        {{-- Needs a rep first (the job to do); empty chips hidden; "Bought this month" only once it differs from All --}}
+        @php($chips = collect(['needs_rep' => $statuses['needs_rep']])->merge(collect($statuses)->except('needs_rep'))->filter(fn ($label, $key) => $key === $status || $key === 'all' || ($counts[$key] > 0 && ! ($key === 'active' && $counts['active'] === $counts['all']))))
         <nav class="tabs" aria-label="Customer status">
-            @foreach ($statuses as $key => $label)
-                <a href="{{ request()->fullUrlWithQuery(['status' => $key, 'page' => null]) }}" class="tab" @if ($status === $key) aria-current="page" @endif>{{ $label }} · {{ $counts[$key] }}</a>
+            @foreach ($chips as $key => $label)
+                <a href="{{ request()->fullUrlWithQuery(['status' => $key, 'page' => null]) }}" class="tab {{ $key === 'needs_rep' && $counts[$key] > 0 ? 'tab-attention' : '' }}" @if ($status === $key) aria-current="page" @endif>{{ $label }} · {{ $counts[$key] }}</a>
             @endforeach
         </nav>
 
         @if ($canAssign && $customers->count())
             {{-- Tick customers, choose a rep once, assign to all of them --}}
-            <form id="bulk-reps" method="post" action="{{ route('customers.reps.bulk') }}" data-ajax class="flex flex-wrap items-center gap-2 rounded-2xl bg-sunk px-3.5 py-2.5" aria-label="Assign a rep to the ticked customers">
+            <form id="bulk-reps" method="post" action="{{ route('customers.reps.bulk') }}" data-ajax class="bulk-bar flex flex-wrap items-center gap-2 rounded-2xl bg-sunk px-3.5 py-2.5" aria-label="Assign a rep to the ticked customers">
                 @csrf @method('put')
                 <span class="min-w-28 text-[13px] font-bold" data-selected-count data-empty="Tick customers" aria-live="polite">Tick customers</span>
                 <label for="bulk-rep1" class="sr-only">Rep for the ticked customers</label>
@@ -96,6 +98,15 @@
                     @endforeach
                 </select>
                 <button class="btn btn-primary btn-sm" data-needs-selection disabled>Assign</button>
+                @if ($matchingIds && count($matchingIds) <= 500)
+                    <button type="button" class="link-btn" data-select-matching="bulk-reps" data-total="{{ count($matchingIds) }}" data-ids="{{ json_encode($matchingIds) }}">Select all {{ fmt_num(count($matchingIds)) }} matching</button>
+                @endif
+                <span class="ml-auto flex items-center gap-1.5 text-[13px]">
+                    <span class="text-muted">Sort:</span>
+                    <a href="{{ request()->fullUrlWithQuery(['sort' => null, 'page' => null]) }}" @class(['font-bold' => $sort === 'name', 'text-muted' => $sort !== 'name'])>Name</a>
+                    <span class="text-muted">·</span>
+                    <a href="{{ request()->fullUrlWithQuery(['sort' => 'area', 'page' => null]) }}" @class(['font-bold' => $sort === 'area', 'text-muted' => $sort !== 'area'])>Area</a>
+                </span>
             </form>
         @endif
 
@@ -113,11 +124,11 @@
                     @php([$label, $tone] = $state($c))
                     <tr>
                         @if ($canAssign)<td><label class="sr-only" for="pick-{{ $c->id }}">Tick {{ $c->name }}</label><input id="pick-{{ $c->id }}" type="checkbox" name="customers[]" value="{{ $c->id }}" form="bulk-reps" class="size-4 accent-[var(--sky-accent)]" data-select-row></td>@endif
-                        <td><span class="block font-bold">{{ $c->name }}</span><span class="text-[12px] text-muted">{{ $c->code ? 'Code '.$c->code.' · ' : '' }}{{ $c->area ?: 'No area' }}</span></td>
+                        <td><span class="block font-bold">{{ $c->name }}</span><span class="text-[13px] text-muted">{{ $c->code ? 'Code '.$c->code.' · ' : '' }}{{ $c->area ?: 'No area' }}</span></td>
                         <td>
                             {{ $c->distributor->name }}
                             @if ($canAddDirect && $c->distributor_id === $directId)
-                                <a href="{{ route('customers.index', ['edit_direct' => $c->id]) }}" class="block text-[12px]">Edit</a>
+                                <a href="{{ route('customers.index', ['edit_direct' => $c->id]) }}" class="block text-[13px]">Edit</a>
                             @endif
                         </td>
                         <td class="r">{{ $c->month_units !== null ? fmt_num($c->month_units) : '' }}</td>
@@ -128,7 +139,7 @@
                         <td>
                             @if ($canAssign)
                                 {{-- Saves as soon as a rep is picked --}}
-                                <form method="post" action="{{ route('customers.reps', $c) }}" data-ajax class="flex flex-wrap items-center gap-1.5">
+                                <form method="post" action="{{ route('customers.reps', $c) }}" data-ajax data-saved-mark="rep-{{ $c->id }}" class="flex flex-wrap items-center gap-1.5">
                                     @csrf @method('put')
                                     @php($current = $c->medicalReps->first()?->id)
                                     <label for="rep-{{ $c->id }}" class="sr-only">Medical rep for {{ $c->name }}</label>
@@ -155,13 +166,13 @@
                         @if ($canAssign)<td></td>@endif
                         <td colspan="2">Total, {{ $period->format('F Y') }} · {{ fmt_num($customers->total()) }} customers</td>
                         <td class="r">{{ fmt_num($totals->units) }}</td><td class="r">{{ fmt_num($totals->bonus) }}</td><td class="r">{{ fmt_num($totals->value) }}</td>
-                        <td colspan="3" class="text-[12px] font-normal text-muted">From the distributors’ files, for checking only. Not part of stock or incentive.</td>
+                        <td colspan="3" class="text-[13px] font-normal text-muted">From the distributors’ files, for checking only. Not part of stock or incentive.</td>
                     </tr>
                     </tfoot>
                 @endif
             </table>
         </div>
         {{ $customers->links() }}
-        <p class="text-[12px] text-muted">Customers are matched month to month by the distributor’s customer code, or by name and area where the file prints no codes. Each customer belongs to one medical rep, who sees its sales. Incentive is earned on invoices, by the medical rep chosen on each.</p>
+        <p class="text-[13px] text-muted">Customers are matched month to month by the distributor’s customer code, or by name and area where the file prints no codes. Each customer belongs to one medical rep, who sees its sales. Incentive is earned on invoices, by the medical rep chosen on each.</p>
     </section>
 </x-layouts.app>

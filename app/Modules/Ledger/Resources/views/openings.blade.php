@@ -23,7 +23,7 @@
                 <a href="{{ route('openings.balances.template') }}" class="text-[13px] font-bold">Download the template (every account, with today’s opening balances)</a>
                 <label for="ob-file" class="label">Filled-in file (CSV)</label>
                 <input id="ob-file" name="file" type="file" accept=".csv,text/csv" required class="text-[13px] file:mr-3 file:rounded-[10px] file:border-0 file:bg-seg file:px-3 file:py-2 file:font-bold file:text-ink">
-                <span class="text-[12px] text-muted">Columns: account (keep it as it is), name, type, opening_balance. If any row is wrong, nothing is saved and you’re told which row.</span>
+                <span class="text-[13px] text-muted">Columns: account (keep it as it is), name, type, opening_balance. If any row is wrong, nothing is saved and you’re told which row.</span>
                 <div><button class="btn btn-primary" data-busy-label="Saving…">Upload balances</button></div>
             </form>
         </section>
@@ -47,11 +47,11 @@
                 <div class="flex flex-col gap-1.5">
                     <label for="os-date" class="label">Go-live date</label>
                     <input id="os-date" name="starts_on" type="date" required max="{{ now()->toDateString() }}" value="{{ old('starts_on', $stock->first_on ? \Carbon\CarbonImmutable::parse($stock->first_on)->toDateString() : now()->startOfMonth()->toDateString()) }}" class="field max-w-56" @error('starts_on') aria-invalid="true" aria-describedby="os-date-err" @enderror>
-                    @error('starts_on')<span id="os-date-err" class="text-[12.5px] text-bad">{{ $message }}</span>@enderror
+                    @error('starts_on')<span id="os-date-err" class="text-[13px] text-bad">{{ $message }}</span>@enderror
                 </div>
                 <label for="os-file" class="label">Filled-in file (CSV)</label>
                 <input id="os-file" name="file" type="file" accept=".csv,text/csv" required class="text-[13px] file:mr-3 file:rounded-[10px] file:border-0 file:bg-seg file:px-3 file:py-2 file:font-bold file:text-ink">
-                <span class="text-[12px] text-muted">Columns: product (code), product_name, units. The stock counts from the go-live date.</span>
+                <span class="text-[13px] text-muted">Columns: product (code), product_name, units. The stock counts from the go-live date.</span>
                 <div><button class="btn btn-primary" data-busy-label="Saving…">Upload starting stock</button></div>
             </form>
         </section>
@@ -73,9 +73,9 @@
                 </div>
                 <button class="btn bg-bad text-white" data-busy-label="Clearing…">Clear test data</button>
             </form>
-            <p class="m-0 text-[12px] text-muted">This can’t be undone. Only a Super admin sees this, and it is written to the activity log.</p>
+            <p class="m-0 text-[13px] text-muted">This can’t be undone. Only a Super admin sees this, and it is written to the activity log.</p>
         </section>
     @endif
 
-    <p class="text-[12.5px] text-muted">Opening balances can’t be changed once any month is closed, and starting stock can’t be changed in or before a closed month: reopen the month first. Every upload is written to the activity log.</p>
+    <p class="text-[13px] text-muted">Opening balances can’t be changed once any month is closed, and starting stock can’t be changed in or before a closed month: reopen the month first. Every upload is written to the activity log.</p>
 </x-layouts.app>

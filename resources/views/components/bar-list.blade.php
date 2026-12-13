@@ -8,7 +8,7 @@
                 <span class="min-w-0">
                     <span class="block truncate font-semibold">{{ $item['label'] }}</span>
                     @isset($item['sub'])
-                        <span class="block truncate text-[12px] text-muted">{{ $item['sub'] }}</span>
+                        <span class="block truncate text-[13px] text-muted">{{ $item['sub'] }}</span>
                     @endisset
                 </span>
                 <span class="bar-track" aria-hidden="true"><span class="bar-fill" style="width: {{ max(2, round((float) $item['value'] / $max * 100)) }}%"></span></span>

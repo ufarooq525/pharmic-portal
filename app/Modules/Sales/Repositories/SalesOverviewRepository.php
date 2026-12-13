@@ -67,12 +67,14 @@ class SalesOverviewRepository
                 $in = $invoiced->get($d->id);
                 $out = $sold->get($d->id);
 
+                // No confirmed file yet: "No file", not 0 (0 would read as "sold nothing").
                 return [
                     'distributor' => $d->name, 'city' => $d->city,
                     'invoiced_units' => (float) ($in->units ?? 0), 'invoiced_value' => (float) ($in->value ?? 0),
-                    'sold_units' => (float) ($out->units ?? 0), 'sold_value' => (float) ($out->value ?? 0),
-                    'customers' => (int) ($out->customers ?? 0),
-                    'difference' => (float) ($in->units ?? 0) - (float) ($out->units ?? 0),
+                    'sold_units' => $out ? (float) $out->units : null, 'sold_value' => $out ? (float) $out->value : null,
+                    'customers' => $out ? (int) $out->customers : null,
+                    'difference' => $out ? (float) ($in->units ?? 0) - (float) $out->units : null,
+                    '_missing' => $out ? null : 'No file',
                 ];
             });
 
@@ -80,7 +82,7 @@ class SalesOverviewRepository
             'distributor' => ['Distributor', 'text'], 'city' => ['City', 'text'],
             'invoiced_units' => ['We invoiced (units)', 'num'], 'invoiced_value' => ['We invoiced (Rs TP)', 'money'],
             'sold_units' => ['They sold on (units)', 'num'], 'sold_value' => ['They sold on (Rs TP)', 'money'],
-            'customers' => ['Their customers', 'num'], 'difference' => ['Difference (units)', 'num'],
+            'customers' => ['Their customers', 'num'], 'difference' => ['Difference (units)', 'diff'],
         ], $rows);
     }
 

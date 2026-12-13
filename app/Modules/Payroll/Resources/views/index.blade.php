@@ -89,7 +89,7 @@
                 @foreach ($page as $row)
                     @php($rep = $row['rep'])
                     <tr>
-                        <td class="font-bold">{{ $rep->name }}@if ($row['note'])<span class="block text-[12px] font-normal text-muted">{{ $row['note'] }}</span>@endif</td>
+                        <td class="font-bold">{{ $rep->name }}@if ($row['note'])<span class="block text-[13px] font-normal text-muted">{{ $row['note'] }}</span>@endif</td>
                         <td>{{ $rep->territory->name }}</td>
                         <td class="r">{{ fmt_num($row['sales']) }}</td>
                         @php($missing = ! (float) $row['base'])
@@ -97,7 +97,7 @@
                         <td class="r">{{ fmt_num($row['incentive']) }}</td>
                         <td class="r">{{ fmt_num($row['allowance']) }}</td>
                         <td class="r">{{ fmt_num($row['deductions']) }}</td>
-                        <td class="r font-extrabold">@if ($missing)<span class="text-[12px] font-semibold text-muted">Set salary</span>@else{{ fmt_num($row['net']) }}@endif</td>
+                        <td class="r font-extrabold">@if ($missing)<span class="text-[13px] font-semibold text-muted">Set salary</span>@else{{ fmt_num($row['net']) }}@endif</td>
                         <td class="whitespace-nowrap text-right">
                             <a href="{{ route('payroll.payslip', [$rep] + $q) }}" data-drawer="#payslip" data-drawer-title="Payslip · {{ $rep->name }}" class="btn btn-sm" aria-label="Payslip for {{ $rep->name }}" data-row-target>Payslip</a>
                             @unless ($missing)
@@ -114,7 +114,7 @@
             </table>
         </div>
         {{ $page->links() }}
-        <p class="m-0 text-[12px] text-muted">Incentive is each product’s incentive % on the Ex-FP value of the invoices that name the rep, less their return invoices and credit notes. Distributors’ monthly files are statistics only and don’t change pay. Base salaries and phone numbers are set under Setup → Medical reps.</p>
+        <p class="m-0 text-[13px] text-muted">Incentive is each product’s incentive % on the Ex-FP value of the invoices that name the rep, less their return invoices and credit notes. Distributors’ monthly files are statistics only and don’t change pay. Base salaries and phone numbers are set under Setup → Medical reps.</p>
     </section>
 
     @if ($canEdit && ($row = $r->first(fn ($x) => $x['rep']->id === $editing)))

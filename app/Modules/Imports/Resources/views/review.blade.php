@@ -185,11 +185,13 @@
         <div class="flex flex-wrap items-center justify-between gap-3">
             <h2 id="cust-h" class="card-title card-title-icon"><span class="card-icon" style="--tone: var(--sky-c1)"><x-icon name="store" /></span>Customer-wise data</h2>
             <div class="flex flex-wrap items-center gap-3">
-                <nav class="flex flex-wrap gap-1.5" aria-label="Show customers or lines">
+                <nav class="flex flex-wrap items-center gap-1.5" aria-label="View customers or lines">
+                    <span class="text-[13px] font-bold text-muted">View:</span>
                     <a href="{{ request()->fullUrlWithQuery(['view' => null, 'lines_page' => null, 'edit' => null]) }}" class="pill" @if ($view === 'customers') aria-current="page" @endif>Customers</a>
-                    <a href="{{ request()->fullUrlWithQuery(['view' => 'lines', 'customers_page' => null, 'edit' => null]) }}" class="pill" @if ($view === 'lines') aria-current="page" @endif>All lines · {{ $lineCount }}</a>
+                    <a href="{{ request()->fullUrlWithQuery(['view' => 'lines', 'customers_page' => null, 'edit' => null]) }}" class="pill" @if ($view === 'lines') aria-current="page" @endif>Lines · {{ $lineCount }}</a>
                 </nav>
-                <nav class="flex flex-wrap gap-1.5" aria-label="Filter customers">
+                <nav class="flex flex-wrap items-center gap-1.5" aria-label="Show all or only those needing attention">
+                    <span class="text-[13px] font-bold text-muted">Show:</span>
                     <a href="{{ request()->fullUrlWithQuery(['show' => null, 'customers_page' => null, 'lines_page' => null]) }}" class="pill" @if (! $attentionOnly) aria-current="page" @endif>All · {{ count($customers) }}</a>
                     <a href="{{ request()->fullUrlWithQuery(['show' => 'attention', 'customers_page' => null, 'lines_page' => null]) }}" class="pill" @if ($attentionOnly) aria-current="page" @endif>Needs attention · {{ $attention }}</a>
                 </nav>
@@ -218,11 +220,11 @@
                                     {{ $l['customer']['name'] }}
                                     @if ($canMap)<a href="{{ route('imports.customer', [$import, $l['customer']['index']]) }}" data-drawer="#customer-card" data-drawer-title="{{ $l['customer']['name'] }}" class="icon-btn ml-1 align-middle" aria-label="View {{ $l['customer']['name'] }} with the PDF" title="View with the PDF"><x-icon name="eye" :size="16" /></a>@endif
                                 </span>
-                                <span class="text-[12px] text-muted">{{ $l['customer']['code'] ? 'Code '.$l['customer']['code'].' · ' : '' }}{{ $l['customer']['area'] ?: 'No area' }}</span>
+                                <span class="text-[13px] text-muted">{{ $l['customer']['code'] ? 'Code '.$l['customer']['code'].' · ' : '' }}{{ $l['customer']['area'] ?: 'No area' }}</span>
                                 @if ($l['customer']['total_ok'] === false)<x-chip tone="bad" class="ml-1">Total differs</x-chip>@endif
                             </td>
                             <td>
-                                <span class="font-mono text-[12.5px]">{{ $l['code_in_file'] ? $l['code_in_file'].' · ' : '' }}{{ $l['name_in_file'] }}</span>
+                                <span class="font-mono text-[13px]">{{ $l['code_in_file'] ? $l['code_in_file'].' · ' : '' }}{{ $l['name_in_file'] }}</span>
                                 @if ($l['added'])<x-chip tone="info" class="ml-1.5" title="Not in the PDF: added by hand">Added</x-chip>
                                 @elseif ($l['edited'])<x-chip tone="info" class="ml-1.5" title="{{ $l['read_as'] }}">Edited</x-chip>@endif
                                 @if ($l['source_text'])<span class="block font-mono text-[11.5px] text-muted" title="The line as printed in the PDF">Page {{ $l['source_page'] }}: {{ $l['source_text'] }}</span>@endif
@@ -249,7 +251,7 @@
                 </table>
             </div>
             {{ $shownLines->links() }}
-            <p class="text-[12px] text-muted">{{ $canMap ? 'Correct a misread figure in its row and press Save; value left empty is worked out from the month’s trade price. After each change the lines are checked against the file’s grand total again.' : 'Every line read from the file.' }}</p>
+            <p class="text-[13px] text-muted">{{ $canMap ? 'Correct a misread figure in its row and press Save; value left empty is worked out from the month’s trade price. After each change the lines are checked against the file’s grand total again.' : 'Every line read from the file.' }}</p>
         @else
         <div class="table-wrap">
             <table class="data">
@@ -273,10 +275,10 @@
                                         <input id="cust-{{ $c['index'] }}-{{ $field }}" name="{{ $field }}" form="cust-{{ $c['index'] }}" type="text" value="{{ $c[$field] }}" placeholder="{{ $fieldLabel }}" @if ($field === 'name') required @endif class="field min-h-9 py-1 text-[13px] {{ $width }}">
                                     @endforeach
                                 </div>
-                                @if ($c['edited'])<span class="mt-1 block text-[12px] text-muted">{{ $c['read_as'] }}</span>@endif
+                                @if ($c['edited'])<span class="mt-1 block text-[13px] text-muted">{{ $c['read_as'] }}</span>@endif
                             @else
                                 <span class="block font-bold">{{ $c['name'] }}@if ($c['edited'])<x-chip tone="info" class="ml-1.5 align-middle" title="{{ $c['read_as'] }}">Edited</x-chip>@endif</span>
-                                <span class="text-[12px] text-muted">{{ $c['code'] ? 'Code '.$c['code'].' · ' : '' }}{{ $c['area'] ?: 'No area' }}</span>
+                                <span class="text-[13px] text-muted">{{ $c['code'] ? 'Code '.$c['code'].' · ' : '' }}{{ $c['area'] ?: 'No area' }}</span>
                             @endif
                         </td>
                         <td class="text-[13px] {{ $c['reps'] ? '' : 'text-warn' }}">{{ $c['reps'] ?: 'Not assigned' }}</td>
@@ -293,7 +295,7 @@
                                 <div class="mb-3 flex items-start justify-between gap-3">
                                     <div>
                                         <h3 class="m-0 text-[15px] font-bold">{{ $c['name'] }}</h3>
-                                        <span class="text-[12px] text-muted">{{ $c['code'] ? 'Code '.$c['code'].' · ' : '' }}{{ $c['area'] ?: 'No area' }} · {{ count($c['lines']) }} {{ str('medicine')->plural(count($c['lines'])) }}</span>
+                                        <span class="text-[13px] text-muted">{{ $c['code'] ? 'Code '.$c['code'].' · ' : '' }}{{ $c['area'] ?: 'No area' }} · {{ count($c['lines']) }} {{ str('medicine')->plural(count($c['lines'])) }}</span>
                                     </div>
                                     <button type="button" popovertarget="lines-{{ $c['index'] }}" popovertargetaction="hide" class="btn btn-sm">Close</button>
                                 </div>
@@ -308,8 +310,8 @@
                                             <tr>
                                                 <td>
                                                     <span class="block font-semibold">{{ $l['product'] ?? $l['name_in_file'] }}</span>
-                                                    @if ($l['product'] && $l['name_in_file'] !== $l['product'])<span class="block text-[12px] text-muted">In the file: {{ $l['name_in_file'] }}</span>@endif
-                                                    <span class="block text-[12px] text-muted">{{ $l['bonus_why'] }}</span>
+                                                    @if ($l['product'] && $l['name_in_file'] !== $l['product'])<span class="block text-[13px] text-muted">In the file: {{ $l['name_in_file'] }}</span>@endif
+                                                    <span class="block text-[13px] text-muted">{{ $l['bonus_why'] }}</span>
                                                 </td>
                                                 <td class="r">{{ fmt_num($l['units']) }}</td>
                                                 <td class="r">{{ fmt_num($l['bonus']) }}@if ($l['bonus_estimated'])<span class="ml-1 text-[11px] font-bold text-muted">est.</span>@endif</td>
@@ -353,7 +355,7 @@
         </div>
         {{ $shown->links() }}
         @endif
-        <p class="text-[12px] text-muted">Click a customer to see its product lines next to the PDF{{ $canMap ? ' and correct them there; correct a name, code or area with the pencil or “Edit in table”' : '' }}. Bonus: {{ lcfirst($bonusSource->label()) }} (<a href="{{ route('distributors.index', ['distributor' => $import->distributor_id]) }}">change</a>). Taxes use each product’s rates for {{ $period->format('F Y') }}.</p>
+        <p class="text-[13px] text-muted">Click a customer to see its product lines next to the PDF{{ $canMap ? ' and correct them there; correct a name, code or area with the pencil or “Edit in table”' : '' }}. Bonus: {{ lcfirst($bonusSource->label()) }} (<a href="{{ route('distributors.index', ['distributor' => $import->distributor_id]) }}">change</a>). Taxes use each product’s rates for {{ $period->format('F Y') }}.</p>
     </section>
 
     @if ($canMap && request()->filled('edit_customer') && ($editing = collect($customers)->firstWhere('index', request()->integer('edit_customer'))))

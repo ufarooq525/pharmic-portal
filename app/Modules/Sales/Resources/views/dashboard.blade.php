@@ -89,23 +89,23 @@
                     <span class="flex min-w-0 flex-col">
                         @if ($closedMonth)
                                 <b>{{ $period->format('F Y') }} is closed</b>
-                                <span class="text-[12px]">By {{ $closedMonth->closedBy?->name ?? 'someone no longer here' }} on {{ $closedMonth->closed_at->format('j M Y, g:i a') }}{{ $closedMonth->note ? ' · '.$closedMonth->note : '' }}. Its figures and payroll are locked.</span>
+                                <span class="text-[13px]">By {{ $closedMonth->closedBy?->name ?? 'someone no longer here' }} on {{ $closedMonth->closed_at->format('j M Y, g:i a') }}{{ $closedMonth->note ? ' · '.$closedMonth->note : '' }}. Its figures and payroll are locked.</span>
                         @else
                                 <b>{{ $period->format('F Y') }} is open</b>
-                                <span class="text-[12px] text-muted">Close it once every file is confirmed and invoices, payments and payroll are done. Nothing in a closed month can change until it is reopened.</span>
+                                <span class="text-[13px] text-muted">Close it once every file is confirmed and invoices, payments and payroll are done. Nothing in a closed month can change until it is reopened.</span>
                         @endif
                     </span>
                     @if ($canClose)
                         @if ($closedMonth)
                                 <a href="#reopen-form" data-drawer="#reopen-form" class="btn btn-sm">Reopen</a>
                         @else
-                                <a href="#close-form" data-drawer="#close-form" class="btn btn-primary btn-sm">Close {{ $period->format('F') }}</a>
+                                <a href="#close-form" data-drawer="#close-form" class="btn btn-primary btn-sm">Close {{ $period->format('F') }}@if ($actions)<span class="rounded-full bg-surface/20 px-2 text-[12px]">{{ count($actions) }} open</span>@endif</a>
                         @endif
                     @endif
                 </div>
                 @if ($canClose)
                     @if ($closedMonth)
-                        <section id="reopen-form" class="card" aria-labelledby="reopen-h" data-drawer-source>
+                        <section id="reopen-form" class="card" aria-labelledby="reopen-h" data-drawer-source data-drawer-size="narrow">
                                 <h2 id="reopen-h" class="card-title">Reopen {{ $period->format('F Y') }}</h2>
                                 <p class="m-0 text-muted">Imports, stock, invoices, payments and payroll for {{ $period->format('F Y') }} can be changed again, and payroll is worked out live until the month is closed again.</p>
                                 <form method="post" action="{{ route('months.reopen', $period->format('Y-m')) }}" class="grid gap-4">
@@ -118,20 +118,28 @@
                                 </form>
                         </section>
                     @else
-                        <section id="close-form" class="card" aria-labelledby="closem-h" data-drawer-source>
-                                <h2 id="closem-h" class="card-title">Close {{ $period->format('F Y') }}</h2>
-                                <p class="m-0 text-muted">Once closed, nobody can confirm, revert or correct its files, post or revert stock received in it, issue or cancel its invoices, record or remove its payments, adjust its payroll or change rates starting in it. Payroll is kept exactly as it stands now.</p>
-                                @if ($open > 0)
-                                    <p class="m-0 rounded-[12px] bg-warn-soft px-3.5 py-2.5 text-[13px] text-warn" role="note">{{ $open }} of {{ $files }} {{ str('distributor')->plural($files) }} still need attention. Their files can’t be confirmed after closing until the month is reopened.</p>
-                                @endif
-                                <form method="post" action="{{ route('months.close', $period->format('Y-m')) }}" class="grid gap-4">
-                                    @csrf
-                                    <div class="flex flex-col gap-1.5">
-                                        <label for="close-note" class="label">Note (optional)</label>
-                                        <input id="close-note" name="note" maxlength="255" class="field" placeholder="e.g. Checked with the accountant">
-                                    </div>
-                                    <div class="flex gap-2"><button class="btn btn-primary" data-busy-label="Closing…">Close month</button><button type="button" class="btn" data-drawer-close>Not yet</button></div>
-                                </form>
+                        <section id="close-form" class="card" aria-labelledby="closem-h" data-drawer-source data-drawer-size="narrow">
+                            <h2 id="closem-h" class="card-title">Close {{ $period->format('F Y') }}</h2>
+                            @if ($actions)
+                                {{-- Still open: each with a link to deal with it. Closing stays possible. --}}
+                                <div class="flex flex-col gap-1.5">
+                                    <p class="m-0 text-[13px] font-bold text-warn">{{ count($actions) }} {{ count($actions) === 1 ? 'item is' : 'items are' }} still open</p>
+                                    <ul class="m-0 flex list-none flex-col gap-1.5 p-0">
+                                        @foreach ($actions as $a)
+                                            <li class="flex items-center justify-between gap-2 rounded-[12px] bg-sunk px-3 py-2 text-[13px]"><span class="min-w-0">{{ $a['what'] }}</span><a href="{{ $a['url'] }}" class="whitespace-nowrap font-bold">{{ $a['cta'] }}</a></li>
+                                        @endforeach
+                                    </ul>
+                                </div>
+                            @endif
+                            <p class="m-0 text-muted">Closing locks {{ $period->format('F') }}: {{ fmt_num($locks['invoices'] ?? 0) }} {{ str('invoice')->plural($locks['invoices'] ?? 0) }} and credit notes, {{ fmt_num($locks['payments'] ?? 0) }} {{ str('payment')->plural($locks['payments'] ?? 0) }} and claims, and payroll for {{ fmt_num($locks['payroll'] ?? 0) }} medical reps, kept exactly as it stands now. Files, stock received and rates starting in {{ $period->format('F') }} lock too. Reopening needs a reason.</p>
+                            <form method="post" action="{{ route('months.close', $period->format('Y-m')) }}" class="grid gap-4">
+                                @csrf
+                                <div class="flex flex-col gap-1.5">
+                                    <label for="close-note" class="label">Note (optional)</label>
+                                    <input id="close-note" name="note" maxlength="255" class="field" placeholder="e.g. Checked with the accountant">
+                                </div>
+                                <div class="flex gap-2"><button class="btn btn-primary" data-busy-label="Closing…">Close {{ $period->format('F Y') }}</button><button type="button" class="btn" data-drawer-close>Cancel</button></div>
+                            </form>
                         </section>
                     @endif
                 @endif
@@ -180,7 +188,7 @@
                 </svg>
             </figure>
             @endif
-            <p class="m-0 text-[12px] text-muted">Click a month to open it. More detail: <a href="{{ route('sales.index', $q) }}">Sales overview</a> · <a href="{{ route('reports.show', ['type' => 'sales'] + $q) }}">Reports</a> · <a href="{{ route('inventory.index', $q) }}">Inventory</a></p>
+            <p class="m-0 text-[13px] text-muted">Click a month to open it. More detail: <a href="{{ route('sales.index', $q) }}">Sales overview</a> · <a href="{{ route('reports.show', ['type' => 'sales'] + $q) }}">Reports</a> · <a href="{{ route('inventory.index', $q) }}">Inventory</a></p>
         </section>
 
     </div>
