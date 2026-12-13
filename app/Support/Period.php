@@ -46,4 +46,16 @@ final class Period
     {
         return $period->endOfMonth()->endOfDay()->toDateTimeString();
     }
+
+    /**
+     * The date a new invoice, payment or stock receipt starts on: today in the current month, otherwise
+     * the last day of the working month (never a day still to come). The user can change it.
+     */
+    public static function defaultDay(CarbonImmutable $period): string
+    {
+        $today = CarbonImmutable::today();
+        $last = $period->endOfMonth()->startOfDay();
+
+        return ($last->lessThan($today) ? $last : $today)->toDateString();
+    }
 }

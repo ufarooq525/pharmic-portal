@@ -382,7 +382,7 @@
                     <option value="0">Keep the file for review</option>
                     <option value="1">Remove the file too</option>
                 </select>
-                <button class="btn border-transparent bg-bad-soft text-bad" data-busy-label="Reverting…">Revert import</button>
+                <button class="btn btn-destructive" data-busy-label="Reverting…">Revert import</button>
             </form>
         @else
             <span class="font-bold">

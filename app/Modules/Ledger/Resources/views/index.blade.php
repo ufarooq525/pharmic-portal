@@ -58,7 +58,7 @@
                         <x-print-export :export="route('ledger.export', $rangeQuery())" export-label="Statement (Excel)" print-label="Print statement">
                             <a href="{{ route('ledger.balances.export', ['period' => $period->format('Y-m')]) }}" class="menu-item" role="menuitem"><x-icon name="download" :size="15" /> All balances, {{ $period->format('F Y') }} (Excel)</a>
                         </x-print-export>
-                        @if ($canRecord)<a href="#pay-form" data-drawer="#pay-form" class="btn btn-primary btn-sm">+ Record payment</a>@endif
+                        @if ($canRecord)<a href="#pay-form" data-drawer="#pay-form" class="btn btn-primary btn-sm"><x-icon name="plus" :size="15" /> Record payment or claim</a>@endif
                     </div>
                 </div>
 
@@ -136,7 +136,7 @@
                                                 <form method="post" action="{{ route('ledger.payments.destroy', $r['payment_id']) }}" data-ajax data-confirm="Remove this {{ strtolower($r['type']) }} of {{ fmt_rs($r['credit']) }} from the ledger?">
                                                     @csrf
                                                     @method('delete')
-                                                    <button class="btn btn-sm">Remove</button>
+                                                    <button class="btn btn-sm btn-destructive">Remove</button>
                                                 </form>
                                             @endif
                                         </td>
@@ -161,7 +161,7 @@
 
                 @if ($canRecord)
                     <section id="pay-form" class="card" aria-labelledby="pay-h" data-drawer-source>
-                        <h2 id="pay-h" class="card-title">Record a payment or claim from {{ $current->name() }}</h2>
+                        <h2 id="pay-h" class="card-title">Record payment or claim · {{ $current->name() }}</h2>
                         <form method="post" action="{{ route('ledger.payments.store') }}" class="grid gap-4 sm:grid-cols-[repeat(auto-fit,minmax(170px,1fr))]">
                             @csrf
                             <input type="hidden" name="account" value="{{ $current->key() }}">
@@ -175,7 +175,7 @@
                             </div>
                             <div class="flex flex-col gap-1.5">
                                 <label for="p-date" class="label">Date</label>
-                                <input id="p-date" name="paid_on" type="date" required max="{{ now()->toDateString() }}" value="{{ old('paid_on', now()->toDateString()) }}" class="field">
+                                <input id="p-date" name="paid_on" type="date" required max="{{ now()->toDateString() }}" value="{{ old('paid_on', \App\Support\Period::defaultDay($period)) }}" data-working-month="{{ $period->format('Y-m') }}" class="field">
                             </div>
                             <div class="flex flex-col gap-1.5">
                                 <label for="p-amount" class="label">Amount, Rs</label>

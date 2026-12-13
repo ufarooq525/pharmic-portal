@@ -228,7 +228,7 @@ class DashboardRepository
     private function trend(CarbonImmutable $period): array
     {
         $from = $period->subMonths(5);
-        $rows = $this->invoiced($from, $period)->selectRaw('i.period, SUM(il.units * il.exfp_price) AS value')->groupBy('i.period')->get()
+        $rows = $this->invoiced($from, $period)->selectRaw('i.period, SUM(il.value) AS value')->groupBy('i.period')->get()
             ->keyBy(fn ($r) => substr((string) $r->period, 0, 7));
 
         return collect(range(0, 5))->map(function ($i) use ($from, $rows) {

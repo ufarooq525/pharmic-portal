@@ -28,7 +28,7 @@
                                     @if ($rc->isPosted())
                                         <form method="post" action="{{ route('inventory.receipts.revert', $rc) }}" data-ajax data-confirm="Revert receipt #{{ $rc->id }}? Its {{ fmt_num($rc->total_units) }} units come back out of stock.">
                                             @csrf
-                                            <button class="btn btn-sm" data-busy-label="Reverting…">Revert</button>
+                                            <button class="btn btn-sm btn-destructive" data-busy-label="Reverting…">Revert</button>
                                         </form>
                                     @endif
                                 </td>

@@ -13,9 +13,11 @@
         'x' => round(24 + $i * (552 / max(1, count($trend) - 1)), 1),
         'y' => round(176 - ($m['value'] / $tmax) * 140, 1),
     ] + $m);
-    $line = $pts->map(fn ($p) => $p['x'].','.$p['y'])->join(' ');
-    $area = 'M'.$pts->first()['x'].',176 L'.$pts->map(fn ($p) => $p['x'].','.$p['y'])->join(' L').' L'.$pts->last()['x'].',176 Z';
-    $hasTrend = collect($trend)->sum('value') > 0;
+    // Only months with invoices are plotted; a month with none keeps its label and nothing else.
+    $plotted = $pts->filter(fn ($p) => $p['value'] > 0)->values();
+    $hasTrend = $plotted->isNotEmpty();
+    $line = $plotted->map(fn ($p) => $p['x'].','.$p['y'])->join(' ');
+    $area = $hasTrend ? 'M'.$plotted->first()['x'].',176 L'.$plotted->map(fn ($p) => $p['x'].','.$p['y'])->join(' L').' L'.$plotted->last()['x'].',176 Z' : '';
 
     // The things an operator does every day, one click away.
     $quick = array_filter([
@@ -138,9 +140,9 @@
 
         {{-- Sales trend --}}
         <section class="card span-5" aria-labelledby="trend-h">
-            <x-card-head id="trend-h" title="Sales, last six months" icon="chart" tone="c2">From your invoices, at Ex-FP</x-card-head>
+            <x-card-head id="trend-h" title="Sales, last six months" icon="chart" tone="c2">From your invoices, at trade price</x-card-head>
             <figure class="m-0 flex flex-1 flex-col justify-end">
-                <svg viewBox="0 0 600 206" class="trend-chart h-auto w-full" role="img" aria-label="Monthly sales at Ex-FP: {{ collect($trend)->map(fn ($m) => $m['label'].' '.fmt_rs($m['value']))->join(', ') }}">
+                <svg viewBox="0 0 600 206" class="trend-chart h-auto w-full" role="img" aria-label="Monthly sales at trade price: {{ collect($trend)->map(fn ($m) => $m['label'].' '.($m['value'] > 0 ? fmt_rs($m['value']) : 'no invoices'))->join(', ') }}">
                     <defs>
                         <linearGradient id="trend-fill" x1="0" x2="0" y1="0" y2="1">
                             <stop offset="0%" stop-color="var(--sky-c2)" stop-opacity="0.3"/>
@@ -159,9 +161,9 @@
                     @foreach ($pts as $p)
                         @php($isNow = $p['month'] === $period->format('Y-m'))
                         <a href="{{ period_url($p['month']) }}" aria-label="Open {{ $p['label'] }}">
-                            @if ($hasTrend)
+                            @if ($p['value'] > 0)
                                 <circle cx="{{ $p['x'] }}" cy="{{ $p['y'] }}" r="{{ $isNow ? 7 : 5 }}" fill="{{ $isNow ? 'var(--sky-c2)' : 'var(--sky-surface)' }}" stroke="var(--sky-c2)" stroke-width="3"/>
-                                <text x="{{ $p['x'] }}" y="{{ max(14, $p['y'] - 14) }}" text-anchor="middle" font-size="12" font-family="Roboto Mono, monospace" fill="{{ $isNow ? 'var(--sky-ink)' : 'var(--sky-muted)' }}" font-weight="{{ $isNow ? 600 : 400 }}">{{ $p['value'] > 0 ? fmt_num($p['value'] / 1000).'k' : '–' }}</text>
+                                <text x="{{ $p['x'] > 560 ? 590 : max(40, $p['x']) }}" y="{{ max(14, $p['y'] - 14) }}" text-anchor="{{ $p['x'] > 560 ? 'end' : 'middle' }}" font-size="12" font-family="Roboto Mono, monospace" fill="{{ $isNow ? 'var(--sky-ink)' : 'var(--sky-muted)' }}" font-weight="{{ $isNow ? 600 : 400 }}">{{ $isNow ? fmt_rs($p['value']) : fmt_num($p['value'] / 1000).'k' }}</text>
                             @endif
                             <text x="{{ $p['x'] }}" y="200" text-anchor="middle" font-size="12.5" font-weight="700" fill="{{ $isNow ? 'var(--sky-ink)' : 'var(--sky-muted)' }}" @if ($isNow) text-decoration="underline" @endif>{{ $p['label'] }}</text>
                         </a>

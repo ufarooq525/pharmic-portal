@@ -127,7 +127,7 @@ class PortalTest extends TestCase
         $this->get('/products?period=2026-10')->assertRedirect('/inventory/products?period=2026-10');
         $this->get('/master-data/reps')->assertRedirect('/medical-reps');
         $this->get('/master-data/name-matching?distributor=1')->assertRedirect('/distributors/name-matching?distributor=1');
-        $this->get('/ledger?year=2026&account=d:'.Distributor::where('name', 'Irfan Enterprises')->value('id'))->assertOk()->assertSee('accounts owe')->assertSee('Record payment')->assertSee('This year (2026)')->assertDontSee('Balances for October 2026');
+        $this->get('/ledger?year=2026&account=d:'.Distributor::where('name', 'Irfan Enterprises')->value('id'))->assertOk()->assertSee('accounts owe')->assertSee('Record payment or claim')->assertSee('This year (2026)')->assertDontSee('Balances for October 2026');
         $this->get('/ledger/balances/export?period=2026-10')->assertOk()->assertHeader('Content-Type', 'text/csv; charset=UTF-8');
         $this->get('/distributors?distributor='.Distributor::where('name', 'Irfan Enterprises')->value('id'))->assertOk()
             ->assertSee('IRFAN ENTERPRISES')->assertSee('GYNOFOL TAB')->assertSee('955');
