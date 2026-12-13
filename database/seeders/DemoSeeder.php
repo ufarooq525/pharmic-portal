@@ -47,6 +47,7 @@ class DemoSeeder extends Seeder
                 'customers' => [], 'uploaded_by' => $owner->id,
             ]);
             $units = $value = 0;
+            $customers = [];
             foreach (range(1, 8) as $i) {
                 $code = (string) (100 + $seed * 10 + $i);
                 [$product, $tp] = [['GYN', 417], ['FEM', 417], ['PRO', 1190], ['BIO', 935]][($i + $seed) % 4];
@@ -55,8 +56,11 @@ class DemoSeeder extends Seeder
                     'area' => $area, 'trade_price' => $tp, 'product_name' => $product, 'product_id' => $p[$product] ?? $p->first(), 'units' => $u, 'bonus' => intdiv($u, 10) * 2, 'value' => $u * $tp]);
                 $units += $u;
                 $value += $u * $tp;
+                // The file's customer list, as the parser writes it; confirming registers these customers.
+                $customers[] = ['code' => $code, 'name' => ['AL SHIFA', 'MADINA', 'KHYBER', 'CITY', 'ZAM ZAM', 'NEW LIFE', 'HAYAT', 'REHMAN'][$i - 1].' MEDICAL STORE '.$area,
+                    'area' => $area, 'file_units' => $u, 'file_bonus' => intdiv($u, 10) * 2, 'file_value' => $u * $tp];
             }
-            $import->update(['file_units' => $units, 'file_value' => $value, 'parsed_units' => $units, 'parsed_value' => $value]);
+            $import->update(['customers' => $customers, 'file_units' => $units, 'file_value' => $value, 'parsed_units' => $units, 'parsed_value' => $value]);
             app(ConfirmImport::class)->handle($import->fresh(), $owner);
         }
 
