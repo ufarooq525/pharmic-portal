@@ -1,0 +1,83 @@
+name: PR checks
+
+# Every pull request: the test suite, and screenshots of the main pages on demo data (light, dark,
+# 390 px phone) for review. Nothing here touches production; the screenshots are pushed to the
+# `screenshots` branch, in a folder named after the PR branch.
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: checks-${{ github.head_ref || github.ref_name }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: dom, curl, libxml, mbstring, zip, intl, pdo, sqlite, pdo_sqlite, gd
+          coverage: none
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq poppler-utils
+      - run: composer install --prefer-dist --no-interaction --no-progress
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci && npm run build
+      - name: Test
+        run: |
+          cp .env.example .env
+          php artisan key:generate
+          php artisan test
+
+  screenshots:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: dom, curl, libxml, mbstring, zip, intl, pdo, sqlite, pdo_sqlite, gd
+          coverage: none
+      - run: composer install --prefer-dist --no-interaction --no-progress
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci && npm run build
+      - name: App on demo data (SQLite)
+        run: |
+          cp .env.example .env
+          sed -i 's/^DB_CONNECTION=.*/DB_CONNECTION=sqlite/; s/^DB_DATABASE=.*/DB_DATABASE=/' .env
+          echo "DB_DATABASE=$PWD/database/demo.sqlite" >> .env
+          touch database/demo.sqlite
+          php artisan key:generate
+          php artisan migrate:fresh --seed --force
+          php artisan db:seed --class=DemoSeeder --force
+          php artisan serve --host=127.0.0.1 --port=8000 > /tmp/serve.log 2>&1 &
+          sleep 3
+      - name: Screenshots
+        run: |
+          npm i --no-save playwright@1
+          npx playwright install --with-deps chromium
+          OUT=shots node tools/screenshots.mjs
+      - name: Push to the screenshots branch
+        if: always()
+        run: |
+          BRANCH="${GITHUB_HEAD_REF:-$GITHUB_REF_NAME}"
+          SRC="$PWD/shots"
+          git config --global user.name "github-actions[bot]"
+          git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          mkdir -p /tmp/s && cd /tmp/s
+          git init -q && git remote add origin "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git"
+          if git fetch -q --depth=1 origin screenshots; then git checkout -q -b screenshots FETCH_HEAD; else git checkout -q --orphan screenshots; fi
+          rm -rf "$BRANCH" && mkdir -p "$BRANCH" && cp -r "$SRC"/. "$BRANCH"/ 2>/dev/null || true
+          git add -A && git commit -q -m "Screenshots for $BRANCH (${GITHUB_SHA::7})" || exit 0
+          for i in 1 2 3; do git push -q origin screenshots && break; git pull -q --rebase origin screenshots; done

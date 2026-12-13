@@ -1,11 +1,11 @@
 name: Build production
 
-# Every push to main: run the tests, then build a ready-to-run copy (vendor/ without dev packages and
-# the compiled CSS/JS in public/build/) and commit it to the `production` branch. The Hostinger server
-# pulls that branch with deploy/hostinger.sh, so it needs no Composer, Node or deploy secrets.
+# Deploys only when started by hand (Actions → Build production → Run workflow, on main), after the
+# owner approves: run the tests, then build a ready-to-run copy (vendor/ without dev packages and the
+# compiled CSS/JS in public/build/) and commit it to the `production` branch. The Hostinger server pulls
+# that branch with deploy/hostinger.sh, so it needs no Composer, Node or deploy secrets. Merging to main
+# alone no longer deploys; pull requests are checked by checks.yml.
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
 
 permissions:
