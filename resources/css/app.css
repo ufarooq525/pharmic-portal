@@ -463,7 +463,7 @@
 
 /* Searchable dropdowns (Tom Select, resources/js/searchable-select.js), drawn like .field. */
 .ts-hidden-accessible { border: 0 !important; clip: rect(0 0 0 0) !important; clip-path: inset(50%) !important; overflow: hidden !important; padding: 0 !important; position: absolute !important; width: 1px !important; white-space: nowrap !important; }
-.ts-wrapper { position: relative; display: inline-flex; min-width: 0; max-width: 100%; }
+.ts-wrapper { position: relative; display: inline-flex; min-width: 0; max-width: 100%; padding: 0 !important; }
 .ts-wrapper .ts-control {
     display: flex; align-items: center; gap: 6px; width: 100%; min-height: 2.75rem; padding: 0.45rem 2.2rem 0.45rem 0.75rem; cursor: pointer;
     border: 1px solid var(--sky-field-line); border-radius: 0.75rem; background: var(--sky-surface); color: var(--sky-ink); position: relative;
