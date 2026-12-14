@@ -26,8 +26,8 @@
         <span class="hero-glow" aria-hidden="true"></span>
         <span class="login-hero-glow" aria-hidden="true"></span>
         <div class="relative flex items-center gap-3">
-            <span class="flex size-11 items-center justify-center rounded-xl bg-accent text-lg font-extrabold text-white" aria-hidden="true">P</span>
-            <span class="flex flex-col leading-tight"><span class="text-[19px] font-extrabold tracking-[-0.02em]">Pharmic LH</span><span class="text-[13px] font-semibold text-[#9fb0d6]">Distribution portal</span></span>
+            <span class="flex h-14 items-center rounded-2xl bg-white px-3 py-2"><img src="{{ \App\Support\Company::get()->markUrl() }}" alt="{{ \App\Support\Company::get()->name }}" class="max-h-full w-auto max-w-[170px] object-contain"></span>
+            <span class="text-[13px] font-semibold text-[#9fb0d6]">Distribution portal</span>
         </div>
 
         <div class="relative flex flex-col gap-5 max-lg:hidden">

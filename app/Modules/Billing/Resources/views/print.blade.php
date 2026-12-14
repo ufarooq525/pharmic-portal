@@ -10,7 +10,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>{{ $title }} · {{ config('pharmic.company') }}</title>
+    <title>{{ $title }} · {{ \App\Support\Company::get()->name }}</title>
     <meta name="robots" content="noindex, nofollow, noarchive">
     @include('partials.view-transition-guard')
     @vite(['resources/css/app.css'])

@@ -1,6 +1,7 @@
 <?php
 
 use App\Modules\Access\Http\Controllers\Web\AccountController;
+use App\Modules\Access\Http\Controllers\Web\CompanySettingsController;
 use App\Modules\Access\Http\Controllers\Web\ActivityController;
 use App\Modules\Access\Http\Controllers\Web\LoginController;
 use App\Modules\Access\Http\Controllers\Web\RoleController;
@@ -23,6 +24,13 @@ Route::middleware(['auth', 'permission:users.manage'])->prefix('users')->name('u
     Route::put('roles/{role}', [RoleController::class, 'update'])->name('roles.update');
     Route::delete('roles/{role}', [RoleController::class, 'destroy'])->name('roles.destroy');
 });
+
+// Setup, Company settings (same permission as Users & roles). The logo itself is public: the sign-in page shows it.
+Route::middleware(['auth', 'permission:users.manage'])->prefix('company')->name('company.')->controller(CompanySettingsController::class)->group(function () {
+    Route::get('/', 'edit')->name('edit');
+    Route::put('/', 'update')->name('update');
+});
+Route::get('company/logo', [CompanySettingsController::class, 'logo'])->name('company.logo');
 
 Route::get('activity', ActivityController::class)->middleware(['auth', 'permission:activity.view', 'all-distributors'])->name('activity.index');
 
