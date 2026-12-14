@@ -57,6 +57,7 @@
         'products.index' => '<path d="M21 8 12 3 3 8v8l9 5 9-5V8Z"/><path d="m3 8 9 5 9-5"/><path d="M12 13v8"/>',  // Inventory, for people who see products but not stock
         'openings.index' => '<path d="M4 20h16"/><path d="M6 16V9M10 16V5M14 16v-5M18 16V8"/>',
         'users.index' => '<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4.2-6 8-6s7 2 8 6"/><path d="m17.5 3.5 1.5 1.5 3-3"/>',
+        'company.edit' => '<path d="M4 21V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v16"/><path d="M16 9h2a2 2 0 0 1 2 2v10"/><path d="M8 7h4M8 11h4M8 15h4M3 21h18"/>',
         'activity.index' => '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
         'my.index' => '<path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21Z"/><circle cx="12" cy="9.5" r="2.5"/>',
     ];
@@ -67,9 +68,10 @@
     {{-- Sidebar: fixed on wide screens, slides in from the left on phones and tablets --}}
     <aside id="sidebar" class="sidebar" aria-label="Main">
         <div class="sb-head flex items-center justify-between gap-1 px-2 pb-2 pt-1">
-            <a href="{{ route('dashboard') }}" class="flex items-center gap-2.5 text-ink no-underline">
-                <span class="flex size-9 items-center justify-center rounded-xl bg-accent font-extrabold text-white" aria-hidden="true">P</span>
-                <span class="sb-label flex flex-col leading-tight"><span class="text-[17px] font-extrabold tracking-[-0.02em]">Pharmic LH</span><span class="text-[11.5px] font-semibold text-muted">Distribution portal</span></span>
+            {{-- The company logo on a white tile (it is drawn for white); a "P" badge when the menu is collapsed --}}
+            <a href="{{ route('dashboard') }}" class="flex min-w-0 items-center gap-2.5 text-ink no-underline" aria-label="{{ \App\Support\Company::get()->name }}, dashboard">
+                <span class="sb-collapsed-only size-9 items-center justify-center rounded-xl bg-accent font-extrabold text-white" aria-hidden="true">{{ mb_strtoupper(mb_substr(\App\Support\Company::get()->name, 0, 1)) }}</span>
+                <span class="sb-label flex h-12 min-w-0 items-center rounded-xl bg-white px-2.5 py-1.5 shadow-[0_0_0_1px_var(--sky-hair)]"><img src="{{ \App\Support\Company::get()->markUrl() }}" alt="" class="max-h-full w-auto max-w-[150px] object-contain"></span>
             </a>
             <button type="button" class="icon-btn sb-toggle hidden lg:inline-flex" data-sidebar-collapse aria-pressed="false" aria-label="Collapse menu" title="Collapse menu">
                 <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M9 4v16"/><path class="sb-chevron" d="m15.5 10-2 2 2 2"/></svg>

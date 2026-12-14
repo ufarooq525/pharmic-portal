@@ -267,6 +267,7 @@
     @keyframes saved-fade { 0%, 70% { opacity: 1; } 100% { opacity: 0; } }
     /* Bulk action bars stay in view while scrolling a long list (M7) */
     .bulk-bar { position: sticky; top: .5rem; z-index: 20; box-shadow: var(--sky-shadow); }
+    .sb-collapsed-only { display: none; }
     .tab-attention::before { content: ''; @apply mr-1.5 inline-block size-1.5 rounded-full bg-warn align-middle; }
 
     /* Filter pills */
@@ -301,6 +302,7 @@
         .sb-collapsed .sidebar .sb-head { padding-inline: 0; gap: 4px; }
         .sb-collapsed .sidebar .sb-toggle { width: 32px; height: 36px; }
         .sb-collapsed .sidebar .sb-label { display: none !important; }
+        .sb-collapsed .sidebar .sb-collapsed-only { display: flex !important; }
         .sb-collapsed .sidebar .sb-only { display: flex; }
         .sb-collapsed .sidebar .side-link { justify-content: center; gap: 0; padding-inline: 0; position: relative; min-height: 40px; }
         .sb-collapsed .sidebar .side-badge { position: absolute; top: 3px; right: 5px; padding-inline: 5px; }

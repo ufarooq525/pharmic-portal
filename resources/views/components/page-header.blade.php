@@ -3,7 +3,7 @@
 @php
     $route = (string) request()->route()?->getName();
     // Pages about one month show it in the header (the account and setup pages don't).
-    $month = str_starts_with($route, 'account.') || str_starts_with($route, 'users.') || str_starts_with($route, 'activity.') || str_starts_with($route, 'reps.') || str_starts_with($route, 'distributors.') || str_starts_with($route, 'aliases.') || str_starts_with($route, 'openings.')
+    $month = str_starts_with($route, 'account.') || str_starts_with($route, 'users.') || str_starts_with($route, 'company.') || str_starts_with($route, 'activity.') || str_starts_with($route, 'reps.') || str_starts_with($route, 'distributors.') || str_starts_with($route, 'aliases.') || str_starts_with($route, 'openings.')
         ? null : \App\Support\Period::fromRequest(request());
     $closed = $month && \App\Modules\Sales\Support\MonthLock::find($month) !== null;
     [$section, $icon] = match (true) {
@@ -20,6 +20,7 @@
         str_starts_with($route, 'payroll.') => ['Stock & money', 'wallet'],
         str_starts_with($route, 'openings.') => ['Setup', 'database'],
         str_starts_with($route, 'users.') => ['Setup', 'user-check'],
+        str_starts_with($route, 'company.') => ['Setup', 'store'],
         str_starts_with($route, 'activity.') => ['Setup', 'clock'],
         str_starts_with($route, 'account.') => ['Your account', 'key'],
         str_starts_with($route, 'my.') => ['My territory', 'pin'],

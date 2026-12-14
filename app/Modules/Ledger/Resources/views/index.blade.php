@@ -48,9 +48,9 @@
             <div class="flex min-w-0 flex-[999_1_560px] flex-col gap-4">
                 {{-- Printed statements carry a proper heading --}}
                 <div class="hidden print:block">
-                    <p class="m-0 text-[18px] font-extrabold">{{ config('pharmic.company') }}</p>
+                    <p class="m-0 text-[18px] font-extrabold">{{ \App\Support\Company::get()->name }}</p>
                     <p class="m-0 text-[14px] font-bold">Statement of account: {{ $current->name() }}, {{ $current->sub() }}</p>
-                    <p class="m-0 text-[13px]">{{ $range->from->format('d-m-Y') }} to {{ $range->to->format('d-m-Y') }} · printed {{ now()->format('d-m-Y H:i') }} · Dr = owed to {{ config('pharmic.company') }}</p>
+                    <p class="m-0 text-[13px]">{{ $range->from->format('d-m-Y') }} to {{ $range->to->format('d-m-Y') }} · printed {{ now()->format('d-m-Y H:i') }} · Dr = owed to {{ \App\Support\Company::get()->name }}</p>
                 </div>
                 <div class="flex flex-wrap items-end justify-between gap-3">
                     <h2 class="m-0 text-[22px] font-extrabold tracking-[-0.015em] print:hidden">{{ $current->name() }} · {{ $range->label() }}</h2>
