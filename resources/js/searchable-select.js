@@ -35,6 +35,7 @@ function enhance(select) {
     sweep();
     // Keep the box exactly as wide as the plain dropdown it replaces, so nothing around it moves.
     const width = select.offsetWidth;
+    const height = select.offsetHeight;
     const empty = [...select.options].find((o) => o.value === '');
     const ts = new TomSelect(select, {
         plugins: ['dropdown_input'],
@@ -55,11 +56,22 @@ function enhance(select) {
         },
         onDropdownOpen() {
             this.dropdown.style.minWidth = `${Math.min(Math.max(this.wrapper.offsetWidth, 260), window.innerWidth - 24)}px`;
+            // A list wider than its box opens leftwards when it would run off the right edge of the window.
+            requestAnimationFrame(() => {
+                const box = this.dropdown.getBoundingClientRect();
+                const over = box.right - (window.innerWidth - 12);
+                if (over > 0 && this.dropdown.parentElement === document.body) {
+                    this.dropdown.style.left = `${parseFloat(this.dropdown.style.left || box.left + window.scrollX) - over}px`;
+                }
+            });
         },
     });
     // Tom Select copies the select's classes (size, spacing) to its wrapper; the box itself is drawn by .ts-control.
     ts.wrapper.classList.remove('field');
     if (width) ts.wrapper.style.minWidth = `${width}px`;
+    // ...and exactly as tall: the select's own padding classes (py-1.5…) came along to the wrapper and
+    // made it taller, so opening a list pushed the page down.
+    if (height) ts.control.style.minHeight = `${height}px`;
     live.add(ts);
     ts.dropdown.querySelector('.dropdown-input')?.setAttribute('aria-label', 'Type to search');
     return ts;
