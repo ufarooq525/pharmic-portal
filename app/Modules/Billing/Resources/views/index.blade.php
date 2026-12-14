@@ -33,7 +33,7 @@
                 <div class="flex flex-wrap gap-2">
                     <a href="{{ route('invoices.print', $issued) }}" target="_blank" rel="noopener" class="btn btn-primary"><x-icon name="printer" :size="16" /> Print / save as PDF</a>
 @unless ($issued->isTransferOut())
-                                        <a href="{{ whatsapp_url($issued->customer?->phone ?? $issued->distributor->phone, config('pharmic.company')." {$issued->kind->label()} {$issued->number}\nTo: {$issued->billTo()}\nDate: {$issued->issued_on->format('j M Y')}\nUnits ".fmt_num(abs($issued->units)).' + bonus '.fmt_num(abs($issued->bonus))."\nTotal: ".fmt_rs($issued->total)) }}" target="_blank" rel="noopener" class="btn">Share on WhatsApp</a>
+                                        <a href="{{ whatsapp_url($issued->customer?->phone ?? $issued->distributor->phone, \App\Support\Company::get()->name." {$issued->kind->label()} {$issued->number}\nTo: {$issued->billTo()}\nDate: {$issued->issued_on->format('j M Y')}\nUnits ".fmt_num(abs($issued->units)).' + bonus '.fmt_num(abs($issued->bonus))."\nTotal: ".fmt_rs($issued->total)) }}" target="_blank" rel="noopener" class="btn">Share on WhatsApp</a>
                     @endunless
                 </div>
             </div>

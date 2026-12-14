@@ -9,5 +9,5 @@
             </div>
         @endforeach
     </div>
-    <p class="m-0 text-[12px] text-muted">Printed on {{ now()->format('d-m-Y H:i') }}{{ auth()->user() ? ' by '.auth()->user()->name : '' }} · {{ config('pharmic.company') }}</p>
+    <p class="m-0 text-[12px] text-muted">Printed on {{ now()->format('d-m-Y H:i') }}{{ auth()->user() ? ' by '.auth()->user()->name : '' }} · {{ \App\Support\Company::get()->name }}</p>
 </footer>

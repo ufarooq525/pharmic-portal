@@ -1307,3 +1307,12 @@ document.addEventListener('change', (event) => {
     box.closest('[data-stmt]')?.classList.toggle('stmt-compact', !box.checked);
 });
 applyStatementDetails();
+
+// Company settings: show the chosen logo before saving.
+document.addEventListener('change', (event) => {
+    const input = event.target.closest?.('[data-logo-input]');
+    const file = input?.files?.[0];
+    if (!file || !file.type.startsWith('image/')) return;
+    const preview = input.form.querySelector('[data-logo-preview]');
+    if (preview) preview.src = URL.createObjectURL(file);
+});

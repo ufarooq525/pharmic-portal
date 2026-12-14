@@ -37,6 +37,7 @@ class Navigation
             ['tabs:distributors', 'Distributors', ['distributors.*', 'aliases.*'], null, null],
             ['reps.index', 'Medical reps', ['reps.*'], P::RepsView, null],
             ['openings.index', 'Opening balances', ['openings.*'], P::MonthsOpenings, null],
+            ['company.edit', 'Company settings', ['company.*'], P::UsersManage, null],
             ['users.index', 'Users & roles', ['users.*'], P::UsersManage, null],
             ['activity.index', 'Activity log', ['activity.*'], P::ActivityView, null],
         ],
