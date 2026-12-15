@@ -37,7 +37,7 @@
                     <tfoot>
                     <tr>
                         @foreach ($columns as $key => [$label, $kind])
-                            <td @class(['r' => $numeric($kind)])>{{ $loop->first ? ($rows->hasPages() ? 'Total, all pages' : 'Total') : ($totals[$key] !== null ? $format($totals[$key], $kind) : '') }}</td>
+                            <td @class(['r' => $numeric($kind)])>{{ $loop->first ? ($rows->hasPages() ? ($totalsLabel ?? 'Total').', all pages' : ($totalsLabel ?? 'Total')) : ($totals[$key] !== null ? $format($totals[$key], $kind) : '') }}</td>
                         @endforeach
                     </tr>
                     </tfoot>

@@ -33,4 +33,31 @@ class InvoiceLineRepository
             ->when($filters['product'] ?? null, fn ($q, $id) => $q->where('il.product_id', $id))
             ->when($filters['rep'] ?? null, fn ($q, $id) => $q->where('i.medical_rep_id', $id));
     }
+
+    /**
+     * Invoice lines dated between two days (the invoice date; its month when an old invoice has none),
+     * transfers out excluded. Filters: account ("d:12" a distributor, "c:7" a direct customer),
+     * product, rep, and scope (the distributors a user may see).
+     */
+    public function between(CarbonImmutable $from, CarbonImmutable $to, array $filters = []): Builder
+    {
+        return DB::table('invoice_lines as il')
+            ->join('invoices as i', 'i.id', '=', 'il.invoice_id')
+            ->whereRaw('COALESCE(i.issued_on, i.period) BETWEEN ? AND ?', [$from->toDateString(), $to->toDateString()])
+            ->where('i.kind', '!=', InvoiceKind::TransferOut->value)
+            ->when($filters['scope'] ?? null, fn ($q, $ids) => $q->whereIn('i.distributor_id', $ids))
+            ->when($filters['account'] ?? null, fn ($q, $key) => self::forAccount($q, $key))
+            ->when($filters['product'] ?? null, fn ($q, $id) => $q->where('il.product_id', $id))
+            ->when($filters['rep'] ?? null, fn ($q, $id) => $q->where('i.medical_rep_id', $id));
+    }
+
+    /** "c:7": that direct customer's invoices; "d:12": the distributor's own (not its direct customers'). */
+    public static function forAccount(Builder $q, string $key, string $alias = 'i'): Builder
+    {
+        [$kind, $id] = array_pad(explode(':', $key, 2), 2, 0);
+
+        return $kind === 'c'
+            ? $q->where("$alias.customer_id", (int) $id)
+            : $q->where("$alias.distributor_id", (int) $id)->whereNull("$alias.customer_id");
+    }
 }
