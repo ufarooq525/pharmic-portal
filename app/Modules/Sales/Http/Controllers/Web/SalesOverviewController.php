@@ -5,7 +5,7 @@ namespace App\Modules\Sales\Http\Controllers\Web;
 use App\Modules\Catalog\Repositories\ProductRepository;
 use App\Modules\Distribution\Repositories\DistributorRepository;
 use App\Modules\Distribution\Repositories\MedicalRepRepository;
-use App\Modules\Sales\Http\Requests\ReportRequest;
+use App\Modules\Sales\Http\Requests\SalesOverviewRequest;
 use App\Modules\Sales\Repositories\SalesOverviewRepository;
 use App\Support\Http\CsvDownload;
 use App\Support\Paginate;
@@ -17,7 +17,7 @@ class SalesOverviewController
 {
     public function __construct(private readonly SalesOverviewRepository $overview) {}
 
-    public function index(ReportRequest $request, DistributorRepository $distributors, ProductRepository $products, MedicalRepRepository $reps): View
+    public function index(SalesOverviewRequest $request, DistributorRepository $distributors, ProductRepository $products, MedicalRepRepository $reps): View
     {
         $view = $this->view($request->query('view'));
         $period = $request->period();
@@ -36,7 +36,7 @@ class SalesOverviewController
         ]);
     }
 
-    public function export(ReportRequest $request): StreamedResponse
+    public function export(SalesOverviewRequest $request): StreamedResponse
     {
         $view = $this->view($request->query('view'));
         $period = $request->period();
