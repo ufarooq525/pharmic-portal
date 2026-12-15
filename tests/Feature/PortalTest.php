@@ -134,7 +134,7 @@ class PortalTest extends TestCase
 
         $this->get('/customer-wise?period=2026-10')->assertRedirect('/customers?period=2026-10');
         $this->get('/sales?period=2026-10')->assertOk()->assertSee('Sales overview');
-        foreach (['sales', 'bonus', 'incentive', 'taxes'] as $type) {
+        foreach (['summary', 'sales', 'accounts', 'incentive', 'months', 'invoices', 'bonus', 'taxes', 'aging', 'stock'] as $type) {
             $this->get("/reports/{$type}?period=2026-10")->assertOk();
         }
 
