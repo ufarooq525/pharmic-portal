@@ -1,5 +1,9 @@
 # Pharmic LH distribution portal
 
+> **Current rules and context are in [AGENTS.md](AGENTS.md).** This README was written for phase 1:
+> since then, stock, sales and reports come from the company's own invoices, and distributor files are
+> for verification only.
+
 Laravel 13 + Blade portal that replaces the month-end Excel sheet. Each distributor's customer-wise
 PDF is uploaded, read, checked against its own grand total, reviewed, and confirmed. Confirming posts
 sales (with that month's prices, sales tax and withholding tax), stock movements and the customer register.
