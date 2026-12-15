@@ -9,10 +9,14 @@
                 <option value="{{ $p->id }}" data-tp="{{ (float) ($p->currentRate?->trade_price ?? 0) }}" @selected((string) ($line['product_id'] ?? '') === (string) $p->id)>{{ $p->name }}{{ $p->currentRate ? ' · TP '.fmt_price($p->currentRate->trade_price) : ' · no price yet' }}</option>
             @endforeach
         </select>
+        {{-- This line's own problem, under the product (the same words as the summary at the top) --}}
+        @if (is_int($i) && ($lineError = $errors->first("lines.$i.product_id") ?: $errors->first("lines.$i.units") ?: $errors->first("lines.$i.bonus") ?: $errors->first("lines.$i.bonus_price")))
+            <p class="field-error mt-1.5" id="l-{{ $i }}-error" data-line-error>{{ $lineError }}</p>
+        @endif
     </td>
     <td class="w-32">
         <label for="l-{{ $i }}-u" class="sr-only">Units</label>
-        <input id="l-{{ $i }}-u" name="lines[{{ $i }}][units]" type="number" min="0" step="1" inputmode="numeric" value="{{ $line['units'] ?? '' }}" class="field num min-h-10 py-1.5 text-right" placeholder="0">
+        <input id="l-{{ $i }}-u" name="lines[{{ $i }}][units]" type="number" min="0" step="1" inputmode="numeric" value="{{ $line['units'] ?? '' }}" class="field num min-h-10 py-1.5 text-right" placeholder="0" @if (is_int($i) && $errors->has("lines.$i.units")) aria-invalid="true" aria-describedby="l-{{ $i }}-error" @endif>
     </td>
     <td class="w-32" data-account-only @if ($noBonus) hidden @endif>
         <label for="l-{{ $i }}-b" class="sr-only">Bonus units</label>
