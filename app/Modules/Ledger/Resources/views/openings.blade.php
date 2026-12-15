@@ -61,8 +61,8 @@
         <section class="card flex flex-col gap-3 border border-bad/30" aria-labelledby="ct-h">
             <div>
                 <h2 id="ct-h" class="card-title">Clear test data</h2>
-                <p class="m-0 text-[13px] text-muted">Before go-live, remove everything entered while testing: {{ $testData['imports'] }} {{ str('import')->plural($testData['imports']) }} and their files, {{ $testData['invoices'] }} {{ str('invoice')->plural($testData['invoices']) }} and credit notes, {{ $testData['payments'] }} {{ str('payment')->plural($testData['payments']) }}, all stock (receipts, invoiced units and starting stock), payroll adjustments, closed months and opening balances.</p>
-                <p class="m-0 mt-1 text-[13px] text-muted"><b class="text-ink">Kept:</b> products and rates, distributors and file formats, product-name links, medical reps, customers and their reps, users, roles and the activity log.</p>
+                <p class="m-0 text-[13px] text-muted">Before go-live, remove everything entered while testing: {{ $testData['imports'] }} {{ str('import')->plural($testData['imports']) }} and their files, {{ $testData['invoices'] }} {{ str('invoice')->plural($testData['invoices']) }} and credit notes, {{ $testData['payments'] }} {{ str('payment')->plural($testData['payments']) }}, all stock (receipts, invoiced units and starting stock), payroll adjustments, closed months, opening balances, and all {{ $testData['customers'] }} {{ str('customer')->plural($testData['customers']) }} (direct customers and the distributors’ customers from the files, with their medical reps).</p>
+                <p class="m-0 mt-1 text-[13px] text-muted"><b class="text-ink">Kept:</b> products and rates, distributors and file formats, product-name links, medical reps, users, roles, company settings and the activity log.</p>
             </div>
             @error('confirm')<div role="alert" class="rounded-2xl bg-bad-soft px-4 py-3 text-bad">{{ $message }}</div>@enderror
             <form method="post" action="{{ route('openings.clear') }}" class="flex flex-wrap items-end gap-3" data-confirm="Clear all test data? This can’t be undone.">

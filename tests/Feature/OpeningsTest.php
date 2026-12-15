@@ -106,6 +106,8 @@ class OpeningsTest extends TestCase
     {
         $irfan = Distributor::where('name', 'Irfan Enterprises')->firstOrFail();
         $irfan->update(['opening_balance' => 5000]);
+        $city = $this->directCustomer();
+        $city->medicalReps()->attach(\App\Modules\Distribution\Models\MedicalRep::firstOrFail()->id);
         $this->actingAs($this->owner());
         $this->post('/openings/stock', ['starts_on' => '2026-10-01', 'file' => $this->csv("product,product_name,units\nGYN,Gynofol,500\n")]);
         $this->post('/months/2026-10/close');
@@ -119,6 +121,9 @@ class OpeningsTest extends TestCase
         $this->assertSame(0, \App\Modules\Sales\Models\ClosedMonth::count());
         $this->assertSame(0.0, $irfan->fresh()->opening_balance);
         $this->assertSame($products, Product::count());
+        $this->assertSame(0, Customer::count(), 'every customer goes, direct and from the files');
+        $this->assertDatabaseCount('customer_medical_rep', 0);
+        $this->assertNotNull(Distributor::direct(), 'the Direct sales account itself stays');
         $this->assertDatabaseHas('activity_logs', ['action' => 'Cleared test data']);
         $this->get('/openings')->assertOk()->assertSee('Clear test data');
     }

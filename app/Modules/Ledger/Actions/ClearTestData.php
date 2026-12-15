@@ -11,9 +11,10 @@ use Illuminate\Support\Facades\Storage;
 
 /**
  * Wipes everything entered while testing so go-live starts clean: imports and their files, sales,
- * invoices, payments, stock (receipts, movements, starting stock), payroll adjustments, closed months
- * and opening balances. Setup stays: products and rates, distributors and their formats, product-name
- * links, medical reps, customers with their reps, users, roles and the activity log.
+ * invoices, payments, stock (receipts, movements, starting stock), payroll adjustments, closed months,
+ * opening balances, and every customer (direct customers and the distributors' customers from the files,
+ * with their medical reps). Setup stays: products and rates, distributors and their formats, product-name
+ * links, medical reps, users, roles and the activity log.
  */
 class ClearTestData extends Action
 {
@@ -21,6 +22,8 @@ class ClearTestData extends Action
     private const TABLES = [
         'sale_lines', 'stock_movements', 'invoice_lines', 'payments', 'invoices',
         'stock_receipts', 'import_rows', 'imports', 'payroll_adjustments', 'closed_months',
+        // Customers last: invoices, payments and sales that named them are gone by now.
+        'customer_medical_rep', 'customers',
     ];
 
     /** @return array<string, int> rows removed per table */
@@ -40,7 +43,6 @@ class ClearTestData extends Action
                 $counts[$table] = DB::table($table)->delete();
             }
             DB::table('distributors')->update(['opening_balance' => 0]);
-            DB::table('customers')->update(['opening_balance' => 0]);
 
             return $counts;
         });

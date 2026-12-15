@@ -17,7 +17,8 @@ class TransferOutRequest extends FormRequest
 
     protected function prepareForValidation(): void
     {
-        $lines = collect($this->input('lines', []))->filter(fn ($l) => is_array($l) && filled($l['product_id'] ?? null))->values()->all();
+        // Keys are kept (not renumbered), so an error points at the same row the form shows again.
+        $lines = collect(array_values((array) $this->input('lines', [])))->filter(fn ($l) => is_array($l) && filled($l['product_id'] ?? null))->all();
         $this->merge(['lines' => $lines]);
     }
 
@@ -39,8 +40,8 @@ class TransferOutRequest extends FormRequest
         return [
             'note.required' => 'Add a comment saying why the stock is transferred out.',
             'lines.required' => 'Add at least one product line.',
-            'lines.*.units.gt' => 'Enter the units transferred out.',
-            'lines.*.units.required' => 'Enter the units transferred out.',
+            'lines.*.units.gt' => 'Line :position: enter the units transferred out.',
+            'lines.*.units.required' => 'Line :position: enter the units transferred out.',
             'issued_on.before_or_equal' => 'The date can’t be in the future.',
         ];
     }
@@ -53,7 +54,7 @@ class TransferOutRequest extends FormRequest
     /** @return list<array{product_id: int, units: float}> */
     public function lines(): array
     {
-        return array_map(fn ($l) => ['product_id' => (int) $l['product_id'], 'units' => (float) $l['units']], $this->validated('lines'));
+        return array_map(fn ($l) => ['product_id' => (int) $l['product_id'], 'units' => (float) $l['units']], array_values($this->validated('lines')));
     }
 
     public function comment(): string
