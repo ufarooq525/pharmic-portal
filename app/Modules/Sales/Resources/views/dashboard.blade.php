@@ -149,7 +149,12 @@
         {{-- Sales trend --}}
         <section class="card span-5" aria-labelledby="trend-h">
             <x-card-head id="trend-h" title="Sales, last six months" icon="chart" tone="c2">From your invoices, at trade price</x-card-head>
-            @if ($plotted->count() === 1)
+            @if ($plotted->isEmpty())
+                <div class="flex flex-1 flex-col items-start justify-center gap-1.5 py-6">
+                    <b class="text-[16px]">No invoices yet</b>
+                    <span class="text-[13px] text-muted">Sales show here month by month once invoices are issued, starting with {{ $period->format('F Y') }}.</span>
+                </div>
+            @elseif ($plotted->count() === 1)
                 {{-- One month of history is a figure, not a chart --}}
                 @php($only = $plotted->first())
                 <div class="flex flex-1 flex-col items-start justify-center gap-1.5 py-6">

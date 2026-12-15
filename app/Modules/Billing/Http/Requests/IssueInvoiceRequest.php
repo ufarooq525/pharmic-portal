@@ -20,7 +20,10 @@ class IssueInvoiceRequest extends FormRequest
 
     protected function prepareForValidation(): void
     {
-        $lines = collect($this->input('lines', []))->filter(fn ($l) => is_array($l) && filled($l['product_id'] ?? null))->values()->all();
+        // Blank rows are dropped (keys kept, so an error points at the row the form shows again); an empty Units box means 0 (the "enter units or bonus" check below
+        // then speaks for the line, instead of a technical "lines.0.units is required").
+        $lines = collect(array_values((array) $this->input('lines', [])))->filter(fn ($l) => is_array($l) && filled($l['product_id'] ?? null))
+            ->map(fn ($l) => ['units' => filled($l['units'] ?? null) ? $l['units'] : 0] + $l)->all();
         $this->merge(['lines' => $lines]);
     }
 
@@ -35,7 +38,7 @@ class IssueInvoiceRequest extends FormRequest
             'note' => ['nullable', 'string', 'max:255'],
             'lines' => ['required', 'array', 'min:1', 'max:100'],
             'lines.*.product_id' => ['required', 'integer', 'exists:products,id'],
-            'lines.*.units' => ['required', 'numeric', 'min:0', 'max:1000000'],
+            'lines.*.units' => ['numeric', 'min:0', 'max:1000000'],
             'lines.*.bonus' => ['nullable', 'numeric', 'min:0', 'max:1000000'],
             'lines.*.bonus_price' => ['nullable', 'numeric', 'min:0', 'max:10000000'],
             'action' => ['nullable', Rule::in(['preview', 'issue'])],
@@ -48,6 +51,16 @@ class IssueInvoiceRequest extends FormRequest
             'account.required' => 'Choose who the invoice is for.',
             'lines.required' => 'Add at least one product line.',
             'issued_on.before_or_equal' => 'The invoice date can’t be in the future.',
+            // Line messages in plain words, numbered like the form (:position is the line number).
+            'lines.*.product_id.exists' => 'Line :position: choose a product from the list.',
+            'lines.*.units.numeric' => 'Line :position: units must be a number.',
+            'lines.*.units.min' => 'Line :position: units can’t be below 0.',
+            'lines.*.units.max' => 'Line :position: that is too many units.',
+            'lines.*.bonus.numeric' => 'Line :position: bonus must be a number.',
+            'lines.*.bonus.min' => 'Line :position: bonus can’t be below 0.',
+            'lines.*.bonus.max' => 'Line :position: that is too much bonus.',
+            'lines.*.bonus_price.numeric' => 'Line :position: the bonus price must be a number.',
+            'lines.*.bonus_price.min' => 'Line :position: the bonus price can’t be below 0.',
         ];
     }
 
@@ -55,6 +68,9 @@ class IssueInvoiceRequest extends FormRequest
     {
         return [function ($validator) {
             foreach ($this->input('lines', []) as $i => $line) {
+                if ($validator->errors()->has("lines.$i.units") || $validator->errors()->has("lines.$i.bonus")) {
+                    continue; // already told about this line
+                }
                 if ((float) ($line['units'] ?? 0) + (float) ($line['bonus'] ?? 0) <= 0) {
                     $validator->errors()->add("lines.$i.units", 'Line '.($i + 1).': enter units or bonus.');
                 }
@@ -105,7 +121,7 @@ class IssueInvoiceRequest extends FormRequest
             'product_id' => (int) $l['product_id'], 'units' => (float) $l['units'],
             'bonus' => isset($l['bonus']) && $l['bonus'] !== '' ? (float) $l['bonus'] : null,
             'bonus_price' => isset($l['bonus_price']) && $l['bonus_price'] !== '' ? (float) $l['bonus_price'] : 0.0,
-        ], $this->validated('lines'));
+        ], array_values($this->validated('lines')));
     }
 
     public function previewing(): bool

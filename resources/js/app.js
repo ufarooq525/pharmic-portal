@@ -1316,3 +1316,67 @@ document.addEventListener('change', (event) => {
     const preview = input.form.querySelector('[data-logo-preview]');
     if (preview) preview.src = URL.createObjectURL(file);
 });
+
+// New invoice / transfer out: each product line needs units (or bonus) before the form is sent. The same
+// rule the server applies, said under the line, so nobody waits for a round trip to learn it.
+// Lines are sent numbered 0, 1, 2… in the order shown (rows added later carry 1000+), so the server's
+// "Line 3" is the third row on screen and its message comes back under that row.
+function renumberInvoiceLines(body) {
+    [...body.querySelectorAll('[data-row]')].forEach((row, i) => {
+        row.querySelectorAll('[name^="lines["]').forEach((el) => { el.name = el.name.replace(/^lines\[[^\]]+\]/, `lines[${i}]`); });
+    });
+}
+
+function checkInvoiceLines(form) {
+    const body = form?.querySelector('#invoice-lines');
+    if (!body) return true;
+    renumberInvoiceLines(body);
+    const transfer = form.querySelector('input[name="kind"]:checked')?.value === 'transfer_out';
+    let first = null;
+    [...body.querySelectorAll('[data-row]')].forEach((row, index) => {
+        row.querySelector('[data-line-error-js]')?.remove();
+        const units = row.querySelector('input[name$="[units]"]');
+        units?.removeAttribute('aria-invalid');
+        if (!row.querySelector('select')?.value) return; // a blank line is left out, as on the server
+        const u = parseFloat(units?.value) || 0;
+        const b = transfer ? 0 : parseFloat(row.querySelector('input[name$="[bonus]"]')?.value) || 0;
+        if (u + b > 0) return;
+        const note = Object.assign(document.createElement('p'), {
+            className: 'field-error mt-1.5',
+            id: `line-${index}-js-error`,
+            textContent: transfer ? `Line ${index + 1}: enter the units transferred out.` : `Line ${index + 1}: enter units or bonus.`,
+        });
+        note.dataset.lineErrorJs = '';
+        row.querySelector('[data-line-error]')?.remove();
+        row.querySelector('td')?.append(note);
+        units?.setAttribute('aria-invalid', 'true');
+        units?.setAttribute('aria-describedby', note.id);
+        first ??= units;
+    });
+    if (first) {
+        first.focus({ preventScroll: true });
+        first.scrollIntoView({ block: 'center', behavior: 'smooth' });
+        return false;
+    }
+    return true;
+}
+// Runs before the confirm dialog and before the form is sent (button click or Enter).
+document.addEventListener('click', (event) => {
+    const button = event.target.closest?.('button[name="action"], button[type="submit"], form button:not([type])');
+    if (!button?.form?.querySelector('#invoice-lines')) return;
+    if (!checkInvoiceLines(button.form)) { event.preventDefault(); event.stopImmediatePropagation(); }
+}, true);
+document.addEventListener('submit', (event) => {
+    if (event.target.querySelector?.('#invoice-lines') && !checkInvoiceLines(event.target)) { event.preventDefault(); event.stopImmediatePropagation(); }
+}, true);
+// Fixing a line clears its message.
+document.addEventListener('input', (event) => {
+    const row = event.target.closest?.('#invoice-lines [data-row]');
+    if (!row) return;
+    const u = parseFloat(row.querySelector('input[name$="[units]"]')?.value) || 0;
+    const b = parseFloat(row.querySelector('input[name$="[bonus]"]')?.value) || 0;
+    if (u + b > 0) {
+        row.querySelectorAll('[data-line-error-js], [data-line-error]').forEach((n) => n.remove());
+        row.querySelector('input[name$="[units]"]')?.removeAttribute('aria-invalid');
+    }
+});

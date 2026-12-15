@@ -4,11 +4,63 @@
 <x-layouts.app title="Inventory · Products & prices" description="Products with their prices, sales tax and withholding tax rates.">
     @include('sales::_inventory-header', ['tab' => 'products', 'sub' => 'Your product list and what each one costs and sells for: prices, sales tax, withholding tax, incentive and bonus scheme. Set up once; change a price only when it changes, from the date it starts.'])
 
+    @if ($canEdit)
+        {{-- New product: name, code, first prices and taxes from a date, and optional starting stock --}}
+        <section id="add-product" class="card" aria-labelledby="ap-h" @unless (old('_form') === 'add-product') data-drawer-source @endunless>
+            <h2 id="ap-h" class="card-title">Add product</h2>
+            <form method="post" action="{{ route('products.store', ['period' => $period->format('Y-m')]) }}" class="grid gap-4 sm:grid-cols-2">
+                @csrf
+                <input type="hidden" name="_form" value="add-product">
+                <div class="flex flex-col gap-1.5 sm:col-span-2">
+                    <label for="ap-name" class="label">Product name</label>
+                    <input id="ap-name" name="name" required maxlength="255" class="field" value="{{ old('name') }}" placeholder="e.g. Gynofol Tab" @error('name') aria-invalid="true" aria-describedby="ap-name-error" @enderror>
+                    @error('name')<p id="ap-name-error" class="field-error">{{ $message }}</p>@enderror
+                </div>
+                <div class="flex flex-col gap-1.5">
+                    <label for="ap-code" class="label">Code</label>
+                    <input id="ap-code" name="code" required maxlength="10" class="field uppercase" value="{{ old('code') }}" placeholder="e.g. GYN" @error('code') aria-invalid="true" aria-describedby="ap-code-error" @enderror>
+                    @error('code')<p id="ap-code-error" class="field-error">{{ $message }}</p>@enderror
+                </div>
+                <div class="flex flex-col gap-1.5">
+                    <label for="ap-from" class="label">Prices start on</label>
+                    <input id="ap-from" name="effective_from" type="date" required class="field" value="{{ old('effective_from', $period->startOfMonth()->toDateString()) }}">
+                </div>
+                @foreach ([['trade_price', 'Trade price (Rs)', '0.01'], ['exfp_price', 'Ex-FP (Rs)', '0.01'], ['cost_price', 'Cost (Rs)', '0.01'],
+                          ['sales_tax_rate', 'Sales tax %', '0.01'], ['withholding_tax_rate', 'WHT %', '0.01'], ['incentive_rate', 'Incentive %', '0.01']] as [$name, $label, $step])
+                    <div class="flex flex-col gap-1.5">
+                        <label for="ap-{{ $name }}" class="label">{{ $label }}</label>
+                        <input id="ap-{{ $name }}" name="{{ $name }}" type="number" min="0" step="{{ $step }}" @if (str_ends_with($name, '_rate')) max="100" @endif required inputmode="decimal" class="field num" value="{{ old($name, str_ends_with($name, '_rate') ? 0 : '') }}" @error($name) aria-invalid="true" @enderror>
+                        @error($name)<p class="field-error">{{ $message }}</p>@enderror
+                    </div>
+                @endforeach
+                <div class="flex flex-col gap-1.5">
+                    <span class="label" id="ap-bonus">Bonus scheme</span>
+                    <div class="flex items-center gap-2" aria-labelledby="ap-bonus">
+                        <input name="bonus_buy" type="number" min="0" max="1000" step="1" required class="field num w-20" value="{{ old('bonus_buy', 10) }}" aria-label="Buy">
+                        <span class="text-muted">+</span>
+                        <input name="bonus_free" type="number" min="0" max="1000" step="1" required class="field num w-20" value="{{ old('bonus_free', 2) }}" aria-label="Free">
+                    </div>
+                    <span class="text-[13px] text-muted">Buy + free, e.g. 10 + 2. Put 0 + 0 for none.</span>
+                </div>
+                <div class="flex flex-col gap-1.5">
+                    <label for="ap-opening" class="label">Starting stock (optional)</label>
+                    <input id="ap-opening" name="opening" type="number" min="0" step="1" inputmode="numeric" class="field num" value="{{ old('opening') }}" placeholder="0" @error('opening') aria-invalid="true" @enderror>
+                    <span class="text-[13px] text-muted">Units in the warehouse on go-live day, like the other products.</span>
+                    @error('opening')<p class="field-error">{{ $message }}</p>@enderror
+                </div>
+                <div class="flex gap-2 sm:col-span-2"><button class="btn btn-primary" data-busy-label="Adding…">Add product</button><button type="button" class="btn" data-drawer-close>Cancel</button></div>
+            </form>
+        </section>
+    @endif
+
     <section class="card flex flex-col gap-4" aria-labelledby="p-h">
         <div class="flex flex-wrap items-center justify-between gap-3">
             <h2 id="p-h" class="card-title card-title-icon"><span class="card-icon" style="--tone: var(--sky-c3)"><x-icon name="pill" /></span>Products, prices and taxes for {{ $period->format('F Y') }}</h2>
             @if ($canEdit)
-                <a href="{{ request()->fullUrlWithQuery(['edit_rows' => $editRows ? null : 1, 'edit' => null]) }}" class="btn btn-sm">{{ $editRows ? 'Done editing' : 'Edit in table' }}</a>
+                <div class="flex flex-wrap gap-2">
+                    <a href="{{ request()->fullUrlWithQuery(['edit_rows' => $editRows ? null : 1, 'edit' => null]) }}" class="btn btn-sm">{{ $editRows ? 'Done editing' : 'Edit in table' }}</a>
+                    <a href="#add-product" data-drawer="#add-product" class="btn btn-primary btn-sm"><x-icon name="plus" :size="15" /> Add product</a>
+                </div>
             @endif
         </div>
         <p class="m-0 text-[13px] text-muted">
