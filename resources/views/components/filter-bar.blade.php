@@ -25,10 +25,10 @@
                 <div class="filter-label">
                     <label for="f-{{ $name }}" class="label">{{ $label }}</label>
                     @if (isset($active[$name]))
-                        <a href="{{ request()->fullUrlWithQuery([$name => null, 'page' => null]) }}" aria-label="Remove filter {{ $label }}: {{ $active[$name][1] }}">×</a>
+                        <a href="{{ request()->fullUrlWithQuery([$name => $name === 'distributor' ? 0 : null, 'page' => null]) }}" aria-label="Remove filter {{ $label }}: {{ $active[$name][1] }}">×</a>
                     @endif
                     @if ($loop->last && $active->count() > 1)
-                        <a class="ml-auto text-xs" href="{{ request()->fullUrlWithQuery(array_fill_keys($active->keys()->all(), null) + ['page' => null]) }}">Clear all</a>
+                        <a class="ml-auto text-xs" href="{{ request()->fullUrlWithQuery($active->mapWithKeys(fn ($item, $key) => [$key => $key === 'distributor' ? 0 : null])->all() + ['page' => null]) }}">Clear all</a>
                     @endif
                 </div>
                 <select id="f-{{ $name }}" name="{{ $name }}" class="field min-h-10 py-1.5" data-autosubmit>

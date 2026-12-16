@@ -27,16 +27,25 @@
                 <label for="acc-find" class="sr-only">Find a distributor or customer</label>
                 <input id="acc-find" type="search" class="field min-h-10 py-1.5" placeholder="Find a distributor or customer…" autocomplete="off" data-filter-list="#acc-list">
             </div>
+            @if ($accounts->isEmpty())
+                <x-empty>No accounts yet.</x-empty>
+                @can('customers.view')<a class="btn" href="{{ route('customers.index') }}">Open customers</a>@endcan
+            @endif
             <div id="acc-list" class="flex flex-col gap-1">
             @foreach ($accounts as $d)
                 @php($due = $balances[$d->key()] ?? 0)
                 @php($isCurrent = $current?->key() === $d->key())
-                <a href="{{ route('ledger.index', $rangeQuery(['account' => $d->key()])) }}" @if ($isCurrent) aria-current="page" @endif data-filter-item
-                   class="flex min-h-14 items-center justify-between gap-2.5 rounded-[14px] border-2 px-3 py-2.5 text-ink no-underline {{ $isCurrent ? 'border-accent bg-soft' : 'border-transparent hover:bg-sunk' }}">
-                    <span class="flex min-w-0 flex-col"><b class="font-bold">{{ $d->name() }}</b><span class="text-[13px] text-muted">{{ $d->sub() }}{{ isset($lastPaid[$d->key()]) ? ' · paid '.\Carbon\Carbon::parse($lastPaid[$d->key()])->format('j M') : '' }}</span></span>
-                    {{-- Neutral: owing is normal, not an alarm. Only an advance (we owe them) gets a colour. --}}
-                    <x-chip :tone="$due < 0 ? 'info' : 'mute'" class="num">{{ fmt_rs(abs($due)) }}{{ $due < 0 ? ' paid in advance' : '' }}</x-chip>
-                </a>
+                <div class="ledger-account" data-filter-item>
+                    <a href="{{ route('ledger.index', $rangeQuery(['account' => $d->key()])) }}" @if ($isCurrent) aria-current="page" @endif
+                       class="flex min-h-14 items-center justify-between gap-2.5 rounded-[14px] border-2 px-3 py-2.5 text-ink no-underline {{ $isCurrent ? 'border-accent bg-soft' : 'border-transparent hover:bg-sunk' }}">
+                        <span class="flex min-w-0 flex-col"><b class="font-bold">{{ $d->name() }}</b><span class="text-[13px] text-muted">{{ $d->sub() }}{{ isset($lastPaid[$d->key()]) ? ' · paid '.\Carbon\Carbon::parse($lastPaid[$d->key()])->format('j M') : '' }}</span></span>
+                        {{-- Neutral: owing is normal, not an alarm. Only an advance (we owe them) gets a colour. --}}
+                        <x-chip :tone="$due < 0 ? 'info' : 'mute'" class="num">{{ fmt_rs(abs($due)) }}{{ $due < 0 ? ' paid in advance' : '' }}</x-chip>
+                    </a>
+                    @if ($canRecord)
+                        <a href="{{ route('ledger.index', $rangeQuery(['account' => $d->key()])) }}#pay-form" data-drawer="#pay-form" class="record-link" aria-label="Record payment for {{ $d->name() }}">Record payment</a>
+                    @endif
+                </div>
             @endforeach
             </div>
             <p class="m-0 px-3 py-2 text-[13px] text-muted" data-filter-empty hidden>No account matches.</p>
@@ -167,6 +176,9 @@
                     {{ $entries->links() }}
                     @if (! $s['rows'])
                         <x-empty>No invoices or payments for {{ $current->name() }} {{ $range->isYear() ? 'in' : 'on' }} {{ $range->label() }}.</x-empty>
+                        @if ($canRecord)
+                            <a class="btn btn-sm self-start" href="#pay-form" data-drawer="#pay-form">Record payment</a>
+                        @endif
                     @endif
                 </section>
 

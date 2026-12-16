@@ -2,7 +2,11 @@
 
 namespace App\Modules\Distribution\Http\Controllers\Web;
 
+use App\Modules\Distribution\Actions\AssignCustomerGroup;
 use App\Modules\Distribution\Actions\AssignCustomerRep;
+use App\Modules\Distribution\Actions\UndoCustomerAssignment;
+use App\Modules\Distribution\Http\Requests\UndoAssignmentRequest;
+use Illuminate\Support\Str;
 use App\Modules\Distribution\Actions\SaveDirectCustomer;
 use App\Modules\Distribution\Http\Requests\SaveDirectCustomerRequest;
 use App\Modules\Distribution\Models\Distributor;
@@ -58,6 +62,9 @@ class CustomerPageController
         ];
         $period = Period::fromRequest($request);
         $base = $this->customers->base($request->user()->visibleDistributorIds(), $filters['distributor'], trim((string) $request->query('q')), $filters['rep']);
+        if ($request->integer('focus')) {
+            $base->whereKey($request->integer('focus'));
+        }
         // A product filter narrows the list to the customers who bought that product in the month.
         if ($filters['product']) {
             $base->whereHas('saleLines', fn ($q) => $q->where('product_id', $filters['product'])->whereDate('period', $period));
@@ -127,15 +134,41 @@ class CustomerPageController
     }
 
     /** Assigns the chosen rep to every ticked customer the user may see. */
-    public function assignRepsToMany(AssignRepsToManyRequest $request, AssignCustomerRep $assign): RedirectResponse
+    public function assignRepsToMany(AssignRepsToManyRequest $request, AssignCustomerGroup $assign): RedirectResponse
     {
-        $customers = Customer::whereIn('id', $request->validated('customers'))->get()
-            ->filter(fn (Customer $c) => $request->user()->canSeeDistributor($c->distributor_id));
-        abort_if($customers->isEmpty(), 403);
+        $rep = $request->repId();
+        $previous = $assign->handle($request->user(), $request->validated('customers'), $rep);
+        $n = count($previous);
+        if (! $n) {
+            return back()->with('status', 'These customers already have this rep.');
+        }
 
-        $customers->each(fn (Customer $c) => $assign->handle($c, $request->repId()));
-        $n = $customers->count();
+        $token = (string) Str::uuid();
+        $request->session()->put('assignment_undo', [
+            'token' => $token, 'user' => $request->user()->id, 'expires' => now()->addSeconds(15)->timestamp,
+            'previous' => $previous, 'rep' => $rep,
+        ]);
 
-        return back()->with('status', "{$n} ".str('customer')->plural($n).' now '.($n === 1 ? 'has' : 'have').' this rep.');
+        return back()->with('undo_token', $token)
+            ->with('status', 'Rep assigned to '.$n.' '.str('customer')->plural($n).'.');
+    }
+
+    public function undoAssignment(UndoAssignmentRequest $request, UndoCustomerAssignment $undo): RedirectResponse
+    {
+        $snapshot = $request->session()->get('assignment_undo');
+        if (! $snapshot || $snapshot['user'] !== $request->user()->id
+            || ! hash_equals($snapshot['token'], $request->validated('token'))
+            || now()->timestamp >= $snapshot['expires']) {
+            return back()->withErrors(['undo' => 'Undo has expired. Check the current assignments.']);
+        }
+
+        $request->session()->forget('assignment_undo');
+        try {
+            $undo->handle($request->user(), $snapshot['previous'], $snapshot['rep']);
+        } catch (DomainException $e) {
+            return back()->withErrors(['undo' => $e->getMessage()]);
+        }
+
+        return back()->with('status', 'Previous rep assignments restored.');
     }
 }

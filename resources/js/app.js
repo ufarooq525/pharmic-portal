@@ -5,6 +5,7 @@
  */
 
 import './searchable-select.js';
+import './find.js';
 import { setupCards } from './phone.js';
 import { focusPicker, priceInvoice, setupInvoice } from './invoice.js';
 import './date-fields.js';
@@ -383,7 +384,7 @@ const TOAST_ICONS = {
     bad: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5M12 16.5v.01"/></svg>',
 };
 
-function toast(message, tone = 'ok') {
+function toast(message, tone = 'ok', undo = null) {
     const stack = document.getElementById('toasts');
     if (!stack || !message) return;
 
@@ -394,19 +395,24 @@ function toast(message, tone = 'ok') {
     item.innerHTML = `<span class="toast-icon">${TOAST_ICONS[tone] || TOAST_ICONS.ok}</span><span class="min-w-0 flex-1"></span>`
         + '<button type="button" class="toast-close" aria-label="Dismiss"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>';
     item.children[1].textContent = message;
+    if (undo) item.insertBefore(undo, item.lastElementChild);
 
     const leave = () => {
         clearTimeout(item.timer);
         delete item.dataset.show;
         setTimeout(() => item.remove(), 220);
     };
-    const start = () => { clearTimeout(item.timer); item.timer = setTimeout(leave, tone === 'bad' ? 8000 : 4500); };
+    const start = () => { clearTimeout(item.timer); item.timer = setTimeout(leave, undo ? 9500 : tone === 'bad' ? 8000 : 4500); };
     item.querySelector('.toast-close').addEventListener('click', leave);
     item.addEventListener('mouseenter', () => clearTimeout(item.timer));
     item.addEventListener('mouseleave', start);
     item.addEventListener('focusin', () => clearTimeout(item.timer));
     item.addEventListener('focusout', start);
 
+    if (undo) {
+        undo.addEventListener('submit', leave);
+        setTimeout(leave, 10500);
+    }
     stack.appendChild(item);
     while (stack.children.length > 3) stack.firstElementChild.remove();
     requestAnimationFrame(() => requestAnimationFrame(() => { item.dataset.show = ''; }));
@@ -580,6 +586,8 @@ function swapPage(doc, url, afterApply, animate = true) {
     const main = doc.getElementById('main');
     if (!main) { location.assign(url); return; }
 
+    const undo = main.querySelector('[data-undo]');
+    undo?.remove();
     const status = main.querySelector('[data-flash-status]');
     const message = status?.textContent.trim();
     status?.remove();
@@ -609,7 +617,7 @@ function swapPage(doc, url, afterApply, animate = true) {
     };
 
     const done = () => {
-        if (message) toast(message);
+        if (message) toast(message, 'ok', undo);
         else main.querySelector('[role=alert]')?.scrollIntoView({ block: 'center', behavior: reducedMotion() ? 'auto' : 'smooth' });
     };
 
@@ -652,7 +660,7 @@ document.addEventListener('click', async (event) => {
 });
 
 document.addEventListener('keydown', (event) => {
-    if (event.key !== 'Escape' || confirmDialog?.open) return; // the popup handles its own Escape
+    if (event.key !== 'Escape' || confirmDialog?.open || document.querySelector('.portal-find[open]')) return; // the popup handles its own Escape
     if (drawer && !drawer.hidden) {
         // Without this, the same key press would also close the "Discard your changes?" popup it opens.
         event.preventDefault();

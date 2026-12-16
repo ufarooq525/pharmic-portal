@@ -43,7 +43,11 @@
                     <span class="text-muted">{{ $issued->billTo() }} · {{ $issued->issued_on->format('j M Y') }} · {{ fmt_rs($issued->total) }}</span>
                 </div>
                 <div class="flex flex-wrap gap-2">
-                    <a href="{{ route('invoices.print', $issued) }}" target="_blank" rel="noopener" class="btn btn-primary"><x-icon name="printer" :size="16" /> Print / save as PDF</a>
+                    <a href="{{ route('invoices.print', $issued) }}" target="_blank" rel="noopener" class="btn btn-primary"><x-icon name="printer" :size="16" /> Print</a>
+                    @if ($canIssue && ! $issued->isTransferOut())
+                        <a href="{{ route('invoices.index', $q + ['new' => 1, 'account' => $issued->customer_id ? 'c:'.$issued->customer_id : 'd:'.$issued->distributor_id]) }}#new-invoice" class="btn">New invoice for the same customer</a>
+                    @endif
+                    <a href="{{ route('invoices.index', $q) }}" class="btn">Done</a>
                     @unless ($issued->isTransferOut())
                         <a href="{{ whatsapp_url($issued->customer?->phone ?? $issued->distributor->phone, \App\Support\Company::get()->name." {$issued->kind->label()} {$issued->number}\nTo: {$issued->billTo()}\nDate: {$issued->issued_on->format('j M Y')}\nUnits ".fmt_num(abs($issued->units)).' + bonus '.fmt_num(abs($issued->bonus))."\nTotal: ".fmt_rs($issued->total)) }}" target="_blank" rel="noopener" class="btn">Share on WhatsApp</a>
                     @endunless
@@ -101,6 +105,9 @@
                     </a>
                 @empty
                     <x-empty>{{ $search !== '' || $filter ? 'No matching documents.' : 'No invoices in '.$period->format('F Y').' yet.' }}</x-empty>
+                    @if ($canIssue)
+                        <a class="btn btn-primary m-3" data-start-bill="invoice" href="{{ route('invoices.index', $q + ['new' => 1, 'account' => $filter?->key()]) }}#new-invoice">Create invoice</a>
+                    @endif
                 @endforelse
             </div>
             {{ $month->links() }}

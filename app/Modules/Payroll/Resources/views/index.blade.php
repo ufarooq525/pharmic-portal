@@ -47,6 +47,9 @@
                 <b>No invoices in {{ $period->format('F Y') }} yet</b>, so there is no incentive to pay for this month.
                 <span class="text-muted">Incentive comes from the invoices you issue, each counted for the medical rep chosen on it.</span>
             </p>
+            @if (auth()->user()->can('invoices.view') && auth()->user()->can('invoices.issue'))
+                <a href="{{ route('invoices.index', $q + ['new' => 1]) }}" class="btn btn-sm">Create invoice</a>
+            @endif
             @if ($latest && $latest->format('Y-m') !== $current)
                 <a href="{{ route('payroll.index', ['period' => $latest->format('Y-m')]) }}" class="btn btn-primary btn-sm">Open {{ $latest->format('F Y') }} payroll</a>
             @endif
