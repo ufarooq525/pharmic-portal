@@ -48,6 +48,7 @@
                     <label for="dc-code" class="label">Your customer code (optional)</label>
                     <input id="dc-code" name="code" maxlength="30" value="{{ old('code', $dc?->code) }}" class="field">
                 </div>
+                @include('distribution::_opening', ['opening' => $dc?->opening_balance ?? 0])
                 <div class="flex gap-2 sm:col-span-2">
                     <button class="btn btn-primary">{{ $dc ? 'Save' : 'Add customer' }}</button>
                     @if ($addingDirect || $dc)
@@ -128,7 +129,7 @@
                 </thead>
                 <tbody>
                 @forelse ($customers as $c)
-                    @php([$label, $tone] = $state($c))
+                    @php([$label, $tone] = $c->distributor_id === $directId ? ($c->ledger_active ? ['Active', 'ok'] : ['Inactive', 'mute']) : $state($c))
                     <tr>
                         @if ($canAssign)<td><label class="sr-only" for="pick-{{ $c->id }}">Tick {{ $c->distributor_id === $directId ? $c->name : imported_name($c->name) }}</label><input id="pick-{{ $c->id }}" type="checkbox" name="customers[]" value="{{ $c->id }}" form="bulk-reps" class="size-4 accent-[var(--sky-accent)]" data-select-row></td>@endif
                         <td><span class="block font-bold" data-source-name="{{ $c->name }}">{{ $c->distributor_id === $directId ? $c->name : imported_name($c->name) }}</span><span class="text-[13px] text-muted">{{ $c->code ? 'Code '.$c->code.' · ' : '' }}{{ $c->area ?: 'No area' }}</span></td>
@@ -143,8 +144,9 @@
                                         <a href="{{ route('ledger.index', ['period' => $period->format('Y-m'), 'account' => 'c:'.$c->id, 'year' => $period->year]) }}">Statement</a>
                                     @endcan
                                     @if ($canAddDirect)
-                                        <a href="{{ route('customers.index', ['period' => $period->format('Y-m'), 'edit_direct' => $c->id]) }}">Edit</a>
+                                        <a class="link-btn" data-force-drawer data-drawer="#direct-form" href="{{ route('customers.index', ['period' => $period->format('Y-m'), 'edit_direct' => $c->id]) }}#direct-form">Edit</a>
                                     @endif
+                                    @include('distribution::_status', ['model' => $c, 'permission' => 'customers.delete', 'statusUrl' => route('customers.status', $c)])
                                 </div>
                             @endif
                         </td>

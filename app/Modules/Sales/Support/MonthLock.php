@@ -40,6 +40,11 @@ class MonthLock
         }
     }
 
+    public static function openingsLocked(): bool
+    {
+        return collect(self::closed())->keys()->contains(fn ($month) => $month >= '2000-01');
+    }
+
     /** Refuses a change that reaches every month from $date on (e.g. starting stock) when any of them is closed. */
     public static function assertOpenFrom(DateTimeInterface|string $date, string $what = 'this'): void
     {

@@ -25,9 +25,12 @@ enum Permission: string
     case CustomersView = 'customers.view';
     case CustomersAssign = 'customers.assign';
     case CustomersAdd = 'customers.add';
+    case CustomersDelete = 'customers.delete';
 
     case DistributorsView = 'distributors.view';
+    case DistributorsCreate = 'distributors.create';
     case DistributorsEdit = 'distributors.edit';
+    case DistributorsDelete = 'distributors.delete';
     case DistributorsUnlink = 'distributors.unlink';
 
     case RepsView = 'reps.view';
@@ -68,8 +71,11 @@ enum Permission: string
             self::CustomersView => 'View customers',
             self::CustomersAssign => 'Assign reps to customers',
             self::CustomersAdd => 'Add and edit direct customers',
+            self::CustomersDelete => 'Deactivate and reactivate direct customers',
             self::DistributorsView => 'View distributors and name matching',
+            self::DistributorsCreate => 'Add distributors',
             self::DistributorsEdit => 'Edit distributor profile',
+            self::DistributorsDelete => 'Deactivate and reactivate distributors',
             self::DistributorsUnlink => 'Unlink product names',
             self::RepsView => 'View medical reps',
             self::RepsEdit => 'Add and edit medical reps',
@@ -97,6 +103,7 @@ enum Permission: string
     {
         return match ($this) {
             self::MonthsClose => 'A closed month’s imports, stock, invoices, payments and payroll can’t be changed until it is reopened.',
+            self::CustomersDelete, self::DistributorsDelete => 'Change account status only. All records and transactions are kept.',
             self::MonthsOpenings => 'Go-live figures: what each account owed and each product’s stock on day one.',
             self::ImportsUpload => 'Includes linking product names while reviewing a file.',
             self::InvoicesTransferOut => 'Writes off expired, very old or damaged stock, with a comment. No account, ledger or tax.',
@@ -132,9 +139,9 @@ enum Permission: string
     {
         return match ($this) {
             self::ImportsUpload, self::ImportsConfirm, self::ImportsRevert => self::ImportsView,
-            self::CustomersAssign, self::CustomersAdd => self::CustomersView,
+            self::CustomersAssign, self::CustomersAdd, self::CustomersDelete => self::CustomersView,
             self::MonthsClose => self::DashboardView,
-            self::DistributorsEdit, self::DistributorsUnlink => self::DistributorsView,
+            self::DistributorsCreate, self::DistributorsEdit, self::DistributorsUnlink, self::DistributorsDelete => self::DistributorsView,
             self::RepsEdit => self::RepsView,
             self::ProductsRates => self::ProductsView,
             self::StockReceive, self::StockRevert => self::StockView,
