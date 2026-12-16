@@ -55,7 +55,7 @@
 
         @if ($logs->isNotEmpty())
             <div class="table-wrap">
-                <table class="data">
+                <table class="data" data-cards="1 2 3">
                     <thead><tr><th scope="col">Time</th><th scope="col">Person</th><th scope="col">Action</th><th scope="col">Detail</th></tr></thead>
                     <tbody>
                     @foreach ($logs as $log)

@@ -78,7 +78,7 @@
     <section class="card" aria-labelledby="pay-h">
         <h2 id="pay-h" class="card-title card-title-icon"><span class="card-icon" style="--tone: var(--sky-c4)"><x-icon name="wallet" /></span>{{ $period->format('F Y') }} payroll</h2>
         <div class="table-wrap">
-            <table class="data">
+            <table class="data" data-cards="1 8 9">
                 <thead>
                 <tr>
                     <th scope="col">Medical rep</th><th scope="col">Territory</th><th scope="col" class="r">Sales Ex-FP</th><th scope="col" class="r">Base salary</th><th scope="col" class="r">Incentive</th>

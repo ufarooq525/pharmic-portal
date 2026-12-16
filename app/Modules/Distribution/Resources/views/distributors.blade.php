@@ -111,7 +111,7 @@
                     <h2 id="alias-h" class="card-title card-title-icon"><span class="card-icon" style="--tone: var(--sky-c2)"><x-icon name="link" /></span>How {{ str($current->name)->before(' ') }} names the products</h2>
                     @if ($aliases?->isNotEmpty())
                         <div class="table-wrap">
-                            <table class="data">
+                            <table class="data" data-cards="2 3 4">
                                 <thead><tr><th scope="col">Item code</th><th scope="col">Name in the file</th><th scope="col">Product</th>@if ($canUnlink)<th scope="col"><span class="sr-only">Actions</span></th>@endif</tr></thead>
                                 <tbody>
                                 @foreach ($aliases as $a)

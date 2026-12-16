@@ -102,5 +102,9 @@
             <button type="submit" name="action" value="preview" class="btn btn-primary" data-preview-action>Check figures</button>
             <small class="text-muted">Rates use the selected date. Nothing is saved until you confirm.</small>
         </aside>
+        <div class="phone-issue">
+            <span>Total <strong data-phone-total>—</strong></span>
+            <button type="button" class="btn btn-primary" data-phone-issue disabled>Issue</button>
+        </div>
     </form>
 </details>

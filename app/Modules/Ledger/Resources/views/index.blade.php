@@ -19,7 +19,7 @@
 <x-layouts.app title="Ledger & payments" description="Each distributor's and direct customer's account: invoices, return invoices, credit notes and payments.">
     <x-page-header title="Ledger & payments" sub="What each distributor and direct customer owes today: invoices (including both taxes) less return invoices, credit notes and payments. Check a distributor’s statement against theirs at month end." />
 
-    <div class="flex flex-wrap items-start gap-5">
+    <div class="ledger-layout flex flex-wrap items-start gap-5">
         <nav aria-label="Accounts" class="no-print flex w-full max-w-[340px] flex-[1_1_300px] flex-col gap-1 rounded-[20px] bg-surface p-2.5 shadow-[var(--sky-shadow)]">
             {{-- One line for the whole book, then a live search over the accounts --}}
             <p class="m-0 px-3 pt-1.5 pb-1 text-[13px]"><b>{{ $owing->count() }} of {{ $accounts->count() }}</b> accounts owe <b class="num">Rs {{ fmt_num($owing->sum(fn ($a) => $balances[$a->key()])) }}</b> today</p>
@@ -45,7 +45,7 @@
         </nav>
 
         @if ($current && $s)
-            <div class="flex min-w-0 flex-[999_1_560px] flex-col gap-4">
+            <div class="statement-panel flex min-w-0 flex-[999_1_560px] flex-col gap-4">
                 {{-- Printed statements carry a proper heading --}}
                 <div class="hidden print:block">
                     <p class="m-0 text-[18px] font-extrabold">{{ \App\Support\Company::get()->name }}</p>
@@ -55,6 +55,7 @@
                 <div class="flex flex-wrap items-end justify-between gap-3">
                     <h2 class="m-0 text-[22px] font-extrabold tracking-[-0.015em] print:hidden">{{ $current->name() }} · {{ $range->label() }}</h2>
                     <div class="flex flex-wrap items-center gap-2">
+                        <a href="#acc-list" class="btn btn-sm sm:hidden">Accounts</a>
                         <x-print-export :export="route('ledger.export', $rangeQuery())" export-label="Statement (Excel)" print-label="Print statement">
                             <a href="{{ route('ledger.balances.export', ['period' => $period->format('Y-m')]) }}" class="menu-item" role="menuitem"><x-icon name="download" :size="15" /> All balances, {{ $period->format('F Y') }} (Excel)</a>
                         </x-print-export>

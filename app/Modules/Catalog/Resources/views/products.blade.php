@@ -68,7 +68,7 @@
             @if ($editRows) A row saved here applies from the date in its “From” column ({{ $period->startOfMonth()->format('j M Y') }}, or the day a rate starting later this month begins); to start a rate on another day, use the pencil. @endif
         </p>
         <div class="table-wrap">
-            <table class="data">
+            <table class="data" data-cards="1 3 10">
                 <thead>
                 <tr>
                     <th scope="col">Product</th><th scope="col" class="r">Ex-FP</th><th scope="col" class="r">Trade price</th><th scope="col" class="r">Cost</th>

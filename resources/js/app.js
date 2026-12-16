@@ -5,6 +5,7 @@
  */
 
 import './searchable-select.js';
+import { setupCards } from './phone.js';
 import { focusPicker, priceInvoice, setupInvoice } from './invoice.js';
 import './date-fields.js';
 import './inline-validation.js';
@@ -346,7 +347,7 @@ const sidebar = document.getElementById('sidebar');
 function setSidebar(open) {
     if (!sidebar) return;
     sidebar.toggleAttribute('data-open', open);
-    document.querySelector('[data-sidebar-open]')?.setAttribute('aria-expanded', String(open));
+    document.querySelectorAll('[data-sidebar-open]').forEach(b => b.setAttribute('aria-expanded', String(open)));
 }
 document.addEventListener('click', (event) => {
     if (event.target.closest('[data-sidebar-open]')) setSidebar(true);
@@ -592,6 +593,7 @@ function swapPage(doc, url, afterApply, animate = true) {
         document.title = doc.title;
         main.querySelectorAll('form[data-upload]').forEach(setupUpload);
         setupInvoice(main);
+        setupCards(main);
         applyStatementDetails(main);
         if (savedMark) {
             main.querySelector(`[data-saved-mark="${CSS.escape(savedMark)}"]`)?.insertAdjacentHTML('beforeend', '<span class="saved-tick" role="status">✓ Saved</span>');
@@ -633,7 +635,7 @@ document.addEventListener('click', async (event) => {
 
     // A row's own view or edit button opens under the row, inside the table (not from inside a panel).
     const row = link.closest('table tbody tr');
-    if (row && !link.closest('.row-panel, #drawer')) { toggleRowPanel(link, row); return; }
+    if (row && !matchMedia('(max-width: 639px)').matches && !link.closest('.row-panel, #drawer')) { toggleRowPanel(link, row); return; }
     drawerReturnFocus = link;
     const selector = link.dataset.drawer;
     const href = link.getAttribute('href') || '';
@@ -1123,6 +1125,11 @@ function refreshSelection(scope) {
     const ticked = rows.filter((box) => box.checked).length;
     scope.querySelectorAll('[data-selected-count]').forEach((el) => { el.textContent = ticked ? `${ticked} selected` : el.dataset.empty; });
     scope.querySelectorAll('[data-needs-selection]').forEach((button) => { button.disabled = ticked === 0; });
+    const mobile = scope.querySelector('[data-mobile-select]');
+    if (mobile) {
+        mobile.checked = rows.length > 0 && ticked === rows.length;
+        mobile.indeterminate = ticked > 0 && ticked < rows.length;
+    }
     const all = scope.querySelector('[data-select-all]');
     if (all) {
         all.checked = ticked > 0 && ticked === rows.length;
@@ -1133,6 +1140,11 @@ function refreshSelection(scope) {
 document.addEventListener('change', (event) => {
     const scope = event.target.closest('[data-select-scope]');
     if (!scope) return;
+    if (event.target.matches('[data-mobile-select]')) {
+        const master = scope.querySelector('[data-select-all]');
+        master.checked = event.target.checked;
+        master.dispatchEvent(new Event('change', { bubbles: true }));
+    }
     if (event.target.matches('[data-select-all]')) scope.querySelectorAll('[data-select-row]').forEach((box) => { box.checked = event.target.checked; });
     if (event.target.matches('[data-select-all], [data-select-row]')) refreshSelection(scope);
 });
@@ -1212,6 +1224,7 @@ document.addEventListener('click', (event) => {
 
 document.documentElement.classList.add('bill-enhanced');
 setupInvoice(document);
+setupCards(document);
 // Invoice, return invoice or transfer out: the heading and the Issue button say which one is being made.
 // A transfer out posts to its own address and has no "Bill to" or bonus, and its comment is required.
 function applyInvoiceKind(form) {
