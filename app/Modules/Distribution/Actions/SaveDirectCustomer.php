@@ -4,6 +4,7 @@ namespace App\Modules\Distribution\Actions;
 
 use App\Modules\Distribution\Models\Customer;
 use App\Modules\Distribution\Models\Distributor;
+use App\Modules\Ledger\Support\Account;
 use App\Support\Actions\Action;
 use DomainException;
 
@@ -19,7 +20,7 @@ class SaveDirectCustomer extends Action
     /**
      * @param  array{name: string, area: ?string, code: ?string, phone: ?string}  $data
      */
-    public function handle(array $data, ?int $repId, ?Customer $customer = null): Customer
+    public function handle(array $data, ?int $repId, ?Customer $customer = null, ?float $opening = null): Customer
     {
         $direct = Distributor::direct();
         if ($customer && $customer->distributor_id !== $direct->id) {
@@ -32,12 +33,13 @@ class SaveDirectCustomer extends Action
             throw new DomainException('A direct customer with that '.(($data['code'] ?? null) ? 'code' : 'name and area').' already exists.');
         }
 
-        $saved = $this->transaction(function () use ($data, $repId, $customer, $direct, $key) {
+        $saved = $this->transaction(function () use ($data, $repId, $customer, $direct, $key, $opening) {
             $attributes = ['code' => $data['code'] ?? null, 'name' => $data['name'], 'area' => $data['area'] ?? null, 'phone' => $data['phone'] ?? null, 'match_key' => $key];
             $month = now()->startOfMonth()->toDateString();
             $saved = $customer
                 ? tap($customer)->update($attributes)
-                : Customer::create($attributes + ['distributor_id' => $direct->id, 'first_seen' => $month, 'last_seen' => $month]);
+                : Customer::create($attributes + ['distributor_id' => $direct->id, 'first_seen' => $month, 'last_seen' => $month, 'opening_balance' => 0]);
+            SaveAccountOpening::run($saved, $opening);
             if ($customer === null || $repId !== null) {
                 $this->assign->handle($saved, $repId);
             }
@@ -45,7 +47,7 @@ class SaveDirectCustomer extends Action
             return $saved;
         });
 
-        \App\Modules\Ledger\Support\Account::forget();
+        Account::forget();
         $this->log($customer ? 'Changed direct customer' : 'Added direct customer', $saved->name.($saved->area ? ", {$saved->area}" : ''));
 
         return $saved;

@@ -2,29 +2,33 @@
 
 namespace App\Modules\Distribution\Http\Controllers\Web;
 
+use App\Modules\Catalog\Repositories\ProductRepository;
 use App\Modules\Distribution\Actions\AssignCustomerGroup;
 use App\Modules\Distribution\Actions\AssignCustomerRep;
-use App\Modules\Distribution\Actions\UndoCustomerAssignment;
-use App\Modules\Distribution\Http\Requests\UndoAssignmentRequest;
-use Illuminate\Support\Str;
 use App\Modules\Distribution\Actions\SaveDirectCustomer;
-use App\Modules\Distribution\Http\Requests\SaveDirectCustomerRequest;
-use App\Modules\Distribution\Models\Distributor;
-use DomainException;
+use App\Modules\Distribution\Actions\SetAccountStatus;
+use App\Modules\Distribution\Actions\UndoCustomerAssignment;
 use App\Modules\Distribution\Enums\CustomerFilter;
+use App\Modules\Distribution\Http\Requests\AccountStatusRequest;
 use App\Modules\Distribution\Http\Requests\AssignRepsRequest;
 use App\Modules\Distribution\Http\Requests\AssignRepsToManyRequest;
+use App\Modules\Distribution\Http\Requests\SaveDirectCustomerRequest;
+use App\Modules\Distribution\Http\Requests\UndoAssignmentRequest;
 use App\Modules\Distribution\Models\Customer;
+use App\Modules\Distribution\Models\Distributor;
 use App\Modules\Distribution\Repositories\CustomerRepository;
 use App\Modules\Distribution\Repositories\DistributorRepository;
 use App\Modules\Distribution\Repositories\MedicalRepRepository;
-use App\Modules\Catalog\Repositories\ProductRepository;
 use App\Support\Http\CsvDownload;
 use App\Support\Period;
-use Symfony\Component\HttpFoundation\StreamedResponse;
+use Carbon\CarbonImmutable;
+use DomainException;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Str;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
  * The customer register. Customers come from the distributors' monthly files and are never
@@ -52,7 +56,7 @@ class CustomerPageController
             ['Customer', 'Code', 'Area', 'Distributor', 'Medical rep', 'Units', 'Bonus', 'Sales at trade price', 'Sales tax', 'WHT', 'Last bought'], $rows);
     }
 
-    /** @return array{0: \Carbon\CarbonImmutable, 1: CustomerFilter, 2: \Illuminate\Database\Eloquent\Builder, 3: array{distributor: ?int, product: ?int, rep: ?int}} */
+    /** @return array{0: CarbonImmutable, 1: CustomerFilter, 2: Builder, 3: array{distributor: ?int, product: ?int, rep: ?int}} */
     private function query(Request $request): array
     {
         $filters = [
@@ -77,6 +81,9 @@ class CustomerPageController
     {
         [$period, $filter, $base, $filters] = $this->query($request);
 
+        $directId = Distributor::direct()->id;
+        $canAddDirect = $request->user()->can('customers.add') && $request->user()->canSeeDistributor($directId);
+
         return view('distribution::customers', [
             'period' => $period,
             'customers' => $customers = $this->customers->list($base, $filter, $period, productId: $filters['product'], all: $request->boolean('print'), byArea: $request->query('sort') === 'area'),
@@ -94,10 +101,10 @@ class CustomerPageController
             'distributorId' => $filters['distributor'],
             'search' => trim((string) $request->query('q')),
             'canAssign' => $request->user()->can('customers.assign'),
-            'canAddDirect' => $request->user()->can('customers.add') && $request->user()->canSeeDistributor(Distributor::direct()->id),
+            'canAddDirect' => $canAddDirect,
             'addingDirect' => $request->query('add') === 'direct',
-            'editingDirect' => ($id = $request->integer('edit_direct')) ? Customer::whereKey($id)->whereHas('distributor', fn ($q) => $q->where('is_direct', true))->with('medicalReps:id')->first() : null,
-            'directId' => Distributor::direct()->id,
+            'editingDirect' => $canAddDirect && ($id = $request->integer('edit_direct')) ? Customer::whereKey($id)->whereHas('distributor', fn ($q) => $q->where('is_direct', true))->with('medicalReps:id')->first() : null,
+            'directId' => $directId,
         ]);
     }
 
@@ -105,7 +112,7 @@ class CustomerPageController
     public function storeDirect(SaveDirectCustomerRequest $request, SaveDirectCustomer $save): RedirectResponse
     {
         try {
-            $customer = $save->handle($request->safe()->only(['name', 'area', 'code', 'phone']), $request->repId());
+            $customer = $save->handle($request->safe()->only(['name', 'area', 'code', 'phone']), $request->repId(), opening: $request->opening());
         } catch (DomainException $e) {
             return back()->withInput()->withErrors(['name' => $e->getMessage()]);
         }
@@ -117,12 +124,19 @@ class CustomerPageController
     public function updateDirect(SaveDirectCustomerRequest $request, Customer $customer, SaveDirectCustomer $save): RedirectResponse
     {
         try {
-            $save->handle($request->safe()->only(['name', 'area', 'code', 'phone']), $request->repId(), $customer);
+            $save->handle($request->safe()->only(['name', 'area', 'code', 'phone']), $request->repId(), $customer, $request->opening());
         } catch (DomainException $e) {
             return back()->withInput()->withErrors(['name' => $e->getMessage()]);
         }
 
         return back()->with('status', "{$customer->fresh()->name} is saved.");
+    }
+
+    public function status(AccountStatusRequest $request, Customer $customer, SetAccountStatus $change): RedirectResponse
+    {
+        $change->handle($customer, $request->boolean('active'));
+
+        return back()->with('status', $customer->name.($customer->ledger_active ? ' reactivated.' : ' marked inactive. All records kept.'));
     }
 
     public function assignReps(AssignRepsRequest $request, Customer $customer, AssignCustomerRep $assign): RedirectResponse

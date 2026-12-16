@@ -7,6 +7,7 @@
             <input type="text" class="field" name="categories" maxlength="500" value="{{ implode(', ', $profile->ledger_categories ?? []) }}" placeholder="Pharmacy, Retailer">
         </label>
         <p class="text-muted text-sm">Separate categories with commas. You can add your own, such as Hospital or Clinic.</p>
+        @can($current->statusPermission())
         <label class="label">Account status
             <select class="field" name="active" data-native>
                 <option value="1" @selected($profile->ledger_active)>Active</option>
@@ -14,6 +15,7 @@
             </select>
         </label>
         <p class="text-muted text-sm">Status is for filtering only. It does not block transactions or change past statements.</p>
+        @endcan
         <button class="btn btn-primary">Save details</button>
     </form>
 </section>

@@ -56,7 +56,7 @@ class LedgerPageController
 
     public function updateProfile(UpdateLedgerProfileRequest $request, UpdateLedgerProfile $update): RedirectResponse
     {
-        $update->handle($request->account(), $request->categories(), $request->boolean('active'));
+        $update->handle($request->account(), $request->categories(), $request->has('active') ? $request->boolean('active') : null);
 
         return back()->with('status', 'Account details updated.');
     }
