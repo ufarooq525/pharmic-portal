@@ -7,7 +7,7 @@
             @if ($canEdit)<a href="#rep-form" data-drawer="#rep-form" data-drawer-title="Add a medical rep" class="btn btn-primary btn-sm">+ Add rep</a>@endif
         </div>
         <div class="table-wrap">
-            <table class="data">
+            <table class="data" data-cards="1 4 7">
                 <thead>
                 <tr>
                     <th scope="col">Medical rep</th><th scope="col">Territory</th><th scope="col">Phone</th><th scope="col" class="r">Base salary</th>

@@ -19,7 +19,7 @@
         </div>
         @if ($aliases->isNotEmpty())
             <div class="table-wrap">
-                <table class="data">
+                <table class="data" data-cards="1 3 4 5">
                     <thead><tr><th scope="col">Distributor</th><th scope="col">Item code</th><th scope="col">Name in the file</th><th scope="col">Product</th>@if ($canEdit)<th scope="col"><span class="sr-only">Actions</span></th>@endif</tr></thead>
                     <tbody>
                     @foreach ($aliases as $a)

@@ -36,7 +36,7 @@
             </p>
         @endif
         <div class="table-wrap">
-            <table class="data">
+            <table class="data" data-cards="1 5 8 9">
                 <thead>
                 <tr>
                     <th scope="col">Product</th><th scope="col" class="r">{{ $editRows && $canReceive ? 'Starting stock' : 'Opening' }}</th>

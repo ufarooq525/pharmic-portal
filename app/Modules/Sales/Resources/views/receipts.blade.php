@@ -6,7 +6,7 @@
         <h2 id="rcpt-h" class="card-title card-title-icon"><span class="card-icon" style="--tone: var(--sky-c2)"><x-icon name="truck" /></span>Stock received</h2>
         @if ($receipts->isNotEmpty())
             <div class="table-wrap">
-                <table class="data">
+                <table class="data" data-cards="1 3 5">
                     <thead><tr><th scope="col">Date</th><th scope="col">Receipt</th><th scope="col" class="r">Products</th><th scope="col" class="r">Units</th><th scope="col">By</th><th scope="col">Status</th>@if ($canRevert)<th scope="col"><span class="sr-only">Actions</span></th>@endif</tr></thead>
                     <tbody>
                     @foreach ($receipts as $rc)

@@ -37,7 +37,7 @@
             @include('access::_list-search', ['tabValue' => 'roles', 'placeholder' => 'Role name or what it’s for'])
             <p class="text-[13px] text-muted">Changing a role changes it for everyone who has it, from their next page.</p>
             <div class="table-wrap">
-                <table class="data">
+                <table class="data" data-cards="1 2 4">
                     <thead><tr><th scope="col">Role</th><th scope="col" class="r">People</th><th scope="col">What it can do</th><th scope="col"><span class="sr-only">Actions</span></th></tr></thead>
                     <tbody>
                     @if ($rolesPage->isEmpty() && ! str_contains('medical rep', mb_strtolower($search)))
@@ -124,7 +124,7 @@
             </div>
             @include('access::_list-search', ['tabValue' => null, 'placeholder' => 'Name, email or role'])
             <div class="table-wrap">
-                <table class="data">
+                <table class="data" data-cards="1 3 5 6">
                     <thead><tr><th scope="col">Name</th><th scope="col">Login</th><th scope="col">Role</th><th scope="col">Sees</th><th scope="col">Status</th><th scope="col"><span class="sr-only">Edit</span></th></tr></thead>
                     <tbody>
                     @if ($users->isEmpty() && $search !== '')

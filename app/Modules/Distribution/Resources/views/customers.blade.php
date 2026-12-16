@@ -100,17 +100,18 @@
                 @if ($matchingIds && count($matchingIds) <= 500)
                     <button type="button" class="link-btn" data-select-matching="bulk-reps" data-total="{{ count($matchingIds) }}" data-ids="{{ json_encode($matchingIds) }}">Select all {{ fmt_num(count($matchingIds)) }} matching</button>
                 @endif
-                <span class="ml-auto flex items-center gap-1.5 text-[13px]">
+            </form>
+            <div class="flex items-center gap-2 text-[13px]">
+                <label class="phone-select mr-auto"><input type="checkbox" data-mobile-select> Select page</label>
                     <span class="text-muted">Sort:</span>
                     <a href="{{ request()->fullUrlWithQuery(['sort' => null, 'page' => null]) }}" @class(['font-bold' => $sort === 'name', 'text-muted' => $sort !== 'name'])>Name</a>
                     <span class="text-muted">·</span>
                     <a href="{{ request()->fullUrlWithQuery(['sort' => 'area', 'page' => null]) }}" @class(['font-bold' => $sort === 'area', 'text-muted' => $sort !== 'area'])>Area</a>
-                </span>
-            </form>
+                </div>
         @endif
 
         <div class="table-wrap">
-            <table class="data customer-table">
+            <table class="data customer-table" data-cards="{{ $canAssign ? '1 2 6 9' : '1 5 8' }}">
                 <colgroup>
                     @if ($canAssign)<col style="width:46px">@endif
                     @foreach ([180,145,80,76,138,108,126,212] as $width)<col style="width:{{ $width }}px">@endforeach

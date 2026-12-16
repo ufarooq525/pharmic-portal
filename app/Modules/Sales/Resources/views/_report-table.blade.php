@@ -13,7 +13,7 @@
 @endphp
         @if ($rows->isNotEmpty())
             <div class="table-wrap">
-                <table class="data">
+                <table class="data" data-cards="1 2 last">
                     <thead>
                     <tr>
                         @foreach ($columns as [$label, $kind])

@@ -166,6 +166,15 @@
             <x-flash />
             {{ $slot }}
         </main>
+        <nav aria-label="Quick navigation" class="phone-tabs no-print" data-swap="phone-tabs">
+            @foreach (collect($navGroups)->flatten(1)->keyBy('route')->only(['dashboard','invoices.index','ledger.index','customers.index']) as $item)
+                <a href="{{ $item['url'] }}" @if ($item['active']) aria-current="page" @endif>
+                    <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">{!! $navIcons[$item['route']] !!}</svg>
+                    {{ $item['route'] === 'ledger.index' ? 'Ledger' : $item['label'] }}
+                </a>
+            @endforeach
+            <button type="button" data-sidebar-open aria-controls="sidebar" aria-expanded="false"><span aria-hidden="true">•••</span>More</button>
+        </nav>
     </div>
 </div>
 
