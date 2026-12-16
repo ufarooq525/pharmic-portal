@@ -26,6 +26,11 @@ final class Account
         return $this->customer !== null;
     }
 
+    public function profilePermission(): string
+    {
+        return $this->customer ? 'customers.add' : 'distributors.edit';
+    }
+
     public function name(): string
     {
         return $this->customer?->name ?? $this->distributor->name;

@@ -18,6 +18,11 @@ final class StatementRange
         public readonly ?int $year,
     ) {}
 
+    public static function between(CarbonImmutable $from, CarbonImmutable $to): self
+    {
+        return new self($from->startOfDay(), $to->startOfDay(), null);
+    }
+
     public static function year(int $year): self
     {
         $start = CarbonImmutable::create($year);

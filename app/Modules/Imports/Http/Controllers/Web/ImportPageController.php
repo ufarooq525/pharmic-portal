@@ -248,7 +248,7 @@ class ImportPageController
         }
 
         return redirect()->route('imports.index', ['period' => $import->period->format('Y-m')])
-            ->with('status', "{$import->distributor->name} for {$import->period->format('F Y')} is confirmed. Stock, sales and reports are updated.");
+            ->with('status', "{$import->distributor->name} for {$import->period->format('F Y')} is confirmed. Distributor-reported sales are updated. Company invoices, stock, the ledger and incentives are unchanged.");
     }
 
     /** Revert a confirmed import; "Remove the file too" also discards it, as if it was never uploaded. */

@@ -34,27 +34,32 @@ function wants(select) {
 function enhance(select) {
     sweep();
     // Keep the box exactly as wide as the plain dropdown it replaces, so nothing around it moves.
-    const width = select.offsetWidth;
     const height = select.offsetHeight;
     const empty = [...select.options].find((o) => o.value === '');
+    const salesFilter = select.closest('.sales-filter');
+    // Auto-sized native selects take their width from the longest option.
+    // Preserve that width when Tom Select renders only the current value.
+    const autoWidth = select.classList.contains('w-auto') && select.getBoundingClientRect().width;
     const ts = new TomSelect(select, {
         plugins: ['dropdown_input'],
         allowEmptyOption: true,
         maxOptions: null,
         create: false,
         closeAfterSelect: true,
-        refreshThrottle: 80,
+        // Apply filter searches immediately so a queued refresh cannot reopen the menu after Escape.
+        refreshThrottle: salesFilter ? 0 : 80,
         // Focus comes back to the box after a pick; don't pop the list open again.
         openOnFocus: false,
         placeholder: empty?.textContent.trim() || 'Choose…',
         searchField: ['text', 'optgroup'],
         lockOptgroupOrder: true,
-        // Keep the list inside the drawer (the page behind it is inert) and above table rows.
-        dropdownParent: select.closest('#drawer') ? null : 'body',
+        // Anchor filter menus to the field. Table menus still need to escape scrolling containers.
+        dropdownParent: salesFilter || select.closest('#drawer') ? null : 'body',
         render: {
             no_results: () => '<div class="no-results">No match. Try fewer letters.</div>',
         },
         onDropdownOpen() {
+            if (salesFilter) return;
             this.dropdown.style.minWidth = `${Math.min(Math.max(this.wrapper.offsetWidth, 260), window.innerWidth - 24)}px`;
             // A list wider than its box opens leftwards when it would run off the right edge of the window.
             requestAnimationFrame(() => {
@@ -68,12 +73,29 @@ function enhance(select) {
     });
     // Tom Select copies the select's classes (size, spacing) to its wrapper; the box itself is drawn by .ts-control.
     ts.wrapper.classList.remove('field');
-    if (width) ts.wrapper.style.minWidth = `${width}px`;
-    // ...and exactly as tall: the select's own padding classes (py-1.5…) came along to the wrapper and
-    // made it taller, so opening a list pushed the page down.
+    if (autoWidth) ts.wrapper.style.setProperty('--select-width', `${autoWidth}px`);
     if (height) ts.control.style.minHeight = `${height}px`;
     live.add(ts);
-    ts.dropdown.querySelector('.dropdown-input')?.setAttribute('aria-label', 'Type to search');
+    const search = ts.dropdown.querySelector('.dropdown-input');
+    if (search) {
+        if (select.id === 'inv-account') {
+            const label = document.getElementById('bill-to-label');
+            if (label) {
+                search.id = 'bill-to-search';
+                label.htmlFor = search.id;
+                search.setAttribute('aria-labelledby', label.id);
+                ts.control.setAttribute('aria-labelledby', label.id);
+                label.addEventListener('click', event => {
+                    event.preventDefault();
+                    ts.open();
+                    search.focus();
+                });
+            }
+        }
+        const prompt = salesFilter && empty ? 'Search ' + empty.textContent.replace(/^All /, '') : 'Type to search';
+        search.setAttribute('aria-label', prompt);
+        if (salesFilter) search.placeholder = prompt;
+    }
     return ts;
 }
 

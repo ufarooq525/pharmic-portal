@@ -21,7 +21,7 @@ class ProductPageController
         return view('catalog::products', [
             'period' => Period::fromRequest($request),
             'products' => $list = $products->withRates(),
-            'productsPage' => Paginate::collection($list, 25),
+            'productsPage' => Paginate::collection($request->integer('focus') ? $list->where('id', $request->integer('focus')) : $list, 25),
             'canEdit' => $request->user()->can('products.rates'),
             'editing' => $request->integer('edit') ?: null,
             // Prices and taxes editable in the rows, saved as the rate from the 1st of the month shown.

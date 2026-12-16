@@ -13,7 +13,7 @@
 @endphp
         @if ($rows->isNotEmpty())
             <div class="table-wrap">
-                <table class="data">
+                <table class="data" data-cards="1 2 last">
                     <thead>
                     <tr>
                         @foreach ($columns as [$label, $kind])
@@ -46,4 +46,16 @@
             {{ $rows->links() }}
         @else
             <x-empty>{{ $empty }}</x-empty>
+            <div class="flex flex-wrap gap-2">
+                @if (isset($type) && $type === 'stock')
+                    @can('stock.view')<a class="btn" href="{{ route('inventory.index') }}">Check stock</a>@endcan
+                @elseif (isset($type) && $type === 'aging')
+                    @can('ledger.view')<a class="btn" href="{{ route('ledger.index') }}">Open ledger</a>@endcan
+                @elseif (auth()->user()->can('invoices.view') && auth()->user()->can('invoices.issue'))
+                    <a class="btn" href="{{ route('invoices.index', ['period' => $period->format('Y-m'), 'new' => 1]) }}">Create invoice</a>
+                @endif
+                @if (isset($type))
+                    <a class="btn" href="{{ route('reports.show', ['type' => $type, 'range' => 'year']) }}">View this year</a>
+                @endif
+            </div>
         @endif

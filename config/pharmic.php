@@ -2,6 +2,8 @@
 
 // Company details printed on invoices and payslips. Fill these in .env once the client provides them.
 return [
+    'go_live' => '2026-09-01',
+    'brand' => env('PORTAL_BRAND', 'Lotvia'),
     'company' => env('COMPANY_NAME', 'Pharmic LH Pharmaceuticals'),
     'address' => env('COMPANY_ADDRESS'),
     'phone' => env('COMPANY_PHONE'),

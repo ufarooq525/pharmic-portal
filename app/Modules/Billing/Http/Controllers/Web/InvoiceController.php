@@ -12,10 +12,13 @@ use App\Modules\Billing\Http\Requests\TransferOutRequest;
 use App\Modules\Billing\Models\Invoice;
 use App\Modules\Billing\Repositories\InvoiceRepository;
 use App\Modules\Catalog\Repositories\ProductRepository;
+use App\Modules\Distribution\Models\Distributor;
 use App\Modules\Distribution\Repositories\MedicalRepRepository;
+use App\Modules\Ledger\Repositories\LedgerRepository;
 use App\Modules\Ledger\Support\Account;
 use App\Support\Period;
 use DomainException;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -25,19 +28,29 @@ class InvoiceController
     public function __construct(private readonly InvoiceRepository $invoices) {}
 
     /** The new-invoice form, and the month's invoices, return invoices and credit notes. */
-    public function index(Request $request, ProductRepository $products, MedicalRepRepository $reps): View
+    public function index(Request $request, ProductRepository $products, MedicalRepRepository $reps, LedgerRepository $ledger): View
     {
         $period = Period::fromRequest($request);
         $allowed = $request->user()->visibleDistributorIds();
         $accounts = Account::all($allowed);
         $filter = Account::fromKey($request->query('account'), $allowed);
 
+        $search = mb_substr(trim((string) $request->string('search')), 0, 100);
+        $balances = $request->user()->can('ledger.view') ? collect($ledger->month($period, $allowed))
+            ->filter(fn ($row) => ! $filter || $row['account']->key() === $filter->key()) : null;
+
         return view('billing::index', [
+            'search' => $search,
+            'balances' => $balances,
             'period' => $period,
             'accounts' => $accounts,
             'filter' => $filter,
             'kind' => $this->kindFrom($request->query('kind'), $request->user()->can('invoices.transfer_out')),
             'products' => $products->withCurrentRate()->where('is_active', true)->values(),
+            'month' => $this->invoices->forMonth($period, $allowed, account: $filter, search: $search),
+            'issued' => ($id = session('issued_invoice')) ? Invoice::with(['lines', 'distributor', 'customer'])->when($allowed !== null, fn ($query) => $query->whereIn('distributor_id', $allowed))->find($id) : null,
+            'canAddDirect' => $request->user()->can('customers.view') && $request->user()->can('customers.add')
+                && ($allowed === null || $request->user()->canSeeDistributor(Distributor::direct()->id)),
             'reps' => $reps->active(),
             // A direct customer's own rep, picked for them on the form.
             'customerReps' => $reps->repOfCustomers($accounts->filter->isDirectCustomer()->map(fn ($a) => $a->customer->id)->values()->all()),
@@ -45,26 +58,78 @@ class InvoiceController
             // "Duplicate" on an invoice in the list starts a new one with its bill-to, rep and lines (M2).
             'duplicate' => ($dup = $request->integer('duplicate')) ? Invoice::with('lines')->where('kind', 'invoice')
                 ->when($allowed !== null, fn ($q) => $q->whereIn('distributor_id', $allowed))->find($dup) : null,
-            'month' => $this->invoices->forMonth($period, $allowed, account: $filter),
-            'issued' => ($id = session('issued_invoice')) ? Invoice::with('lines')->find($id) : null,
             'canIssue' => $request->user()->can('invoices.issue'),
             'canTransferOut' => $request->user()->can('invoices.transfer_out'),
             'canCancel' => $request->user()->can('invoices.cancel'),
         ]);
     }
 
-    /** "Check figures" prices the lines without saving; "Issue" saves, numbers and posts it. */
+    /** Background requests can only price a draft, even if the client sends action=issue. */
+    public function preview(IssueInvoiceRequest $request): JsonResponse
+    {
+        return $this->previewResponse($request);
+    }
+
+    public function previewTransferOut(TransferOutRequest $request): JsonResponse
+    {
+        return $this->previewResponse($request);
+    }
+
+    private function previewResponse(IssueInvoiceRequest|TransferOutRequest $request): JsonResponse
+    {
+        try {
+            $preview = $this->quote($request);
+        } catch (DomainException $e) {
+            return response()->json(['message' => $e->getMessage()], 422);
+        }
+
+        // Render the same figures and visibility rules as the full-page preview.
+        return response()->json([
+            'summary' => view('billing::_summary', compact('preview'))->render(),
+            'breakdown' => view('billing::_lines', ['precision' => 2] + $preview)->render(),
+        ]);
+    }
+
+    private function quote(IssueInvoiceRequest|TransferOutRequest $request): array
+    {
+        if ($request instanceof TransferOutRequest) {
+            $date = $request->transferDate();
+            $kind = InvoiceKind::TransferOut;
+            $lines = $this->invoices->priceTransferOut($request->lines(), $date);
+            $to = 'Stock transfer out';
+            $rep = null;
+        } else {
+            $date = $request->invoiceDate();
+            $kind = $request->kind();
+            $lines = $this->invoices->price($request->lines(), $date, $kind);
+            $account = $request->account();
+            $to = $account->name();
+            $details = $request->details();
+            $rep = array_key_exists('medical_rep_id', $details)
+                ? $details['medical_rep_id']
+                : $account->customer?->medicalReps()->value('medical_reps.id');
+        }
+
+        return [
+            'lines' => $lines,
+            'totals' => $this->invoices->totals($lines),
+            'to' => $to,
+            'kind' => $kind->value,
+            'date' => $date->format('j M Y'),
+            'hasRep' => $rep !== null,
+            'incentive' => $rep === null ? 0 : round(array_sum(array_column($lines, 'incentive')), 2),
+        ];
+    }
+
+    /** Normal form submissions also support a preview if background pricing is unavailable. */
     public function store(IssueInvoiceRequest $request, IssueInvoice $issue): RedirectResponse
     {
-        $account = $request->account();
-
         try {
             if ($request->previewing()) {
-                $lines = $this->invoices->price($request->lines(), $request->invoiceDate(), $request->kind());
-
-                return back()->withInput()->with('invoice_preview', ['lines' => $lines, 'totals' => $this->invoices->totals($lines), 'to' => $account->name()]);
+                return back()->withInput()->with('invoice_preview', $this->quote($request));
             }
 
+            $account = $request->account();
             $invoice = $issue->handle($account, $request->invoiceDate(), $request->kind(), $request->lines(), $request->user(), $request->details());
         } catch (DomainException $e) {
             return back()->withInput()->withErrors(['invoice' => $e->getMessage()]);
@@ -80,9 +145,7 @@ class InvoiceController
     {
         try {
             if ($request->previewing()) {
-                $lines = $this->invoices->priceTransferOut($request->lines(), $request->transferDate());
-
-                return back()->withInput()->with('invoice_preview', ['lines' => $lines, 'totals' => $this->invoices->totals($lines), 'to' => 'the transfer out']);
+                return back()->withInput()->with('invoice_preview', $this->quote($request));
             }
 
             $invoice = $issue->handle($request->transferDate(), $request->lines(), $request->comment(), $request->user(), $request->validated('reference'));

@@ -21,6 +21,26 @@ use Illuminate\Support\Collection;
  */
 class LedgerRepository
 {
+    public const TYPES = ['invoice' => 'Sale', 'return' => 'Sale return', 'credit_note' => 'Credit note',
+        'payment' => 'Payment', 'discount_claim' => 'Discount claim', 'bonus_claim' => 'Bonus claim'];
+
+    public function fullRange(Account $account): StatementRange
+    {
+        $bills = $account->invoices(Invoice::query())->selectRaw('MIN(issued_on) AS first_day, MAX(issued_on) AS last_day')->toBase()->first();
+        $payments = $account->payments(Payment::query())->selectRaw('MIN(paid_on) AS first_day, MAX(paid_on) AS last_day')->toBase()->first();
+        $today = CarbonImmutable::today()->toDateString();
+        $first = min($bills->first_day ?? $today, $payments->first_day ?? $today);
+        $last = max($bills->last_day ?? $today, $payments->last_day ?? $today, $today);
+
+        return StatementRange::between(CarbonImmutable::parse($first)->startOfDay(), CarbonImmutable::parse($last)->startOfDay(), null);
+    }
+
+    public function currentBalance(Account $account): float
+    {
+        return round($account->openingBalance() + $account->invoices(Invoice::query())->sum('total')
+            - $account->payments(Payment::query())->sum('amount'), 2);
+    }
+
     /**
      * One row per account for a month, like the Skyline "Balances" table.
      *
@@ -70,10 +90,11 @@ class LedgerRepository
             - (float) $account->payments(Payment::query())->where('paid_on', '<', $from)->sum('amount');
 
         $invoices = $account->invoices(Invoice::query())->where('issued_on', '>=', $from)->where('issued_on', '<', $next)
-            ->with(['creditNoteFor:id,number', 'medicalRep:id,name'])->withCount('lines')->get()
+            ->orderBy('id')->with(['creditNoteFor:id,number', 'medicalRep:id,name'])->withCount('lines')->get()
             ->map(fn (Invoice $i) => [
                 'date' => CarbonImmutable::parse($i->issued_on),
                 'kind' => 'invoice',
+                'entry' => $i->kind->value,
                 'type' => match ($i->kind) {
                     InvoiceKind::ReturnInvoice => 'Sale return',
                     InvoiceKind::CreditNote => 'Credit note',
@@ -97,10 +118,11 @@ class LedgerRepository
                 'credit' => $i->total < 0 ? -$i->total : 0.0,
             ]);
 
-        $payments = $account->payments(Payment::query())->where('paid_on', '>=', $from)->where('paid_on', '<', $next)->get()
+        $payments = $account->payments(Payment::query())->where('paid_on', '>=', $from)->where('paid_on', '<', $next)->orderBy('id')->get()
             ->map(fn (Payment $p) => [
                 'date' => CarbonImmutable::parse($p->paid_on),
                 'kind' => 'payment',
+                'entry' => $p->type->value,
                 'type' => $p->type->label(),
                 'tone' => $p->type->tone(),
                 'number' => 'Entry #'.$p->id,
@@ -130,9 +152,24 @@ class LedgerRepository
             // What the credits were: money received, claims settled, and goods back or invoices cancelled.
             'paid' => round($payments->where('is_claim', false)->sum('credit'), 2),
             'claims' => round($payments->where('is_claim', true)->sum('credit'), 2),
+            'sales' => round($invoices->where('entry', 'invoice')->sum('debit'), 2),
+            'goodsReturned' => round($invoices->where('entry', 'return')->sum('credit'), 2),
+            // A credit note reversing a return is a debit.
+            'creditNotes' => round($invoices->where('entry', 'credit_note')->sum(fn ($row) => $row['credit'] - $row['debit']), 2),
             'returns' => round($invoices->sum('credit'), 2),
             'closing' => $balance,
         ];
+    }
+
+    /** Filter only after computing every running balance. Summary amounts still cover the full range. */
+    public function history(Account $account, StatementRange $range, ?string $entry): array
+    {
+        $s = $this->statement($account, $range);
+        if ($entry) {
+            $s['rows'] = array_values(array_filter($s['rows'], fn ($row) => $row['entry'] === $entry));
+        }
+
+        return $s;
     }
 
     /** What each account owes today, keyed by account key ("d:5", "c:42"). @return Collection<string, float> */

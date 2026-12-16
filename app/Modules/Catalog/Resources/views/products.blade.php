@@ -3,6 +3,9 @@
 @endphp
 <x-layouts.app title="Inventory · Products & prices" description="Products with their prices, sales tax and withholding tax rates.">
     @include('sales::_inventory-header', ['tab' => 'products', 'sub' => 'Your product list and what each one costs and sells for: prices, sales tax, withholding tax, incentive and bonus scheme. Set up once; change a price only when it changes, from the date it starts.'])
+    @if (request()->filled('focus'))
+        <a class="workspace-link" href="{{ route('products.index') }}">All products</a>
+    @endif
 
     @if ($canEdit)
         {{-- New product: name, code, first prices and taxes from a date, and optional starting stock --}}
@@ -68,7 +71,7 @@
             @if ($editRows) A row saved here applies from the date in its “From” column ({{ $period->startOfMonth()->format('j M Y') }}, or the day a rate starting later this month begins); to start a rate on another day, use the pencil. @endif
         </p>
         <div class="table-wrap">
-            <table class="data">
+            <table class="data" data-cards="1 3 10">
                 <thead>
                 <tr>
                     <th scope="col">Product</th><th scope="col" class="r">Ex-FP</th><th scope="col" class="r">Trade price</th><th scope="col" class="r">Cost</th>

@@ -19,7 +19,7 @@
     $canGive = fn (string $p) => $actor->isOwner() || in_array($p, $mine, true);
 @endphp
 <x-layouts.app title="Users & roles" description="Who can sign in, what each role can do, and which data each person sees.">
-    <x-page-header title="Users and roles" sub="1. Make a role and tick what it can do (Roles tab).  2. Add a person and give them that role (People tab). What the role can do is exactly what they can do; change the role and it changes for everyone who has it." />
+    <x-page-header title="Users & roles" sub="Add people and choose a role for each one. Changes to a role affect everyone who has it." />
 
     <nav class="tabs" aria-label="Users and roles">
         <a href="{{ route('users.index') }}" class="tab" @if ($tab === 'people') aria-current="page" @endif>People <span class="text-muted">{{ $peopleCount }}</span></a>
@@ -31,13 +31,13 @@
             <div class="flex flex-wrap items-center justify-between gap-3">
                 <div>
                     <h2 id="roles-h" class="card-title card-title-icon"><span class="card-icon" style="--tone: var(--sky-c4)"><x-icon name="shield" /></span>Roles</h2>
-                    <p class="m-0 text-[13px] text-muted">Changing a role changes it for everyone who has it, from their next page.</p>
                 </div>
                 <a href="#role-form" data-drawer="#role-form" data-drawer-title="Add a role" class="btn btn-primary btn-sm">+ Add role</a>
             </div>
             @include('access::_list-search', ['tabValue' => 'roles', 'placeholder' => 'Role name or what it’s for'])
+            <p class="text-[13px] text-muted">Changing a role changes it for everyone who has it, from their next page.</p>
             <div class="table-wrap">
-                <table class="data">
+                <table class="data" data-cards="1 2 4">
                     <thead><tr><th scope="col">Role</th><th scope="col" class="r">People</th><th scope="col">What it can do</th><th scope="col"><span class="sr-only">Actions</span></th></tr></thead>
                     <tbody>
                     @if ($rolesPage->isEmpty() && ! str_contains('medical rep', mb_strtolower($search)))
@@ -124,7 +124,7 @@
             </div>
             @include('access::_list-search', ['tabValue' => null, 'placeholder' => 'Name, email or role'])
             <div class="table-wrap">
-                <table class="data">
+                <table class="data" data-cards="1 3 5 6">
                     <thead><tr><th scope="col">Name</th><th scope="col">Login</th><th scope="col">Role</th><th scope="col">Sees</th><th scope="col">Status</th><th scope="col"><span class="sr-only">Edit</span></th></tr></thead>
                     <tbody>
                     @if ($users->isEmpty() && $search !== '')

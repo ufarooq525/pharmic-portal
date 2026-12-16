@@ -4,13 +4,18 @@ namespace App\Modules\Ledger\Http\Controllers\Web;
 
 use App\Modules\Ledger\Actions\RecordPayment;
 use App\Modules\Ledger\Actions\RemovePayment;
+use App\Modules\Ledger\Actions\UpdateLedgerProfile;
+use App\Modules\Ledger\Http\Requests\LedgerRequest;
 use App\Modules\Ledger\Http\Requests\StorePaymentRequest;
+use App\Modules\Ledger\Http\Requests\UpdateLedgerProfileRequest;
 use App\Modules\Ledger\Models\Payment;
+use App\Modules\Ledger\Repositories\AccountDirectory;
 use App\Modules\Ledger\Repositories\LedgerRepository;
 use App\Modules\Ledger\Support\Account;
 use App\Modules\Ledger\Support\StatementRange;
 use App\Support\Http\CsvDownload;
 use App\Support\Period;
+use App\Support\PerPage;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -20,58 +25,69 @@ class LedgerPageController
 {
     public function __construct(private readonly LedgerRepository $ledger) {}
 
-    public function index(Request $request): View
+    public function index(LedgerRequest $request, AccountDirectory $directory): View
     {
         $allowed = $request->user()->visibleDistributorIds();
-        $balances = $this->ledger->balances($allowed);
-        // Whoever owes the most first, so the list reads as a collection list.
-        $list = Account::all($allowed)->sortByDesc(fn (Account $a) => $balances[$a->key()] ?? 0)->values();
-        $current = Account::fromKey($request->query('account'), $allowed) ?? $list->first();
         $period = Period::fromRequest($request);
-        $year = $this->year($request);
-        [$range, $preset] = $this->choice($request);
+        $canRecord = $request->user()->can('ledger.record');
+        $current = Account::fromKey($request->query('account'), $allowed);
+        if (! $current) {
+            if ($request->filled('account')) {
+                abort_unless($directory->isDirectGroup($request->query('account'), $allowed), 404);
+                $request->query->remove('account');
+                $request->query->set('type', 'customer');
+            }
+            $accounts = $directory->page($allowed, ['type' => $request->query('type')] + $request->validated(), PerPage::resolve('page', 25));
+            $summary = $directory->summary($allowed);
 
-        return view('ledger::index', [
-            'period' => $period,
-            'accounts' => $list,
-            'balances' => $balances,
-            'lastPaid' => $this->ledger->lastPaid(),
-            'current' => $current,
-            'year' => $year,
-            'range' => $range,
-            'preset' => $preset,
+            return view('ledger::accounts', compact('period', 'accounts', 'summary', 'canRecord'));
+        }
+        [$range, $preset] = $this->choice($request, $current);
+        $entry = $request->validated('entry');
+
+        return view('ledger::index', compact('period', 'current', 'range', 'preset', 'canRecord', 'entry') + [
             'presets' => self::PRESETS,
-            'statement' => $current ? $this->ledger->statement($current, $range) : null,
-            'canRecord' => $request->user()->can('ledger.record'),
+            'types' => LedgerRepository::TYPES,
+            'statement' => $this->ledger->history($current, $range, $entry),
+            'due' => $this->ledger->currentBalance($current),
             'canRemove' => $request->user()->can('ledger.remove'),
         ]);
+    }
+
+    public function updateProfile(UpdateLedgerProfileRequest $request, UpdateLedgerProfile $update): RedirectResponse
+    {
+        $update->handle($request->account(), $request->categories(), $request->boolean('active'));
+
+        return back()->with('status', 'Account details updated.');
     }
 
     public function store(StorePaymentRequest $request, RecordPayment $record): RedirectResponse
     {
         $payment = $record->handle($request->account(), $request->payment(), $request->user());
 
-        return back()->with('status', 'Payment of '.fmt_rs($payment->amount)." from {$request->account()->name()} is recorded.");
+        return back()->with('status', $payment->type->label().' of '.fmt_rs($payment->amount, 2).' recorded for '.$request->account()->name().'.');
     }
 
     public function destroy(Request $request, Payment $payment, RemovePayment $remove): RedirectResponse
     {
+        abort_unless($request->user()->canSeeDistributor($payment->distributor_id), 404);
         $remove->handle($payment);
 
         return back()->with('status', 'Payment of '.fmt_rs($payment->amount).' removed from the ledger.');
     }
 
-    public function export(Request $request): StreamedResponse
+    public function export(LedgerRequest $request): StreamedResponse
     {
         $account = Account::fromKey($request->query('account'), $request->user()->visibleDistributorIds()) ?? abort(404);
-        $range = $this->range($request);
-        $s = $this->ledger->statement($account, $range);
+        [$range] = $this->choice($request, $account);
+        $entry = $request->validated('entry');
+        $s = $this->ledger->history($account, $range, $entry);
 
         $drcr = fn (float $v) => $v < 0 ? 'Cr' : 'Dr';
         $rows = array_merge(
             [[$range->from->format('d-m-Y'), '', 'Opening balance', '', '', abs($s['opening']), $drcr($s['opening'])]],
             array_map(fn ($r) => [$r['date']->format('d-m-Y'), $r['type'], trim($r['number'].' / '.$r['detail'], ' /'), $r['debit'] ?: '', $r['credit'] ?: '', abs($r['balance']), $drcr($r['balance'])], $s['rows']),
-            [['', '', 'Total', $s['debit'], $s['credit'], abs($s['closing']), $drcr($s['closing'])]],
+            [['', '', $entry ? 'Full period total (all types)' : 'Total', $s['debit'], $s['credit'], abs($s['closing']), $drcr($s['closing'])]],
         );
 
         return CsvDownload::make(str($account->name())->slug().'-ledger-'.$range->slug().'.csv', ['Date', 'Type', 'Narration', 'Debit', 'Credit', 'Balance', 'Dr/Cr'], $rows);
@@ -88,12 +104,7 @@ class LedgerPageController
     }
 
     /** The one Period control on the statement; "Custom" shows the From and To dates. */
-    public const PRESETS = ['month' => 'This month', 'last' => 'Last month', 'year' => 'This year', 'custom' => 'Custom'];
-
-    private function range(Request $request): StatementRange
-    {
-        return $this->choice($request)[0];
-    }
+    public const PRESETS = ['month' => 'This month', 'last' => 'Last month', 'year' => 'This year', 'all' => 'All history', 'custom' => 'Custom'];
 
     /**
      * The statement's dates and which Period choice they are. Months are relative to the working month,
@@ -101,12 +112,13 @@ class LedgerPageController
      *
      * @return array{0: StatementRange, 1: string}
      */
-    private function choice(Request $request): array
+    private function choice(Request $request, Account $account): array
     {
         $working = Period::fromRequest($request);
         $custom = StatementRange::fromRequest($request);
 
         return match (true) {
+            $request->query('range') === 'all' => [$this->ledger->fullRange($account), 'all'],
             $custom !== null => [$custom, 'custom'],
             $request->query('range') === 'year' || $request->filled('year') => [StatementRange::year($this->year($request)), 'year'],
             $request->query('range') === 'last' => [StatementRange::month($working->subMonth()), 'last'],

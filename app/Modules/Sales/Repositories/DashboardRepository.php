@@ -2,18 +2,19 @@
 
 namespace App\Modules\Sales\Repositories;
 
-use App\Modules\Imports\Enums\ImportStatus;
-use App\Modules\Catalog\Models\Product;
-use App\Modules\Distribution\Models\Distributor;
-use App\Modules\Imports\Models\Import;
-use App\Modules\Imports\Models\ImportRow;
-use App\Modules\Sales\Models\SaleLine;
-use App\Support\Period;
 use App\Modules\Billing\Repositories\InvoiceLineRepository;
 use App\Modules\Billing\Repositories\InvoiceRepository;
+use App\Modules\Catalog\Models\Product;
+use App\Modules\Distribution\Models\Distributor;
+use App\Modules\Distribution\Models\MedicalRep;
+use App\Modules\Imports\Enums\ImportStatus;
+use App\Modules\Imports\Models\Import;
+use App\Modules\Imports\Models\ImportRow;
 use App\Modules\Ledger\Repositories\LedgerRepository;
 use App\Modules\Payroll\Repositories\IncentiveRepository;
 use App\Modules\Payroll\Repositories\PayrollRepository;
+use App\Modules\Sales\Models\SaleLine;
+use App\Support\Period;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -88,7 +89,7 @@ class DashboardRepository
         // Cached per month, scope and filters; any upload, confirm, invoice or stock change (new or edited) produces a new key.
         $stamp = implode('|', [Import::max('updated_at'), json_encode(DB::table('invoices')->selectRaw('MAX(id) AS id, MAX(updated_at) AS at')->first()), json_encode(DB::table('stock_movements')->selectRaw('MAX(id) AS id, MAX(updated_at) AS at')->first()), json_encode(DB::table('customer_medical_rep')->selectRaw('MAX(updated_at) AS at, COUNT(*) AS n')->first()), DB::table('product_rates')->max('updated_at'), json_encode($scope), json_encode($this->filters)]);
 
-        return Cache::remember('dashboard:'.$period->format('Y-m').':'.md5($stamp), now()->addMinutes(10), fn () => $this->build($period));
+        return Cache::remember('dashboard:month-files:'.$period->format('Y-m').':'.md5($stamp), now()->addMinutes(10), fn () => $this->build($period));
     }
 
     /** Sale lines limited to the viewer's distributors and the dashboard filters. */
@@ -101,12 +102,11 @@ class DashboardRepository
             ->when($this->filters['rep'], fn ($q, $id) => $q->whereHas('customer.medicalReps', fn ($r) => $r->whereKey($id)));
     }
 
-    /** Distributors in the viewer's scope, narrowed to the picked one. */
+    /** File checks cover the whole working month even when sales are filtered. */
     private function distributors()
     {
         return Distributor::query()->sendsFiles()
-            ->when($this->scope, fn ($q, $ids) => $q->whereIn('id', $ids))
-            ->when($this->filters['distributor'], fn ($q, $id) => $q->whereKey($id));
+            ->when($this->scope !== null, fn ($q) => $q->whereIn('id', $this->scope));
     }
 
     private function build(CarbonImmutable $period): array
@@ -215,7 +215,7 @@ class DashboardRepository
 
         // Medical reps missing set-up (base salary or phone): payroll and WhatsApp payslips need both (M12).
         if (auth()->user()?->can('reps.view') && $this->scope === null) {
-            $reps = \App\Modules\Distribution\Models\MedicalRep::where('is_active', true)
+            $reps = MedicalRep::where('is_active', true)
                 ->where(fn ($w) => $w->whereNull('base_salary')->orWhere('base_salary', '<=', 0)->orWhereNull('phone')->orWhere('phone', ''))
                 ->orderBy('name')->get(['name', 'base_salary', 'phone']);
             if ($reps->isNotEmpty()) {
@@ -238,7 +238,30 @@ class DashboardRepository
         return $actions;
     }
 
-    /** Invoiced sales at Ex-FP for the six months up to the selected one. Months without invoices show as zero. */
+    /** Use the same dated, signed lines as Reports → Summary. Never include pre-launch months. */
+    public function invoiceMonths(CarbonImmutable $period, ?array $scope): array
+    {
+        $end = $period->startOfMonth();
+        $first = $end->subMonths(5)->max(CarbonImmutable::parse(config('pharmic.go_live'))->startOfMonth());
+        if ($first->gt($end)) {
+            return [];
+        }
+
+        $month = 'SUBSTR(COALESCE(i.issued_on, i.period), 1, 7)';
+        $rows = $this->invoiceLines->between($first, $end->endOfMonth(), ['scope' => $scope])
+            ->selectRaw("$month AS sales_month, COUNT(DISTINCT i.id) AS documents, SUM(il.value) AS net")
+            ->groupByRaw($month)->get()->keyBy('sales_month');
+        $result = [];
+        for ($date = $first; $date->lte($end); $date = $date->addMonth()) {
+            $key = $date->format('Y-m');
+            $result[] = ['month' => $key, 'label' => $date->format('M'),
+                'documents' => (int) ($rows[$key]->documents ?? 0), 'value' => round((float) ($rows[$key]->net ?? 0), 2)];
+        }
+
+        return $result;
+    }
+
+    /** Invoiced sales at trade price for the six months up to the selected one. Months without invoices show as zero. */
     private function trend(CarbonImmutable $period): array
     {
         $from = $period->subMonths(5);
@@ -265,7 +288,7 @@ class DashboardRepository
     private function byRep(CarbonImmutable $period): array
     {
         $byRep = $this->incentives->byRep($period, $this->incentiveFilters());
-        $rows = \App\Modules\Distribution\Models\MedicalRep::with('territory:id,name')->findMany($byRep->keys())
+        $rows = MedicalRep::with('territory:id,name')->findMany($byRep->keys())
             ->map(fn ($m) => ['name' => $m->name, 'territory' => $m->territory->name, 'value' => (float) $byRep[$m->id]->sales, 'incentive' => (float) $byRep[$m->id]->incentive])
             ->sortByDesc('value')->values()->all();
 
@@ -300,7 +323,7 @@ class DashboardRepository
     /** The biggest buyers, as the distributors' files report them (to verify, not for stock or pay). */
     private function topCustomers(CarbonImmutable $period): array
     {
-        return $this->sales()->whereDate('period', $period)
+        return $this->sales()->whereNull('sale_lines.invoice_id')->whereDate('period', $period)
             ->join('customers', 'customers.id', '=', 'sale_lines.customer_id')
             ->join('distributors', 'distributors.id', '=', 'sale_lines.distributor_id')
             ->toBase()->selectRaw('customers.name, customers.area, distributors.name AS distributor, SUM(sale_lines.units) AS units, SUM(sale_lines.value_tp) AS value')

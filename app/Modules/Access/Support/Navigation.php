@@ -12,26 +12,25 @@ use App\Modules\Access\Enums\Permission as P;
 class Navigation
 {
     /**
-     * Same groups and order as the approved Skyline board.
      * Each item: [route, label, active route patterns, permission, badge key].
      */
     private const GROUPS = [
-        'Month end' => [
-            ['dashboard', 'Dashboard', ['dashboard'], P::DashboardView, null],
-            ['sales.index', 'Sales overview', ['sales.*'], P::DashboardView, null],
+        'Workspace' => [
+            ['dashboard', 'Home', ['dashboard'], P::DashboardView, null],
+            ['workspace.board', 'Work board', ['workspace.board'], P::DashboardView, null],
+            ['sales.index', 'Sales overview', ['sales.*', 'workspace.sales'], P::DashboardView, null],
         ],
-        // Your own business: everything here is driven by your invoices.
-        'Stock & money' => [
+        'Daily work' => [
             ['invoices.index', 'Invoices', ['invoices.*'], P::InvoicesView, null],
+            ['ledger.index', 'Accounts ledger', ['ledger.*'], P::LedgerView, null],
             ['tabs:inventory', 'Inventory', ['inventory.*', 'products.*'], null, null],
-            ['ledger.index', 'Ledger', ['ledger.*'], P::LedgerView, null],
-            ['reports.show', 'Reports', ['reports.*'], P::DashboardView, null],
-            ['payroll.index', 'MR payroll', ['payroll.*'], P::PayrollView, null],
+            ['customers.index', 'Customers', ['customers.*'], P::CustomersView, null],
         ],
-        // The distributors' customer-wise files, kept separate: statistics only, never stock, ledger or pay.
-        'Distributor data' => [
-            ['imports.index', 'Customer-wise uploads', ['imports.*'], P::ImportsView, 'pending'],
-            ['customers.index', 'Distributor customers', ['customers.*'], P::CustomersView, null],
+        'Month end' => [
+            ['imports.index', 'Distributor files', ['imports.*'], P::ImportsView, 'pending'],
+            ['reports.show', 'Reports', ['reports.*'], P::DashboardView, null],
+            ['payroll.index', 'Rep payroll', ['payroll.*'], P::PayrollView, null],
+            ['workspace.close', 'Closing checklist', ['workspace.close'], P::DashboardView, null],
         ],
         'Setup' => [
             ['tabs:distributors', 'Distributors', ['distributors.*', 'aliases.*'], null, null],

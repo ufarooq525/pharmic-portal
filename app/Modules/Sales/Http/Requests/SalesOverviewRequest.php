@@ -22,7 +22,7 @@ class SalesOverviewRequest extends FormRequest
     public function filters(): array
     {
         return [
-            'distributor' => $this->integer('distributor') ?: null,
+            'distributor' => $this->query('view') === 'direct' ? null : ($this->integer('distributor') ?: null),
             'product' => $this->integer('product') ?: null,
             'rep' => $this->integer('rep') ?: null,
             'scope' => $this->visibleDistributorIds(),

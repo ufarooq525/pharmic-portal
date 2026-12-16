@@ -6,6 +6,7 @@ use App\Modules\Catalog\Repositories\ProductRepository;
 use App\Modules\Distribution\Repositories\DistributorRepository;
 use App\Modules\Distribution\Repositories\MedicalRepRepository;
 use App\Modules\Sales\Http\Requests\SalesOverviewRequest;
+use App\Modules\Sales\Repositories\DashboardRepository;
 use App\Modules\Sales\Repositories\SalesOverviewRepository;
 use App\Support\Http\CsvDownload;
 use App\Support\Paginate;
@@ -17,7 +18,7 @@ class SalesOverviewController
 {
     public function __construct(private readonly SalesOverviewRepository $overview) {}
 
-    public function index(SalesOverviewRequest $request, DistributorRepository $distributors, ProductRepository $products, MedicalRepRepository $reps): View
+    public function index(SalesOverviewRequest $request, DashboardRepository $dashboard, DistributorRepository $distributors, ProductRepository $products, MedicalRepRepository $reps): View
     {
         $view = $this->view($request->query('view'));
         $period = $request->period();
@@ -29,6 +30,7 @@ class SalesOverviewController
             'views' => SalesOverviewRepository::VIEWS,
             'period' => $period,
             'filters' => $request->filters(),
+            'analytics' => $dashboard->for($period, $request->user()->visibleDistributorIds(), $request->filters()),
             'headline' => $this->overview->totals($period, $request->filters()),
             'distributors' => $distributors->visible($request->user()->visibleDistributorIds(), ['id', 'name']),
             'products' => $products->all(['id', 'name'], orderBy: 'name'),

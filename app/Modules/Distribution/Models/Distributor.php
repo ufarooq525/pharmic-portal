@@ -22,7 +22,7 @@ class Distributor extends Model
 
     protected function casts(): array
     {
-        return ['opening_balance' => 'float', 'layout' => ReportLayout::class, 'bonus_source' => BonusSource::class, 'is_direct' => 'boolean'];
+        return ['ledger_categories' => 'array', 'ledger_active' => 'boolean', 'opening_balance' => 'float', 'layout' => ReportLayout::class, 'bonus_source' => BonusSource::class, 'is_direct' => 'boolean'];
     }
 
     /** Distributors that send a monthly file: everyone but the built-in "Direct sales" account. */

@@ -119,8 +119,12 @@
     "file": "assets/roboto-mono-vietnamese-500-normal-Cq-quQMu.woff2",
     "src": "node_modules/@fontsource/roboto-mono/files/roboto-mono-vietnamese-500-normal.woff2"
   },
+  "public/images/lotvia-valley.svg": {
+    "file": "assets/lotvia-valley-qwa9taGv.svg",
+    "src": "public/images/lotvia-valley.svg"
+  },
   "resources/css/app.css": {
-    "file": "assets/app-Cr3swCv_.css",
+    "file": "assets/app-DPotxBe9.css",
     "name": "app",
     "names": [
       "app.css"
@@ -157,11 +161,12 @@
       "assets/roboto-mono-latin-ext-500-normal-Db3ge6Oe.woff2",
       "assets/roboto-mono-latin-ext-500-normal-B1IjfbhL.woff",
       "assets/roboto-mono-latin-500-normal-pxIOXZmA.woff2",
-      "assets/roboto-mono-latin-500-normal-D6j6AMzd.woff"
+      "assets/roboto-mono-latin-500-normal-D6j6AMzd.woff",
+      "assets/lotvia-valley-qwa9taGv.svg"
     ]
   },
   "resources/js/app.js": {
-    "file": "assets/app-DG5qLhtp.js",
+    "file": "assets/app-DYbp2eBu.js",
     "name": "app",
     "src": "resources/js/app.js",
     "isEntry": true,

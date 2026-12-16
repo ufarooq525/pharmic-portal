@@ -1,6 +1,9 @@
 @php
     $sum = fn ($k) => $rows->sum($k);
-    $stockPage = \App\Support\Paginate::collection($rows, 50, 'stock_page');
+    $short = $rows->where('level', '!=', 'ok');
+    $needsStock = request()->boolean('reorder');
+    $shown = $needsStock ? $short : $rows;
+    $stockPage = \App\Support\Paginate::collection($shown, 50, 'stock_page');
     $q = ['period' => $period->format('Y-m')];
     $levels = ['out' => ['Out of stock', 'bad'], 'low' => ['Reorder', 'warn'], 'ok' => ['OK', 'ok']];
 @endphp
@@ -14,13 +17,18 @@
         <x-kpi label="Need reordering" :value="fmt_num($rows->where('level', '!=', 'ok')->count())" note="under 1.5 months of cover" />
     </div>
 
-    <section class="card flex flex-col gap-4" aria-labelledby="inv-h">
+    <section class="card stock-overview gap-4" aria-labelledby="inv-h">
         <div class="flex flex-wrap items-center justify-between gap-3">
             <h2 id="inv-h" class="card-title card-title-icon"><span class="card-icon" style="--tone: var(--sky-c5)"><x-icon name="warehouse" /></span>Stock by product</h2>
             @if ($canReceive || $canEditRates)
                 <a href="{{ request()->fullUrlWithQuery(['edit' => $editRows ? null : 1]) }}" class="btn btn-sm">{{ $editRows ? 'Done' : 'Correct starting stock' }}</a>
             @endif
         </div>
+        <nav class="tabs self-start" aria-label="Stock levels">
+            @foreach ([0 => 'All products', 1 => 'Low or out of stock'] as $key => $label)
+                <a class="tab" href="{{ request()->fullUrlWithQuery(['reorder' => $key, 'stock_page' => null]) }}" @if ($needsStock === (bool) $key) aria-current="page" @endif>{{ $label }} ({{ $key ? $short->count() : $rows->count() }})</a>
+            @endforeach
+        </nav>
         @if ($editRows)
             <p class="m-0 text-[13px] text-muted">
                 Correct a row and press its Save.
@@ -28,7 +36,7 @@
             </p>
         @endif
         <div class="table-wrap">
-            <table class="data">
+            <table class="data" data-cards="1 5 8 9">
                 <thead>
                 <tr>
                     <th scope="col">Product</th><th scope="col" class="r">{{ $editRows && $canReceive ? 'Starting stock' : 'Opening' }}</th>
@@ -99,50 +107,46 @@
             <form method="post" action="{{ route('inventory.receipts.store') }}" enctype="multipart/form-data" class="flex flex-col gap-4">
                 @csrf
                 <div class="grid gap-4 sm:grid-cols-[repeat(auto-fit,minmax(170px,1fr))]">
-                    <div class="flex flex-col gap-1.5">
-                        <label for="r-date" class="label">Date received</label>
-                        <input id="r-date" name="received_on" type="date" required max="{{ now()->toDateString() }}" value="{{ old('received_on', \App\Support\Period::defaultDay($period)) }}" data-working-month="{{ $period->format('Y-m') }}" class="field">
-                    </div>
-                    <div class="flex flex-col gap-1.5">
-                        <label for="r-ref" class="label">Invoice / GRN no.</label>
-                        <input id="r-ref" name="reference" maxlength="100" value="{{ old('reference') }}" class="field">
-                    </div>
-                    <div class="flex flex-col gap-1.5">
-                        <label for="r-sup" class="label">Supplier</label>
-                        <input id="r-sup" name="supplier" maxlength="150" value="{{ old('supplier') }}" class="field">
-                    </div>
-                    <div class="flex flex-col gap-1.5">
-                        <label for="r-note" class="label">Note</label>
-                        <input id="r-note" name="note" maxlength="255" value="{{ old('note') }}" class="field">
-                    </div>
+                    <x-transaction-date id="r-date" name="received_on" label="Date received" :period="$period" />
                 </div>
-
-                <div class="flex flex-wrap items-center gap-3 rounded-[14px] bg-sunk px-3.5 py-3">
+                <details class="fold" @if (old('supplier') || old('reference') || old('note')) open @endif>
+                    <summary>Supplier, delivery number or note (optional)</summary>
+                    <div class="grid gap-3 sm:grid-cols-2">
+                        <div class="flex flex-col gap-1.5">
+                            <label for="r-ref" class="label">Invoice or delivery number</label>
+                            <input id="r-ref" name="reference" maxlength="100" value="{{ old('reference') }}" class="field">
+                        </div>
+                        <div class="flex flex-col gap-1.5">
+                            <label for="r-sup" class="label">Supplier</label>
+                            <input id="r-sup" name="supplier" maxlength="150" value="{{ old('supplier') }}" class="field">
+                        </div>
+                        <div class="flex flex-col gap-1.5">
+                            <label for="r-note" class="label">Note</label>
+                            <input id="r-note" name="note" maxlength="255" value="{{ old('note') }}" class="field">
+                        </div>
+                    </div>
+                </details>
+                <div class="flex flex-wrap gap-4 font-bold" data-receipt-mode>
+                    <label><input type="radio" name="entry" value="manual" checked> Enter products</label>
+                    <label><input type="radio" name="entry" value="csv"> Upload CSV</label>
+                </div>
+                <fieldset data-receipt-file class="m-0 flex min-w-0 flex-wrap items-center gap-3 rounded-2xl border-0 bg-sunk p-3">
                     <label for="r-file" class="font-bold">Upload a stock file (CSV)</label>
                     <input id="r-file" name="file" type="file" accept=".csv,text/csv" class="text-[13px] file:mr-3 file:rounded-[10px] file:border-0 file:bg-seg file:px-3 file:py-2 file:font-bold file:text-ink">
                     <a href="{{ route('inventory.receipts.template') }}" class="text-[13px]">Download the template</a>
-                    <span class="w-full text-[13px] text-muted">Columns: product (code or name), units, unit_cost. Save an Excel sheet as CSV to upload it. If a file is chosen, the rows below are ignored.</span>
-                </div>
-
-                <fieldset class="m-0 flex flex-col gap-2 border-0 p-0">
-                    <legend class="mb-2 font-bold">Or enter by hand</legend>
-                    @for ($i = 0; $i < 5; $i++)
-                        <div class="grid gap-2 sm:grid-cols-[minmax(200px,2fr)_130px_190px]">
-                            <label for="l{{ $i }}-p" class="sr-only">Product {{ $i + 1 }}</label>
-                            <select id="l{{ $i }}-p" name="lines[{{ $i }}][product_id]" class="field">
-                                <option value="">Product…</option>
-                                @foreach ($products as $p)
-                                    <option value="{{ $p->id }}" @selected(old("lines.$i.product_id", $i === 0 ? request()->integer('product') : null) == $p->id)>{{ $p->name }}</option>
-                                @endforeach
-                            </select>
-                            <label for="l{{ $i }}-u" class="sr-only">Units {{ $i + 1 }}</label>
-                            <input id="l{{ $i }}-u" name="lines[{{ $i }}][units]" type="number" min="1" step="1" placeholder="Units" value="{{ old("lines.$i.units") }}" class="field num">
-                            <label for="l{{ $i }}-c" class="sr-only">Unit cost {{ $i + 1 }}</label>
-                            <input id="l{{ $i }}-c" name="lines[{{ $i }}][unit_cost]" type="number" min="0" step="0.01" placeholder="Unit cost (optional)" value="{{ old("lines.$i.unit_cost") }}" class="field num">
-                        </div>
-                    @endfor
+                    <span class="w-full text-[12px] text-muted">Columns: product (code or name), units, unit_cost. Save an Excel sheet as CSV to upload it. Only the uploaded file will be used.</span>
                 </fieldset>
-                <div><button class="btn btn-primary" data-busy-label="Posting…">Post to stock</button></div>
+                <fieldset data-receipt-lines class="m-0 flex min-w-0 flex-col gap-2 border-0 p-0">
+                    <legend class="mb-2 font-bold">Products delivered</legend>
+                    <div data-stock-rows class="grid gap-3">
+                        @foreach (array_values(old('lines') ?: [[]]) as $i => $line)
+                            @include('sales::_receipt-line')
+                        @endforeach
+                    </div>
+                    <template data-stock-template>@include('sales::_receipt-line', ['i' => '__i__', 'line' => []])</template>
+                    <button class="btn btn-sm self-start" type="button" data-add-row="[data-stock-rows]" data-template="[data-stock-template]">+ Add another product</button>
+                </fieldset>
+                <div><button class="btn btn-primary" data-busy-label="Posting…">Save delivery</button></div>
             </form>
         </section>
     @endif

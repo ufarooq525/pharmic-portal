@@ -3,8 +3,8 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Sign in · Pharmic LH</title>
-    <meta name="description" content="Sign in to the Pharmic LH distribution portal.">
+    <title>Sign in · {{ config('pharmic.brand') }}</title>
+    <meta name="description" content="Sign in to the {{ config('pharmic.brand') }} distribution portal.">
     <meta name="robots" content="noindex, nofollow, noarchive">
     <meta name="color-scheme" content="light dark">
     <link rel="icon" href="{{ asset('favicon.svg') }}" type="image/svg+xml">
@@ -22,25 +22,17 @@
 <body class="min-h-screen">
 <div class="grid min-h-screen content-start lg:content-stretch lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)]">
     {{-- Brand panel in the dashboard's dark style --}}
-    <aside class="login-hero" aria-label="About Pharmic LH">
+    <aside class="login-hero" aria-label="About {{ config('pharmic.brand') }}">
         <span class="hero-glow" aria-hidden="true"></span>
         <span class="login-hero-glow" aria-hidden="true"></span>
         <div class="relative flex items-center gap-3">
-            <span class="flex h-14 items-center rounded-2xl bg-white px-3 py-2"><img src="{{ \App\Support\Company::get()->markUrl() }}" alt="{{ \App\Support\Company::get()->name }}" class="max-h-full w-auto max-w-[170px] object-contain"></span>
-            <span class="text-[13px] font-semibold text-[#9fb0d6]">Distribution portal</span>
+            <x-brand />
         </div>
 
         <div class="relative flex flex-col gap-5 max-lg:hidden">
-            <span class="hero-eyebrow self-start"><x-icon name="checklist" :size="14" /> Month end, in one place</span>
-            <p class="m-0 max-w-[24ch] text-[38px] font-extrabold leading-[1.1] tracking-[-0.03em]">From distributor files to payslips.</p>
-            <ul class="m-0 flex list-none flex-col gap-3.5 p-0">
-                @foreach ([['upload', 'Upload each distributor’s file', 'Totals are checked before anything is posted.'], ['cash', 'Stock, invoices and ledger', 'Every confirmed sale flows through on its own.'], ['wallet', 'MR payroll', 'Incentives worked out from confirmed sales.']] as [$icon, $title, $text])
-                    <li class="flex items-start gap-3">
-                        <span class="login-feature-icon"><x-icon :name="$icon" /></span>
-                        <span class="flex flex-col"><b class="font-bold">{{ $title }}</b><span class="hero-sub text-[13.5px]">{{ $text }}</span></span>
-                    </li>
-                @endforeach
-            </ul>
+            <span class="hero-eyebrow self-start"><x-icon name="checklist" :size="14" /> Pharmaceutical distribution</span>
+            <p class="login-title">From the warehouse to the pharmacy.</p>
+            <img class="login-landscape" src="{{ asset('images/lotvia-valley.svg') }}" alt="" width="650" height="300">
         </div>
 
         <div class="relative flex flex-col gap-2 max-lg:hidden" aria-hidden="true">
@@ -54,8 +46,9 @@
     <main class="flex items-center justify-center px-4 py-10 sm:px-8">
         <div class="card flex w-full max-w-[420px] flex-col gap-5 p-7 sm:p-8">
             <div class="flex flex-col gap-1">
+                <img class="mb-3 h-12 max-w-48 rounded-xl bg-white p-2 object-contain" src="{{ \App\Support\Company::get()->markUrl() }}" alt="{{ \App\Support\Company::get()->name }}">
                 <h1 class="m-0 text-[26px] font-extrabold tracking-[-0.025em]">Welcome back</h1>
-                <p class="m-0 text-[14px] text-muted">Sign in to continue to the portal.</p>
+                <p class="m-0 text-[14px] text-muted">Sign in to {{ config('pharmic.brand') }}.</p>
             </div>
 
             {{-- Email and password errors sit under their fields; anything else still gets the summary box. --}}
