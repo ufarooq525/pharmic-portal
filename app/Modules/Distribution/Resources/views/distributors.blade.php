@@ -40,9 +40,12 @@
                             <span class="text-muted">{{ $current->city }}{{ $current->phone ? ' · '.$current->phone : '' }} · {{ $current->customers_count }} customers · {{ $current->imports_count }} {{ str('file')->plural($current->imports_count) }} imported</span>
                         </div>
                         @if ($lastImport)
-                            <a href="{{ route('imports.show', $lastImport->id) }}" class="chip chip-{{ $lastImport->status->tone() }} text-[13px]">
-                                Last file: {{ \Carbon\CarbonImmutable::parse($lastImport->period)->format('M Y') }} · {{ $lastImport->status->label() }}
-                            </a>
+                            <div class="flex flex-col items-start gap-1">
+                                <a href="{{ route('imports.show', $lastImport->id) }}" class="chip chip-{{ $lastImport->status->tone() }} text-[13px]">
+                                    Last file: {{ \Carbon\CarbonImmutable::parse($lastImport->period)->format('M Y') }} · {{ $lastImport->status->label() }}
+                                </a>
+                                <span class="text-[13px] text-muted">Uploaded {{ fmt_timestamp($lastImport->created_at) }}</span>
+                            </div>
                         @endif
                     </div>
 

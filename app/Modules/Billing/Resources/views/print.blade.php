@@ -24,7 +24,8 @@
         <x-letterhead>
             <span class="label">{{ $invoice->kind->label() }}{{ $invoice->status === \App\Modules\Billing\Enums\InvoiceStatus::Cancelled ? ' · Cancelled' : '' }}</span>
             <span class="num text-[22px] font-extrabold">{{ $invoice->number }}</span>
-            <span>Date {{ ($invoice->issued_on ?? $invoice->issued_at)?->format('d-m-Y') }}</span>
+            <span>{{ $invoice->kind->label() }} date {{ ($invoice->issued_on ?? $invoice->issued_at)?->format('d-m-Y') }}</span>
+            <span class="text-muted">Created {{ fmt_timestamp($invoice->created_at) }}</span>
         </x-letterhead>
         <dl class="m-0 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1">
             @if ($isTransfer)

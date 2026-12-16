@@ -40,7 +40,7 @@
                 <div class="flex flex-col">
                     <span class="label">{{ $issued->kind->label() }} issued</span>
                     <h2 id="issued-h" class="m-0 num text-[22px] font-extrabold">{{ $issued->number }}</h2>
-                    <span class="text-muted">{{ $issued->billTo() }} · {{ $issued->issued_on->format('j M Y') }} · {{ fmt_rs($issued->total) }}</span>
+                    <span class="text-muted">{{ $issued->billTo() }} · {{ $issued->issued_on->format('j M Y') }} · {{ fmt_rs($issued->total) }} · Created {{ fmt_timestamp($issued->created_at) }}</span>
                 </div>
                 <div class="flex flex-wrap gap-2">
                     <a href="{{ route('invoices.print', $issued) }}" target="_blank" rel="noopener" class="btn btn-primary"><x-icon name="printer" :size="16" /> Print</a>
@@ -98,7 +98,7 @@
                 @forelse ($month as $inv)
                     <a class="bill-row" data-bill-row href="#document-{{ $inv->id }}" aria-controls="document-{{ $inv->id }}" @if ($loop->first) aria-current="true" @endif>
                         <span class="bill-avatar">{{ mb_strtoupper(mb_substr($inv->billTo(), 0, 1)) }}</span>
-                        <span class="bill-name"><b>{{ $inv->billTo() }}</b><small>{{ $inv->number }} · {{ $inv->issued_on?->format('j M') }}</small></span>
+                        <span class="bill-name"><b>{{ $inv->billTo() }}</b><small>{{ $inv->number }} · {{ $inv->issued_on?->format('d-m-Y') }}</small><small>Created {{ fmt_timestamp($inv->created_at) }}</small></span>
                         @if (! $inv->isTransferOut() && ! $inv->medical_rep_id && $inv->kind === InvoiceKind::Invoice)<x-chip tone="warn">No MR</x-chip>@endif
                         <strong>{{ fmt_rs($inv->total) }}</strong>
                         <x-chip :tone="$inv->status === InvoiceStatus::Cancelled ? 'mute' : $inv->kind->tone()">{{ $inv->status === InvoiceStatus::Cancelled ? 'Cancelled' : ($inv->kind === InvoiceKind::Invoice ? 'Issued' : $inv->kind->label()) }}</x-chip>
@@ -119,7 +119,7 @@
                     <x-chip :tone="$inv->status->tone()">{{ $inv->status->label() }}</x-chip>
                 </div>
                 <h2 class="num text-2xl font-bold">{{ $inv->number }}</h2>
-                <p class="text-sm text-muted">{{ \App\Support\Company::get()->name }} · {{ $inv->issued_on?->format('j F Y') }}</p>
+                <p class="text-sm text-muted">{{ \App\Support\Company::get()->name }} · {{ $inv->kind->label() }} date {{ $inv->issued_on?->format('d-m-Y') }}<br>Created {{ fmt_timestamp($inv->created_at) }}</p>
                 <div class="border-t border-line pt-4"><b>{{ $inv->billTo() }}</b>
                     @unless ($inv->isTransferOut())
                     <small class="block text-muted">{{ $inv->customer && $inv->distributor?->is_direct ? 'Direct customer' : 'Distributor' }} · {{ $inv->medicalRep?->name ?? 'No medical rep' }}</small>

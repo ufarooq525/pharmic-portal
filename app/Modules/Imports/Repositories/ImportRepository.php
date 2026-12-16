@@ -23,8 +23,8 @@ class ImportRepository extends Repository
 
     public function latestFor(int $distributorId): ?Import
     {
-        return $this->query()->where('distributor_id', $distributorId)->latest('period')
-            ->first(['id', 'period', 'status', 'layout', 'distributor_in_file', 'original_name']);
+        return $this->query()->where('distributor_id', $distributorId)->latest('period')->latest('id')
+            ->first(['id', 'period', 'status', 'layout', 'distributor_in_file', 'original_name', 'created_at']);
     }
 
     /** Distributors whose file for the month is not confirmed yet (the badge in the sidebar). */

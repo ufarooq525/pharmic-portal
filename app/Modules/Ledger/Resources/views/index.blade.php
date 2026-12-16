@@ -21,6 +21,7 @@
                 · {{ $profile->ledger_active ? 'Active' : 'Inactive' }}
                 @if ($location) · {{ $location }} @endif
                 @if ($profile->phone) · {{ $profile->phone }} @endif
+                · Account created {{ fmt_timestamp($profile->created_at) }}
             </p>
             @if ($due != $s['closing'])
                 <p><b>Today · {{ fmt_rs(abs($due), 2) }} {{ $due < 0 ? 'paid in advance' : ($due == 0 ? 'settled' : 'outstanding') }}</b></p>
@@ -130,6 +131,7 @@
                                 @else
                                     <span class="font-semibold">{{ $r['number'] }}</span>
                                 @endif
+                                <span class="block text-[12px] text-muted">Created {{ fmt_timestamp($r['created_at']) }}</span>
                                 @if ($r['detail'])
                                     {{-- Compact: the first part (units, or the payment's method); the rest under "Show details". Print shows all. --}}
                                     @php([$head, $rest] = array_pad(explode(' · ', $r['detail'], 2), 2, null))

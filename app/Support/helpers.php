@@ -90,3 +90,11 @@ function imported_name(string $name): string
 {
     return mb_strtoupper($name) === $name ? mb_convert_case($name, MB_CASE_TITLE, 'UTF-8') : $name;
 }
+
+if (! function_exists('fmt_timestamp')) {
+    /** Stored record time in the portal timezone. Legacy rows may have no timestamp. */
+    function fmt_timestamp(DateTimeInterface|string|null $value): string
+    {
+        return $value ? \Carbon\CarbonImmutable::parse($value)->setTimezone(config('app.timezone'))->format('d-m-Y g:i A') : '—';
+    }
+}

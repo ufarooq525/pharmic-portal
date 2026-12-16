@@ -93,6 +93,7 @@ class LedgerRepository
             ->orderBy('id')->with(['creditNoteFor:id,number', 'medicalRep:id,name'])->withCount('lines')->get()
             ->map(fn (Invoice $i) => [
                 'date' => CarbonImmutable::parse($i->issued_on),
+                'created_at' => $i->created_at,
                 'kind' => 'invoice',
                 'entry' => $i->kind->value,
                 'type' => match ($i->kind) {
@@ -121,6 +122,7 @@ class LedgerRepository
         $payments = $account->payments(Payment::query())->where('paid_on', '>=', $from)->where('paid_on', '<', $next)->orderBy('id')->get()
             ->map(fn (Payment $p) => [
                 'date' => CarbonImmutable::parse($p->paid_on),
+                'created_at' => $p->created_at,
                 'kind' => 'payment',
                 'entry' => $p->type->value,
                 'type' => $p->type->label(),

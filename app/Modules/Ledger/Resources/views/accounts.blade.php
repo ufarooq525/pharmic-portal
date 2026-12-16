@@ -71,7 +71,7 @@
                             $kind = $row->client_id ? 'Direct customer' : 'Distributor';
                         @endphp
                         <tr>
-                            <td><a class="book-name" data-row-target href="{{ $url }}">{{ $row->name }}</a></td>
+                            <td><a class="book-name" data-row-target href="{{ $url }}">{{ $row->name }}</a><small class="text-muted">Created {{ fmt_timestamp($row->created_at) }}</small></td>
                             <td>{{ $row->code ?: $row->key }}</td>
                             <td>{{ $kind }}@if ($row->categories)<small>{{ implode(' · ', $row->categories) }}</small>@endif</td>
                             <td>{{ $row->phone ?: '—' }}</td><td>{{ $row->city ?: '—' }}</td>

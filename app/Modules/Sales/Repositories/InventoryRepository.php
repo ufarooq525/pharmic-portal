@@ -37,11 +37,12 @@ class InventoryRepository
             ->where('m.product_id', $productId)->where('m.type', '!=', 'opening')
             ->whereBetween('m.moved_on', [$start, $end])
             ->orderBy('m.moved_on')->orderBy('m.id')
-            ->get(['m.id', 'm.moved_on', 'm.type', 'm.units', 'm.note', 'm.import_id', 'd.name as distributor'])
+            ->get(['m.id', 'm.moved_on', 'm.created_at', 'm.type', 'm.units', 'm.note', 'm.import_id', 'd.name as distributor'])
             // One distributor file's sales on a day are one line, not one per customer.
             ->groupBy(fn ($m) => $m->import_id ? $m->moved_on.'|'.$m->type.'|'.$m->import_id : 'm'.$m->id)
             ->map(fn ($group) => (object) [
                 'moved_on' => $group->first()->moved_on,
+                'created_at' => $group->min('created_at'),
                 'type' => $group->first()->type,
                 'units' => $group->sum(fn ($m) => (float) $m->units),
                 'note' => $group->count() > 1 ? $group->count().' customer lines' : $group->first()->note,
@@ -53,6 +54,7 @@ class InventoryRepository
 
                 return [
                     'date' => CarbonImmutable::parse($m->moved_on),
+                    'created_at' => $m->created_at,
                     'type' => \App\Modules\Sales\Enums\StockMovementType::tryFrom($m->type),
                     'units' => (float) $m->units,
                     'detail' => collect([$m->distributor, $m->note])->filter()->join(' · '),

@@ -85,22 +85,22 @@ class LedgerPageController
 
         $drcr = fn (float $v) => $v < 0 ? 'Cr' : 'Dr';
         $rows = array_merge(
-            [[$range->from->format('d-m-Y'), '', 'Opening balance', '', '', abs($s['opening']), $drcr($s['opening'])]],
-            array_map(fn ($r) => [$r['date']->format('d-m-Y'), $r['type'], trim($r['number'].' / '.$r['detail'], ' /'), $r['debit'] ?: '', $r['credit'] ?: '', abs($r['balance']), $drcr($r['balance'])], $s['rows']),
-            [['', '', $entry ? 'Full period total (all types)' : 'Total', $s['debit'], $s['credit'], abs($s['closing']), $drcr($s['closing'])]],
+            [[$range->from->format('d-m-Y'), '', 'Opening balance', '', '', abs($s['opening']), $drcr($s['opening']), '']],
+            array_map(fn ($r) => [$r['date']->format('d-m-Y'), $r['type'], trim($r['number'].' / '.$r['detail'], ' /'), $r['debit'] ?: '', $r['credit'] ?: '', abs($r['balance']), $drcr($r['balance']), fmt_timestamp($r['created_at'])], $s['rows']),
+            [['', '', $entry ? 'Full period total (all types)' : 'Total', $s['debit'], $s['credit'], abs($s['closing']), $drcr($s['closing']), '']],
         );
 
-        return CsvDownload::make(str($account->name())->slug().'-ledger-'.$range->slug().'.csv', ['Date', 'Type', 'Narration', 'Debit', 'Credit', 'Balance', 'Dr/Cr'], $rows);
+        return CsvDownload::make(str($account->name())->slug().'-ledger-'.$range->slug().'.csv', ['Date', 'Type', 'Narration', 'Debit', 'Credit', 'Balance', 'Dr/Cr', 'Created'], $rows);
     }
 
     public function exportBalances(Request $request): StreamedResponse
     {
         $period = Period::fromRequest($request);
-        $rows = array_map(fn ($r) => [$r['account']->name(), $r['account']->sub(), $r['opening'], $r['invoiced'], $r['due'], $r['received'], $r['balance']],
+        $rows = array_map(fn ($r) => [$r['account']->name(), $r['account']->sub(), $r['opening'], $r['invoiced'], $r['due'], $r['received'], $r['balance'], fmt_timestamp(($r['account']->customer ?? $r['account']->distributor)->created_at)],
             $this->ledger->month($period, $request->user()->visibleDistributorIds()));
 
         return CsvDownload::make('balances-'.$period->format('Y-m').'.csv',
-            ['Account', 'City / area', 'Opening', 'Invoiced '.$period->format('M Y').' (less returns)', 'Total due', 'Received '.$period->format('M Y'), 'Balance at '.$period->endOfMonth()->format('j M Y')], $rows);
+            ['Account', 'City / area', 'Opening', 'Invoiced '.$period->format('M Y').' (less returns)', 'Total due', 'Received '.$period->format('M Y'), 'Balance at '.$period->endOfMonth()->format('j M Y'), 'Account created'], $rows);
     }
 
     /** The one Period control on the statement; "Custom" shows the From and To dates. */
