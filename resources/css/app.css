@@ -13,22 +13,24 @@
 
 /* Shared portal palette. Theme selection runs before first paint. */
 :root {
-    --sky-bg: #f4f6fa;
+    --sky-bg: #f0f6f7;
     --sky-surface: #ffffff;
     --sky-ink: #182a42;
     --sky-muted: #566980;
     --sky-nav: #324964;
-    --sky-line: #dfe6ef;
-    --sky-line2: #bccadd;
+    --sky-line: #c8dbde;
+    --sky-line2: #bdd2d7;
     --sky-field-line: #7d8fa9; /* form field borders: 3:1 against every surface (WCAG 1.4.11) */
-    --sky-hair: #edf1f7;
-    --sky-head: #f0f4fa;
-    --sky-sunk: #f6f8fc;
-    --sky-seg: #e3eaf6;
-    --sky-soft: #e7efff;
-    --sky-softfg: #1e4ea6;
-    --sky-accent: #235bc4;
-    --sky-accent-text: #235bc4;
+    --sky-hair: #ddeae9;
+    --sky-head: #edf5f6;
+    --sky-sunk: #f4f9fa;
+    --sky-seg: #e3eeef;
+    --sky-soft: #dcf5f1;
+    --sky-softfg: #065950;
+    --sky-accent: #00736c;
+    --sky-action: linear-gradient(135deg, #087c75, #00605e);
+    --sky-raised: inset 0 1px 1px #ffffff40, 0 3px 8px #09204a24;
+    --sky-accent-text: #006963;
     --sky-bar: #182a42;
     --sky-go: #95f1cc;
     --sky-ok-bg: #e5f4ea;
@@ -41,9 +43,9 @@
     --sky-info-fg: #24518a;
     --sky-mute-bg: #eef0f3;
     --sky-mute-fg: #4a5468;
-    --sky-shadow: 0 0 0 1px var(--sky-line), 0 5px 16px rgb(11 56 48 / 0.04);
+    --sky-shadow: 0 0 0 1px var(--sky-line), 0 2px 3px #153e7910, 0 10px 24px -10px #17376a29, inset 0 1px #fff;
     /* Chart series, used in order (distributors, products). */
-    --sky-c1: #235bc4; --sky-c2: #128775; --sky-c3: #e8930c; --sky-c4: #7c5ce6; --sky-c5: #e2604f; --sky-c6: #1f9d61; --sky-c7: #64748b;
+    --sky-c1: #00736c; --sky-c2: #376ac4; --sky-c3: #e8930c; --sky-c4: #7c5ce6; --sky-c5: #e2604f; --sky-c6: #1f9d61; --sky-c7: #64748b;
     color-scheme: light;
 }
 
@@ -53,17 +55,17 @@
     --sky-ink: #e7effa;
     --sky-muted: #b0bfd1;
     --sky-nav: #cbd8eb;
-    --sky-line: #2a405a;
-    --sky-line2: #405976;
+    --sky-line: #344d69;
+    --sky-line2: #486281;
     --sky-field-line: #758fae;
     --sky-hair: #243850;
     --sky-head: #203551;
     --sky-sunk: #112036;
     --sky-seg: #243850;
-    --sky-soft: #213e64;
-    --sky-softfg: #bed7ff;
-    --sky-accent: #2e62c7;
-    --sky-accent-text: #9bbffc;
+    --sky-soft: #153f46;
+    --sky-softfg: #b9f4ec;
+    --sky-accent: #08776f;
+    --sky-accent-text: #71ded0;
     --sky-bar: #10243e;
     --sky-ok-bg: #143524;
     --sky-ok-fg: #7bd39a;
@@ -75,7 +77,7 @@
     --sky-info-fg: #adcaff;
     --sky-mute-bg: #252d40;
     --sky-mute-fg: #aab3c6;
-    --sky-shadow: 0 0 0 1px var(--sky-line);
+    --sky-shadow: 0 0 0 1px var(--sky-line), 0 2px 3px #02081355, 0 12px 26px -10px #0006, inset 0 1px #ffffff13;
     --sky-c1: #50d9bb; --sky-c2: #89aeff; --sky-c3: #f6b545; --sky-c4: #a993ff; --sky-c5: #ff8c7d; --sky-c6: #55d38f; --sky-c7: #9aa6bb;
     color-scheme: dark;
 }
@@ -118,7 +120,7 @@
     body { @apply bg-bg font-sans text-[14px] leading-[1.45] text-ink antialiased; }
     h1, h2, h3 { text-wrap: balance; }
     a { color: var(--sky-accent-text); }
-    :focus-visible { outline: 2px solid var(--sky-accent); outline-offset: 2px; }
+    :focus-visible { outline: 2px solid var(--sky-accent-text); outline-offset: 2px; }
     :root { --ease-out: cubic-bezier(0.22, 1, 0.36, 1); }
     /* Tailwind 4 leaves buttons on the arrow cursor; everything clickable gets the hand. */
     button:not(:disabled), [role='button'], summary, select, label:has(> input[type='checkbox'], > input[type='radio']),
@@ -163,7 +165,7 @@
     }
 
     /* Cards and headings */
-    .card { @apply flex min-w-0 flex-col gap-3.5 rounded-[16px] bg-surface p-5; box-shadow: var(--sky-shadow); }
+    .card { @apply flex min-w-0 flex-col gap-3.5 rounded-[20px] bg-surface p-5; box-shadow: var(--sky-shadow); }
     .card-title { @apply m-0 text-[18px] font-extrabold tracking-[-0.01em]; }
     .page-title { @apply m-0 text-[30px] font-extrabold tracking-[-0.025em]; }
     .num { @apply font-mono; font-variant-numeric: tabular-nums; }
@@ -206,7 +208,12 @@
     .btn { @apply inline-flex min-h-11 select-none items-center justify-center gap-2 rounded-xl border border-line2 bg-surface px-3.5 py-2 font-bold text-ink no-underline hover:border-muted disabled:cursor-not-allowed disabled:opacity-50 aria-disabled:cursor-not-allowed aria-disabled:opacity-50;
         transition: color .15s, background-color .15s, border-color .15s, opacity .15s, transform .1s var(--ease-out); }
     .btn:active:not(:disabled, [aria-disabled='true']) { transform: translateY(1px) scale(0.985); }
-    .btn-primary { @apply border-accent bg-accent font-extrabold text-white hover:opacity-90; }
+    .btn-primary { @apply border-accent bg-accent font-extrabold text-white; }
+    .btn-primary, .tab[aria-current='page'] {
+        background-image: var(--sky-action);
+        box-shadow: var(--sky-raised);
+    }
+    .btn-primary:hover { background-image: none; background-color: #005652; }
     .btn-sm { @apply min-h-9 rounded-[10px] px-3 py-1.5 text-[13px]; }
     .btn-go { @apply border-transparent bg-go font-extrabold text-[#082e27] hover:opacity-90; }
     .btn-danger { @apply border-transparent bg-bad font-extrabold text-surface hover:opacity-90; }
@@ -214,7 +221,7 @@
     .btn-destructive { @apply border-transparent bg-bad-soft text-bad hover:bg-bad hover:text-surface; }
     .action-apart { @apply ml-2 inline-flex items-center gap-2 border-l border-hair pl-2.5; }
     .field { @apply min-h-11 w-full rounded-xl border border-field-line bg-surface px-3 py-2 text-ink placeholder:text-muted; transition: border-color .15s, box-shadow .15s; }
-    .field:focus { border-color: var(--sky-accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--sky-accent) 18%, transparent); }
+    .field:focus { border-color: var(--sky-accent-text); box-shadow: 0 0 0 3px color-mix(in srgb, var(--sky-accent) 18%, transparent); }
     .field[aria-invalid='true'] { border-color: var(--sky-bad-fg); }
     .label { @apply text-[13px] font-bold text-muted; }
 
@@ -268,7 +275,7 @@
     /* Rows with a main link open it on click (resources/js/app.js) */
     .data tbody tr:has([data-row-target]) { cursor: pointer; }
     /* The row's name reads as the link it is: accent and underline on hover */
-    .data tbody tr:has([data-row-target]):hover .row-name { color: var(--sky-accent); text-decoration: underline; text-underline-offset: 3px; }
+    .data tbody tr:has([data-row-target]):hover .row-name { color: var(--sky-accent-text); text-decoration: underline; text-underline-offset: 3px; }
     .data tbody tr:has([data-row-target]):hover > td { background: color-mix(in srgb, var(--sky-accent) 6%, var(--sky-sunk)); }
     /* Activity log: a day heading between entries, and long details folded to one line */
     .data tbody tr.day-row > th { @apply bg-transparent px-3.5 pt-4 pb-1.5 text-[12px] font-extrabold tracking-[0.04em] text-muted uppercase; border-radius: 0; }
@@ -292,7 +299,7 @@
     /* Segmented tabs */
     .tabs { @apply inline-flex max-w-full flex-wrap gap-1 self-start rounded-[14px] bg-seg p-1; }
     .tab { @apply rounded-[10px] px-3.5 py-[9px] font-bold text-nav no-underline transition-colors hover:text-ink; }
-    .tab[aria-current='page'] { @apply bg-surface text-ink; }
+    .tab[aria-current='page'] { @apply bg-accent text-white; }
     /* A tab that is also a job waiting (e.g. customers that need a rep): amber means "needs action". */
     .tab-attention:not([aria-current='page']) { @apply text-warn; }
     /* Ledger statement: compact rows on screen; full narration with "Show details", and always in print (M8) */
@@ -527,7 +534,7 @@
     content: ''; position: absolute; right: 0.85rem; top: 50%; width: 0.5rem; height: 0.5rem; margin-top: -0.35rem;
     border-right: 2px solid var(--sky-muted); border-bottom: 2px solid var(--sky-muted); transform: rotate(45deg); pointer-events: none;
 }
-.ts-wrapper.focus .ts-control, .ts-wrapper.dropdown-active .ts-control { border-color: var(--sky-accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--sky-accent) 18%, transparent); }
+.ts-wrapper.focus .ts-control, .ts-wrapper.dropdown-active .ts-control { border-color: var(--sky-accent-text); box-shadow: 0 0 0 3px color-mix(in srgb, var(--sky-accent) 18%, transparent); }
 .ts-wrapper .ts-control > .item { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .ts-wrapper .ts-control > input { flex: 1 1 auto; min-width: 0; width: 0 !important; border: 0; background: none; color: inherit; outline: none; padding: 0; }
 .ts-wrapper.has-items .ts-control > input { position: absolute; opacity: 0; }
