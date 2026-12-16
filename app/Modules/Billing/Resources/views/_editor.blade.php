@@ -19,7 +19,7 @@
 
             <div class="grid gap-4 sm:grid-cols-2">
                 <div class="flex min-w-0 flex-col gap-1.5" data-account-only @if ($isTransfer) hidden @endif>
-                    <label for="inv-account" class="label">Bill to</label>
+                    <label id="bill-to-label" for="inv-account" class="label">Bill to</label>
                     <select id="inv-account" name="account" required class="field" data-search @disabled($isTransfer)>
                         <option value="">Choose a distributor or direct customer…</option>
                         <optgroup label="Distributors">
@@ -48,7 +48,10 @@
                 </div>
                 <div class="flex flex-col gap-1.5">
                     <label for="inv-date" class="label">Date</label>
-                    <input id="inv-date" name="issued_on" type="date" required max="{{ now()->toDateString() }}" value="{{ old('issued_on', \App\Support\Period::defaultDay($period)) }}" data-working-month="{{ $period->format('Y-m') }}" class="field">
+                    <input id="inv-date" name="issued_on" type="date" required @unless ($period->isFuture()) max="{{ now()->toDateString() }}" @endunless value="{{ old('issued_on', now()->isSameMonth($period) ? today()->toDateString() : $period->endOfMonth()->toDateString()) }}" data-working-month="{{ $period->format('Y-m') }}" class="field">
+                    @if ($period->isFuture())
+                        <p class="text-sm text-warn">Future dates cannot be issued. Choose today or an earlier date.</p>
+                    @endif
                 </div>
                 <div class="flex flex-col gap-1.5">
                     <label for="inv-ref" class="label">Reference (optional)</label>

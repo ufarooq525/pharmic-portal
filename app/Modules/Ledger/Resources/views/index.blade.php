@@ -16,8 +16,8 @@
     $drcr = fn (float $v) => fmt_num(abs($v)).' '.($v < 0 ? 'Cr' : 'Dr');
     $tones = ['mute' => 'bg-sunk text-ink', 'warn' => 'bg-warn-soft text-warn', 'ok' => 'bg-ok-soft text-ok', 'info' => 'bg-soft text-softfg'];
 @endphp
-<x-layouts.app title="Ledger" description="Each distributor's and direct customer's account: invoices, return invoices, credit notes and payments.">
-    <x-page-header title="Ledger" sub="What each distributor and direct customer owes today: invoices (including both taxes) less return invoices, credit notes and payments. Check a distributor’s statement against theirs at month end." />
+<x-layouts.app title="Ledger & payments" description="Each distributor's and direct customer's account: invoices, return invoices, credit notes and payments.">
+    <x-page-header title="Ledger & payments" sub="What each distributor and direct customer owes today: invoices (including both taxes) less return invoices, credit notes and payments. Check a distributor’s statement against theirs at month end." />
 
     <div class="flex flex-wrap items-start gap-5">
         <nav aria-label="Accounts" class="no-print flex w-full max-w-[340px] flex-[1_1_300px] flex-col gap-1 rounded-[20px] bg-surface p-2.5 shadow-[var(--sky-shadow)]">
@@ -35,7 +35,7 @@
                    class="flex min-h-14 items-center justify-between gap-2.5 rounded-[14px] border-2 px-3 py-2.5 text-ink no-underline {{ $isCurrent ? 'border-accent bg-soft' : 'border-transparent hover:bg-sunk' }}">
                     <span class="flex min-w-0 flex-col"><b class="font-bold">{{ $d->name() }}</b><span class="text-[13px] text-muted">{{ $d->sub() }}{{ isset($lastPaid[$d->key()]) ? ' · paid '.\Carbon\Carbon::parse($lastPaid[$d->key()])->format('j M') : '' }}</span></span>
                     {{-- Neutral: owing is normal, not an alarm. Only an advance (we owe them) gets a colour. --}}
-                    <x-chip :tone="$due < 0 ? 'info' : 'mute'" class="num">{{ $due < 0 ? 'Advance ' : '' }}{{ fmt_num(abs($due)) }}</x-chip>
+                    <x-chip :tone="$due < 0 ? 'info' : 'mute'" class="num">{{ fmt_rs(abs($due)) }}{{ $due < 0 ? ' paid in advance' : '' }}</x-chip>
                 </a>
             @endforeach
             </div>
@@ -94,7 +94,7 @@
                     <x-kpi label="Opening balance" :value="$drcr($s['opening'])" :note="$openingNote" />
                     <x-kpi label="Sales (debit)" :value="fmt_rs($s['debit'])" note="incl. sales tax and WHT" />
                     <x-kpi label="Received (credit)" :value="fmt_rs($s['credit'])" :note="'paid '.fmt_num($s['paid']).' · claims '.fmt_num($s['claims']).' · returns '.fmt_num($s['returns'])" />
-                    <x-kpi :label="$closingLabel" :value="$drcr($s['closing'])" :note="$closingNote" />
+                    <x-kpi :label="$closingLabel" :value="fmt_rs(abs($s['closing']))" :note="$closingNote" />
                 </div>
 
                 <section class="card stmt-compact" aria-labelledby="stmt-h" data-stmt>
@@ -106,7 +106,7 @@
                         <table class="data stmt-table">
                             <thead>
                             <tr>
-                                <th scope="col">Date</th><th scope="col">Type</th><th scope="col">Narration</th><th scope="col" class="r">Debit</th><th scope="col" class="r">Credit</th><th scope="col" class="r">Balance</th>
+                                <th scope="col">Date</th><th scope="col">Type</th><th scope="col">Narration</th><th scope="col" class="r">Debit (Rs)</th><th scope="col" class="r">Credit (Rs)</th><th scope="col" class="r">Balance (Rs)</th>
                                 @if ($canRemove)<th scope="col" class="no-print"><span class="sr-only">Actions</span></th>@endif
                             </tr>
                             </thead>
@@ -152,6 +152,7 @@
                                 </tr>
                             @endforeach
                             </tbody>
+                            @if ($entries->isNotEmpty())
                             <tfoot>
                             <tr>
                                 <td></td><td></td><td class="stmt-narration">Total · {{ $closingLabel }}</td>
@@ -159,6 +160,7 @@
                                 @if ($canRemove)<td class="no-print"></td>@endif
                             </tr>
                             </tfoot>
+                            @endif
                         </table>
                     </div>
                     {{ $entries->links() }}
@@ -175,7 +177,7 @@
                             <input type="hidden" name="account" value="{{ $current->key() }}">
                             @php($due = $balances[$current->key()] ?? 0)
                             <p class="m-0 rounded-[12px] bg-sunk px-3.5 py-2.5 text-[13px] sm:col-span-full" data-balance="{{ $due }}">
-                                Balance due today <b class="num">Rs {{ $drcr($due) }}</b>
+                                <b class="num">{{ fmt_rs(abs($due)) }}</b> {{ $due < 0 ? 'paid in advance' : 'due today' }}
                                 <span class="block text-muted" data-after aria-live="polite"></span>
                             </p>
                             <div class="flex flex-col gap-1.5">

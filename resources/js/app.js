@@ -1148,13 +1148,6 @@ document.addEventListener('click', (event) => {
     target.focus();
 });
 
-document.addEventListener('input', (event) => {
-    const date = event.target;
-    if (date.matches('[data-working-month]')) {
-        date.nextElementSibling.hidden = !date.value || date.value.startsWith(date.dataset.workingMonth);
-    }
-});
-
 // Filter the account list locally, leaving the open statement unchanged until an account is chosen.
 document.addEventListener('input', (event) => {
     const input = event.target;
@@ -1443,3 +1436,17 @@ document.addEventListener('input', (event) => {
         row.querySelector('input[name$="[units]"]')?.removeAttribute('aria-invalid');
     }
 });
+
+// A native popover stays above the table's scrolling container.
+document.addEventListener('click', event => {
+    const toggle = event.target.closest('button[popovertarget]');
+    const menu = toggle?.popoverTargetElement;
+    if (menu?.matches('.row-menu')) {
+        const rect = toggle.getBoundingClientRect();
+        menu.style.left = Math.max(8, rect.right - 195) + 'px';
+        const below = window.innerHeight - rect.bottom > 180;
+        menu.style.top = below ? rect.bottom + 4 + 'px' : 'auto';
+        menu.style.bottom = below ? 'auto' : window.innerHeight - rect.top + 4 + 'px';
+    }
+    if (event.target.closest('a,button')) event.target.closest('.row-menu')?.hidePopover();
+}, true);

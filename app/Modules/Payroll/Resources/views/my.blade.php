@@ -19,7 +19,7 @@
                     <tbody>
                     @foreach ($customersPage = \App\Support\Paginate::collection($customers, 25) as $c)
                         <tr>
-                            <td><span class="block font-semibold">{{ $c->name }}</span><span class="text-[13px] text-muted">{{ $c->area ?: 'No area' }}</span></td>
+                            <td><span class="block font-semibold" data-source-name="{{ $c->name }}">{{ imported_name($c->name) }}</span><span class="text-[13px] text-muted">{{ $c->area ?: 'No area' }}</span></td>
                             <td>{{ $c->distributor }}</td>
                             <td class="r">{{ fmt_num($c->units) }}</td>
                             <td class="r">{{ fmt_num($c->bonus) }}</td>

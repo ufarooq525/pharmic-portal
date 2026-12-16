@@ -17,14 +17,14 @@
     $title = match (true) {
         $home => 'Home',
         $board => 'Work board',
-        default => 'Month end',
+        default => 'Closing checklist',
     };
 @endphp
 <x-layouts.app :title="$title">
     @if ($board)
         @include('sales::_board')
     @elseif (request()->routeIs('workspace.close'))
-        <x-page-header title="Month end" :sub="'Check your work for '.$period->format('F Y').' before closing.'">
+        <x-page-header title="Closing checklist" :sub="'Check your work for '.$period->format('F Y').' before closing.'">
             <a href="{{ route('workspace.board', $q) }}" class="btn">Open work board</a>
         </x-page-header>
         @include('sales::_month-end')
@@ -86,7 +86,7 @@
                             <a class="btn btn-primary" href="{{ route('invoices.index', $q + ['new' => 1]) }}">Create invoice</a>
                         @endcan
                     @else
-                        <b>Invoice history starts in September 2026.</b>
+                        <b>Invoice history starts in {{ \Carbon\CarbonImmutable::parse(config('pharmic.go_live'))->format('F Y') }}.</b>
                     @endif
                 </div>
             @endif
@@ -127,7 +127,7 @@
         <section class="card">
             <div class="flex flex-wrap items-center justify-between gap-2">
                 <h2 class="card-title">Recent invoices</h2>
-                <a class="workspace-link" href="{{ route('invoices.index', $q) }}">Billing desk <x-icon name="arrow" :size="15" /></a>
+                <a class="workspace-link" href="{{ route('invoices.index', $q) }}">Invoices <x-icon name="arrow" :size="15" /></a>
             </div>
             @include('sales::_recent')
         </section>

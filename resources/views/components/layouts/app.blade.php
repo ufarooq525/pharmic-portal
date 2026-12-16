@@ -151,9 +151,9 @@
 
         <main id="main" class="mx-auto flex w-full max-w-[1540px] flex-col gap-5 px-4 pb-14 pt-4 sm:px-7 lg:px-10 lg:pt-5">
             @if (session('weak_password'))
-                <div role="note" class="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-bad-soft px-4 py-3 font-semibold text-bad">
-                    <span>Change the installation password to protect your account.</span>
-                    <a href="{{ route('account.show') }}" data-drawer="#password-form" class="btn btn-sm border-transparent bg-bad text-surface">Change password</a>
+                <div role="note" class="password-note bg-bad-soft text-bad">
+                    <span>Default password in use</span>
+                    <a href="{{ route('account.show') }}" data-drawer="#password-form" >Change password</a>
                 </div>
             @endif
             @php($closedMonth = isset($period) ? \App\Modules\Sales\Support\MonthLock::find($period) : null)

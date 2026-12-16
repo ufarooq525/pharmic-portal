@@ -19,7 +19,7 @@
     $canGive = fn (string $p) => $actor->isOwner() || in_array($p, $mine, true);
 @endphp
 <x-layouts.app title="Users & roles" description="Who can sign in, what each role can do, and which data each person sees.">
-    <x-page-header title="Users and roles" sub="Add people and choose a role for each one. Changes to a role affect everyone who has it." />
+    <x-page-header title="Users & roles" sub="Add people and choose a role for each one. Changes to a role affect everyone who has it." />
 
     <nav class="tabs" aria-label="Users and roles">
         <a href="{{ route('users.index') }}" class="tab" @if ($tab === 'people') aria-current="page" @endif>People <span class="text-muted">{{ $peopleCount }}</span></a>

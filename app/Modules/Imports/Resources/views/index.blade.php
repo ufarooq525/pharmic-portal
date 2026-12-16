@@ -9,8 +9,8 @@
         ?? $distributors->first();
     $currentImport = $current ? $imports->get($current->id) : null;
 @endphp
-<x-layouts.app title="Customer-wise uploads" description="Upload and review distributor customer-wise files for {{ $period->format('F Y') }}.">
-    <x-page-header title="Customer-wise uploads" sub="Upload each distributor’s customer-wise PDF. The portal reads it, checks the totals and holds it for review. It feeds Distributor customers and Customer-wise sales only: it never changes stock, the ledger, your reports or incentive." />
+<x-layouts.app title="Distributor files" description="Upload and review distributor customer-wise files for {{ $period->format('F Y') }}.">
+    <x-page-header title="Distributor files" sub="Upload each distributor’s customer-wise PDF. The portal reads it, checks the totals and holds it for review. It feeds Distributor customers and Customer-wise sales only: it never changes stock, the ledger, your reports or incentive." />
 
     <div class="flex flex-wrap items-start gap-5">
         <div class="flex w-full flex-col gap-4 xl:max-w-[340px] xl:flex-[1_1_300px]">

@@ -19,7 +19,7 @@
         <input id="l-{{ $i }}-u" name="lines[{{ $i }}][units]" type="number" min="0" step="1" inputmode="numeric" value="{{ $line['units'] ?? '' }}" class="field num min-h-10 py-1.5 text-right" placeholder="0" @if (is_int($i) && $errors->has("lines.$i.units")) aria-invalid="true" aria-describedby="l-{{ $i }}-error" @endif>
     </td>
     <td data-account-only @if ($noBonus) hidden @endif>
-        <label for="l-{{ $i }}-b">Bonus units</label>
+        <label for="l-{{ $i }}-b">Bonus</label>
         <input id="l-{{ $i }}-b" name="lines[{{ $i }}][bonus]" type="number" min="0" step="1" inputmode="numeric" value="{{ $line['bonus'] ?? '' }}" @disabled($noBonus) class="field num min-h-10 py-1.5 text-right" placeholder="0">
     </td>
     <td data-account-only @if ($noBonus) hidden @endif>

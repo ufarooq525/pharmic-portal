@@ -314,3 +314,6 @@ html { scrollbar-gutter:stable; }
     #rep-h { min-height:54px; }
     .activity-filters > div:has(a) { height:40px; }
 }
+.row-menu { margin:0; width:195px; padding:5px; border:1px solid var(--sky-line); background:var(--sky-surface); border-radius:12px; box-shadow:0 8px 24px #12294322; }
+.password-note { display:flex; align-items:center; justify-content:space-between; padding:0 12px; min-height:40px; gap:6px; border-radius:10px; font-size:13px; }
+.password-note a { display:inline-flex; align-items:center; min-height:40px; color:inherit; font-weight:800; text-decoration:underline; }

@@ -24,7 +24,7 @@
     $creating = $duplicate || request()->boolean('new') || $preview || old('kind') !== null || (! $issued && request()->filled('kind'));
 @endphp
 <x-layouts.app title="Invoices" description="Invoices and return invoices to distributors and direct customers, with sales tax and withholding tax. Stock and the ledger follow them.">
-    <x-page-header title="Billing desk" :sub="$period->format('F Y').' · Invoices, returns and credit notes'">
+    <x-page-header title="Invoices" :sub="$period->format('F Y').' · Invoices, returns and credit notes'">
         @if ($canTransferOut)
             <a class="btn" data-start-bill="transfer_out" href="{{ route('invoices.index', $q + ['kind' => 'transfer_out']) }}#new-invoice">Transfer out</a>
         @endif
