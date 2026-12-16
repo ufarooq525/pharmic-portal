@@ -262,3 +262,55 @@
     .territory-table tbody td:first-child { grid-column:1/-1; font-size:16px; }
     .territory-table td[data-label]::before { content:attr(data-label); display:block; font:600 12px Manrope, sans-serif; color:var(--sky-muted); }
 }
+
+/* Keep the same grid when an enhanced select or a reset control appears. */
+html { scrollbar-gutter:stable; }
+.list-filters, .report-filters, .customer-filters { width:100%; min-width:0; }
+.list-filters form, .report-filters, .customer-filters, .activity-filters {
+    display:grid; gap:12px; align-items:end; grid-template-columns:repeat(3,minmax(0,1fr));
+}
+.report-filters { grid-template-columns:minmax(0,1fr) minmax(0,3fr); align-items:start; }
+.report-dates { display:contents; }
+.report-dates [data-period-custom] { order:2; grid-column:1/-1; }
+.customer-filters { grid-template-columns:minmax(0,1.5fr) minmax(0,3fr); }
+.activity-filters { grid-template-columns:repeat(4,minmax(0,1fr)) 115px; }
+.filter-label { display:flex; align-items:center; gap:6px; height:24px; margin-bottom:4px; }
+.filter-label a { font-weight:700; white-space:nowrap; }
+.filter-label a[aria-label] { width:24px; text-align:center; font-size:18px; }
+.list-search { position:relative; min-width:0; }
+.list-search input { padding-right:42px; }
+.list-search input::-webkit-search-cancel-button { display:none; }
+.list-search input:placeholder-shown + button { visibility:hidden; }
+.list-search button { position:absolute; inset:0 0 0 auto; width:40px; font-size:20px; color:var(--sky-accent); }
+.customer-table { table-layout:fixed; min-width:1111px; }
+.customer-table th { white-space:normal; }
+.customer-table td { overflow-wrap:anywhere; }
+.customer-table td select { max-width:100%; }
+.tabs[aria-label="Customer status"] { display:grid; width:100%; grid-template-columns:repeat(3,minmax(0,1fr)); }
+.tabs[aria-label="Customer status"] .tab { min-height:44px; display:flex; align-items:center; justify-content:center; text-align:center; }
+.bill-lookup { grid-template-columns:repeat(2,minmax(0,1fr)); }
+.table-wrap, .bill-scroll { scroll-margin-top:12px; }
+@media(max-width:1000px) {
+    .customer-filters, .report-filters { grid-template-columns:1fr; }
+    .activity-filters { grid-template-columns:repeat(2,minmax(0,1fr)); }
+}
+@media(max-width:639px) {
+    .list-filters form, .activity-filters, .bill-lookup { grid-template-columns:1fr; }
+    .tabs[aria-label="Customer status"] { grid-template-columns:repeat(2,minmax(0,1fr)); }
+    .tabs[aria-label="Customer status"] .tab { min-height:64px; font-size:13px; padding:6px; }
+    .report-dates [data-period-custom] > div { width:100%; }
+}
+@media screen {
+    body[aria-busy=true] #main :is(.table-wrap:not(.invoice-editor *),.bill-scroll,[data-results]) {
+        background:repeating-linear-gradient(transparent 0 10px,var(--sky-line) 10px 33px,transparent 33px 48px);
+        pointer-events:none;
+    }
+    body[aria-busy=true] #main :is(.table-wrap:not(.invoice-editor *),.bill-scroll,[data-results]) > * { visibility:hidden; }
+}
+.list-filters .ts-wrapper, .activity-filters .ts-wrapper, .report-dates .ts-wrapper, .bill-lookup .ts-wrapper { width:100%; }
+.page-head > div:first-child > div { width:100%; }
+[data-empty-selection] { opacity:.5; }
+@media(max-width:639px) {
+    #rep-h { min-height:54px; }
+    .activity-filters > div:has(a) { height:40px; }
+}

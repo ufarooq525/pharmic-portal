@@ -8,7 +8,7 @@
     $fragment = $paginator->fragment();
 @endphp
 @if ($paginator->hasPages() || ($hasTotal && $paginator->total() > 0))
-    <nav class="flex flex-wrap items-center justify-between gap-3 pt-1" aria-label="Pages">
+    <nav data-pager="{{ $paginator->getPageName() }}" class="flex flex-wrap items-center justify-between gap-3 pt-1" aria-label="Pages">
         <span class="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[13px] text-muted">
             <span>Showing <b class="num text-ink">{{ $paginator->firstItem() }}–{{ $paginator->lastItem() }}</b> of <b class="num text-ink">{{ $paginator->total() }}</b></span>
             @if ($sizes)

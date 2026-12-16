@@ -1,0 +1,281 @@
+Viewport,Page,Interaction,Maximum control change px,Horizontal overflow px
+1366,/reports/invoices,initial,0,0
+1366,/reports/invoices,rp-range open,0,0
+1366,/reports/invoices,rp-range,0,0
+1366,/reports/invoices,f-account open,0,0
+1366,/reports/invoices,f-account,0,0
+1366,/reports/invoices,f-account clear,0,0
+1366,/reports/invoices,f-product open,0,0
+1366,/reports/invoices,f-product,0,0
+1366,/reports/invoices,f-product clear,0,0
+1366,/reports/invoices,f-rep open,0,0
+1366,/reports/invoices,f-rep,0,0
+1366,/reports/invoices,f-rep clear,0,0
+1366,/reports/invoices,Summary,0,0
+1366,/reports/invoices,By product,0,0
+1366,/reports/invoices,By customer,0,0
+1366,/reports/invoices,By medical rep,0,0
+1366,/reports/invoices,By month,0,0
+1366,/reports/invoices,Bonus,0,0
+1366,/reports/invoices,Sales tax & WHT,0,0
+1366,/reports/invoices,Money owed by age,0,0
+1366,/reports/invoices,Stock movement,0,0
+1366,/reports/invoices,Show 25 rows per page,0,0
+1366,/reports/invoices,Show 50 rows per page,0,0
+1366,/reports/invoices,Show 100 rows per page,0,0
+1366,/reports/invoices,Next ›,0,0
+1366,/reports/invoices,Previous,0,0
+1366,/reports/invoices,Show 10 rows per page,0,0
+1366,activity,initial,0,0
+1366,activity,act-filter open,0,0
+1366,activity,act-filter,0,0
+1366,activity,act-filter clear,0,0
+1366,activity,act-user open,0,0
+1366,activity,act-user,0,0
+1366,activity,act-user clear,0,0
+1366,activity,act-from,0,0
+1366,activity,act-from clear,0,0
+1366,activity,act-to,0,0
+1366,activity,act-to clear,0,0
+1366,activity,Show 25 rows per page,0,0
+1366,activity,Show 50 rows per page,0,0
+1366,activity,Show 100 rows per page,0,0
+1366,activity,Next ›,0,0
+1366,activity,Previous,0,0
+1366,activity,Show 10 rows per page,0,0
+1366,customers,initial,0,0
+1366,customers,q,0,0
+1366,customers,q clear,0,0
+1366,customers,f-distributor open,0,0
+1366,customers,f-distributor,0,0
+1366,customers,f-distributor clear,0,0
+1366,customers,f-product open,0,0
+1366,customers,f-product,0,0
+1366,customers,f-product clear,0,0
+1366,customers,f-rep open,0,0
+1366,customers,f-rep,0,0
+1366,customers,f-rep clear,0,0
+1366,customers,Needs a rep · 15,0,0
+1366,customers,Bought this month · 25,0,0
+1366,customers,New this month · 24,0,0
+1366,customers,No purchase (1–2 months) · 0,0,0
+1366,customers,Inactive (3+ months) · 0,0,0
+1366,customers,Area,0,0
+1366,customers,Show 25 rows per page,0,0
+1366,customers,Show 50 rows per page,0,0
+1366,customers,Show 100 rows per page,0,0
+1366,customers,Next ›,0,0
+1366,customers,Previous,0,0
+1366,customers,Show 10 rows per page,0,0
+1366,customers,All filters,0,0
+1366,customers,Clear all,0,0
+1366,customers,First tab again,0,0
+1366,inventory,initial,0,0
+1366,inventory,Stock received,0,0
+1366,inventory,Products & prices,0,0
+1366,inventory,Low or out of stock (1),0,0
+1366,inventory,Show 25 rows per page,0,0
+1366,inventory,Show 50 rows per page,0,0
+1366,inventory,Show 100 rows per page,0,0
+1366,inventory,Next ›,0,0
+1366,inventory,Previous,0,0
+1366,inventory,Show 10 rows per page,0,0
+1366,invoices,initial,0,0
+1366,invoices,bill-search,0,0
+1366,invoices,bill-search clear,0,0
+1366,invoices,f-account open,0,0
+1366,invoices,f-account,0,0
+1366,invoices,f-account clear,0,0
+1366,invoices,Show 25 rows per page,0,0
+1366,invoices,Show 50 rows per page,0,0
+1366,invoices,Show 100 rows per page,0,0
+1366,invoices,Next ›,0,0
+1366,invoices,Previous,0,0
+1366,invoices,Show 10 rows per page,0,0
+1366,reports,initial,0,0
+1366,reports,Custom dates,0,0
+1366,reports,rp-from open,0,0
+1366,reports,rp-to open,0,0
+1366,reports,rp-range open,0,0
+1366,reports,rp-range,0,0
+1366,reports,f-account open,0,0
+1366,reports,f-account,0,0
+1366,reports,f-account clear,0,0
+1366,reports,f-product open,0,0
+1366,reports,f-product,0,0
+1366,reports,f-product clear,0,0
+1366,reports,f-rep open,0,0
+1366,reports,f-rep,0,0
+1366,reports,f-rep clear,0,0
+1366,reports,By product,0,0
+1366,reports,By customer,0,0
+1366,reports,By medical rep,0,0
+1366,reports,By month,0,0
+1366,reports,Invoice list,0,0
+1366,reports,Bonus,0,0
+1366,reports,Sales tax & WHT,0,0
+1366,reports,Money owed by age,0,0
+1366,reports,Stock movement,0,0
+1366,reports,All filters,0,0
+1366,reports,Clear all,0,0
+1366,roles,initial,0,0
+1366,roles,list-q,0,0
+1366,roles,list-q clear,0,0
+1366,roles,People 1,0,0
+1366,sales,initial,0,0
+1366,sales,f-distributor open,0,0
+1366,sales,f-distributor,0,0
+1366,sales,f-distributor clear,0,0
+1366,sales,f-product open,0,0
+1366,sales,f-product,0,0
+1366,sales,f-product clear,0,0
+1366,sales,f-rep open,0,0
+1366,sales,f-rep,0,0
+1366,sales,f-rep clear,0,0
+1366,sales,Direct customers,0,0
+1366,sales,All filters,0,0
+1366,sales,Clear all,0,0
+1366,sales,First tab again,0,0
+1366,users,initial,0,0
+1366,users,list-q,0,0
+1366,users,list-q clear,0,0
+1366,users,Roles 3,0,0
+390,/reports/invoices,initial,0,0
+390,/reports/invoices,Show 10 rows per page,0,0
+390,/reports/invoices,rp-range open,0,0
+390,/reports/invoices,rp-range,0,0
+390,/reports/invoices,f-account open,0,0
+390,/reports/invoices,f-account,0,0
+390,/reports/invoices,f-account clear,0,0
+390,/reports/invoices,f-product open,0,0
+390,/reports/invoices,f-product,0,0
+390,/reports/invoices,f-product clear,0,0
+390,/reports/invoices,f-rep open,0,0
+390,/reports/invoices,f-rep,0,0
+390,/reports/invoices,f-rep clear,0,0
+390,/reports/invoices,Summary,0,0
+390,/reports/invoices,By product,0,0
+390,/reports/invoices,By customer,0,0
+390,/reports/invoices,By medical rep,0,0
+390,/reports/invoices,By month,0,0
+390,/reports/invoices,Bonus,0,0
+390,/reports/invoices,Sales tax & WHT,0,0
+390,/reports/invoices,Money owed by age,0,0
+390,/reports/invoices,Stock movement,0,0
+390,/reports/invoices,Show 25 rows per page,0,0
+390,/reports/invoices,Show 50 rows per page,0,0
+390,/reports/invoices,Show 100 rows per page,0,0
+390,/reports/invoices,Next ›,0,0
+390,/reports/invoices,Previous,0,0
+390,activity,initial,0,0
+390,activity,Show 10 rows per page,0,0
+390,activity,act-filter open,0,0
+390,activity,act-filter,0,0
+390,activity,act-filter clear,0,0
+390,activity,act-user open,0,0
+390,activity,act-user,0,0
+390,activity,act-user clear,0,0
+390,activity,act-from,0,0
+390,activity,act-from clear,0,0
+390,activity,act-to,0,0
+390,activity,act-to clear,0,0
+390,activity,Show 25 rows per page,0,0
+390,activity,Show 50 rows per page,0,0
+390,activity,Show 100 rows per page,0,0
+390,activity,Next ›,0,0
+390,activity,Previous,0,0
+390,customers,initial,0,0
+390,customers,Show 10 rows per page,0,0
+390,customers,q,0,0
+390,customers,f-distributor open,0,0
+390,customers,f-distributor,0,0
+390,customers,f-distributor clear,0,0
+390,customers,f-product open,0,0
+390,customers,f-product,0,0
+390,customers,f-product clear,0,0
+390,customers,f-rep open,0,0
+390,customers,f-rep,0,0
+390,customers,f-rep clear,0,0
+390,customers,Needs a rep · 15,0,0
+390,customers,Bought this month · 25,0,0
+390,customers,New this month · 24,0,0
+390,customers,No purchase (1–2 months) · 0,0,0
+390,customers,Inactive (3+ months) · 0,0,0
+390,customers,Area,0,0
+390,customers,Show 25 rows per page,0,0
+390,customers,Show 50 rows per page,0,0
+390,customers,Show 100 rows per page,0,0
+390,customers,Next ›,0,0
+390,customers,Previous,0,0
+390,customers,All filters,0,0
+390,customers,Clear all,0,0
+390,customers,First tab again,0,0
+390,inventory,initial,0,0
+390,inventory,Show 10 rows per page,0,0
+390,inventory,Stock received,0,0
+390,inventory,Products & prices,0,0
+390,inventory,Low or out of stock (1),0,0
+390,inventory,Show 25 rows per page,0,0
+390,inventory,Show 50 rows per page,0,0
+390,inventory,Show 100 rows per page,0,0
+390,inventory,Next ›,0,0
+390,inventory,Previous,0,0
+390,invoices,initial,0,0
+390,invoices,Show 10 rows per page,0,0
+390,invoices,bill-search,0,0
+390,invoices,f-account open,0,0
+390,invoices,f-account,0,0
+390,invoices,f-account clear,0,0
+390,invoices,Show 25 rows per page,0,0
+390,invoices,Show 50 rows per page,0,0
+390,invoices,Show 100 rows per page,0,0
+390,invoices,Next ›,0,0
+390,invoices,Previous,0,0
+390,reports,initial,0,0
+390,reports,Custom dates,0,0
+390,reports,rp-from open,0,0
+390,reports,rp-to open,0,0
+390,reports,rp-range open,0,0
+390,reports,rp-range,0,0
+390,reports,f-account open,0,0
+390,reports,f-account,0,0
+390,reports,f-account clear,0,0
+390,reports,f-product open,0,0
+390,reports,f-product,0,0
+390,reports,f-product clear,0,0
+390,reports,f-rep open,0,0
+390,reports,f-rep,0,0
+390,reports,f-rep clear,0,0
+390,reports,By product,0,0
+390,reports,By customer,0,0
+390,reports,By medical rep,0,0
+390,reports,By month,0,0
+390,reports,Invoice list,0,0
+390,reports,Bonus,0,0
+390,reports,Sales tax & WHT,0,0
+390,reports,Money owed by age,0,0
+390,reports,Stock movement,0,0
+390,reports,All filters,0,0
+390,reports,Clear all,0,0
+390,roles,initial,0,0
+390,roles,list-q,0,0
+390,roles,list-q clear,0,0
+390,roles,People 1,0,0
+390,sales,initial,0,0
+390,sales,f-distributor open,0,0
+390,sales,f-distributor,0,0
+390,sales,f-distributor clear,0,0
+390,sales,f-product open,0,0
+390,sales,f-product,0,0
+390,sales,f-product clear,0,0
+390,sales,f-rep open,0,0
+390,sales,f-rep,0,0
+390,sales,f-rep clear,0,0
+390,sales,Direct customers,0,0
+390,sales,All filters,0,0
+390,sales,Clear all,0,0
+390,sales,First tab again,0,0
+390,users,initial,0,0
+390,users,list-q,0,0
+390,users,list-q clear,0,0
+390,users,Roles 3,0,0

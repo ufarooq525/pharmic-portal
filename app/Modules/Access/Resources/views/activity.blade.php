@@ -21,11 +21,11 @@
     <section class="card" aria-labelledby="act-h">
         <h2 id="act-h" class="card-title card-title-icon"><span class="card-icon" style="--tone: var(--sky-c7)"><x-icon name="clock" /></span>Recent activity</h2>
 
-        <form method="get" class="flex flex-wrap items-end gap-2.5" aria-label="Filter the activity log">
+        <form method="get" class="activity-filters" aria-label="Filter the activity log">
             <x-keep-page-size />
             <div class="flex min-w-0 flex-col gap-1 max-sm:w-full">
                 <label for="act-filter" class="label">Action</label>
-                <select id="act-filter" name="action" class="field min-h-10 w-auto py-1.5 max-sm:w-full" data-autosubmit>
+                <select id="act-filter" name="action" class="field min-h-10 w-full py-1.5 max-sm:w-full" data-autosubmit>
                     <option value="">All actions</option>
                     @foreach ($actions as $a)
                         <option value="{{ $a }}" @selected($a === $action)>{{ $a }}</option>
@@ -34,7 +34,7 @@
             </div>
             <div class="flex min-w-0 flex-col gap-1 max-sm:w-full">
                 <label for="act-user" class="label">Person</label>
-                <select id="act-user" name="user" class="field min-h-10 w-auto py-1.5 max-sm:w-full" data-autosubmit>
+                <select id="act-user" name="user" class="field min-h-10 w-full py-1.5 max-sm:w-full" data-autosubmit>
                     <option value="">Everyone</option>
                     @foreach ($people as $id => $name)
                         <option value="{{ $id }}" @selected($person === $id)>{{ $name }}</option>
@@ -43,15 +43,13 @@
             </div>
             <div class="flex flex-col gap-1">
                 <label for="act-from" class="label">From</label>
-                <input id="act-from" name="from" type="date" value="{{ $from }}" class="field min-h-10 w-auto py-1.5" data-autosubmit>
+                <input id="act-from" name="from" type="date" value="{{ $from }}" class="field min-h-10 w-full py-1.5" data-autosubmit>
             </div>
             <div class="flex flex-col gap-1">
                 <label for="act-to" class="label">To</label>
-                <input id="act-to" name="to" type="date" value="{{ $to }}" class="field min-h-10 w-auto py-1.5" data-autosubmit>
+                <input id="act-to" name="to" type="date" value="{{ $to }}" class="field min-h-10 w-full py-1.5" data-autosubmit>
             </div>
-            @if ($filtered)
-                <a href="{{ route('activity.index') }}" class="btn btn-sm mb-0.5">Clear filters</a>
-            @endif
+            <div @unless ($filtered) inert class="invisible" @endunless><a href="{{ route('activity.index') }}" class="btn btn-sm mb-0.5">Clear filters</a></div>
             <noscript><button class="btn">Filter</button></noscript>
         </form>
 

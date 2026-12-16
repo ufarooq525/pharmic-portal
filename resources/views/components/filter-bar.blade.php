@@ -8,31 +8,33 @@
     $active = collect($options)->filter(fn ($o, $name) => filled($filters[$name] ?? null))
         ->map(fn ($o, $name) => [$o[0], collect($o[1])->firstWhere('id', $filters[$name])?->name]);
 @endphp
-{{-- One row: active filters as chips, then the filters, which stay put (right-aligned) when a chip appears.
-     Nothing goes on a second line, so picking a filter never moves the table below. --}}
-<div {{ $attributes->merge(['class' => 'flex flex-wrap items-end justify-end gap-2']) }}>
-    @if ($active->isNotEmpty())
-        <div class="flex min-h-10 flex-wrap items-center gap-1.5 text-[13px]" aria-label="Active filters">
-            @foreach ($active as $name => [$label, $value])
-                <a href="{{ request()->fullUrlWithQuery([$name => null, 'page' => null]) }}" class="chip bg-soft text-softfg" aria-label="Remove filter {{ $label }}: {{ $value }}">{{ $label }}: {{ $value }} <span aria-hidden="true">×</span></a>
-            @endforeach
-            @if ($active->count() > 1)
-                <a href="{{ request()->fullUrlWithQuery(array_fill_keys($active->keys()->all(), null) + ['page' => null]) }}" class="text-[13px]">Clear all</a>
-            @endif
-        </div>
-    @endif
-    <form method="get" class="flex flex-wrap items-end gap-2" aria-label="Filters">
+<div {{ $attributes->merge(['class' => 'list-filters']) }}>
+    <form method="get" aria-label="Filters">
         <x-keep-page-size />
         @foreach ($keep as $k => $v)
             @if (filled($v))<input type="hidden" name="{{ $k }}" value="{{ $v }}">@endif
         @endforeach
+        @if (! isset($options['account']) && ! isset($options['distributor']) && isset($options['product']))
+            <div class="min-w-0">
+                <div class="filter-label"><span class="label">{{ request()->routeIs('reports.*') ? 'Customer' : 'Distributor' }}</span></div>
+                <span class="field block min-h-10 py-1.5 text-muted">{{ request()->routeIs('reports.*') ? 'All stock' : 'Direct customers' }}</span>
+            </div>
+        @endif
         @foreach ($options as $name => [$label, $list])
-            <div class="flex flex-col gap-1">
-                <label for="f-{{ $name }}" class="label">{{ $label }}</label>
-                <select id="f-{{ $name }}" name="{{ $name }}" class="field min-h-10 w-auto py-1.5" data-autosubmit>
+            <div class="min-w-0">
+                <div class="filter-label">
+                    <label for="f-{{ $name }}" class="label">{{ $label }}</label>
+                    @if (isset($active[$name]))
+                        <a href="{{ request()->fullUrlWithQuery([$name => null, 'page' => null]) }}" aria-label="Remove filter {{ $label }}: {{ $active[$name][1] }}">×</a>
+                    @endif
+                    @if ($loop->last && $active->count() > 1)
+                        <a class="ml-auto text-xs" href="{{ request()->fullUrlWithQuery(array_fill_keys($active->keys()->all(), null) + ['page' => null]) }}">Clear all</a>
+                    @endif
+                </div>
+                <select id="f-{{ $name }}" name="{{ $name }}" class="field min-h-10 py-1.5" data-autosubmit>
                     <option value="">All</option>
                     @foreach ($list as $o)
-                        <option value="{{ $o->id }}" @selected(($filters[$name] ?? null) === $o->id)>{{ $o->name }}</option>
+                        <option value="{{ $o->id }}" @selected((string) ($filters[$name] ?? '') === (string) $o->id)>{{ $o->name }}</option>
                     @endforeach
                 </select>
             </div>

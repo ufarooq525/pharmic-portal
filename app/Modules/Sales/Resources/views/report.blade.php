@@ -21,7 +21,7 @@
     ];
 @endphp
 <x-layouts.app :title="$report->label()" description="{{ $report->label() }}, {{ $range->label() }}, {{ $source }}.">
-    <x-page-header title="Reports" sub="{{ $range->label() }}, {{ $source }}. Money in rupees.">
+    <x-page-header title="Reports" sub="Choose a report and a date range. Amounts in rupees.">
         <x-print-export :export="route('reports.export', ['type' => $type] + request()->query())" />
     </x-page-header>
 
@@ -44,22 +44,22 @@
     <section class="card flex flex-col gap-4" aria-labelledby="rep-h">
         <div class="flex flex-wrap items-end justify-between gap-3">
             <h2 id="rep-h" class="card-title card-title-icon"><span class="card-icon" style="--tone: var(--sky-c2)"><x-icon name="chart" /></span>{{ $report->label() }}</h2>
-            <div class="flex flex-wrap items-end justify-end gap-3">
+            <div class="report-filters">
                 {{-- When: one choice, applied at once; Custom adds From and To --}}
-                <form method="get" action="{{ route('reports.show', ['type' => $type]) }}" class="flex flex-wrap items-end gap-2" aria-label="Report dates" data-period-form>
+                <form method="get" action="{{ route('reports.show', ['type' => $type]) }}" class="report-dates" aria-label="Report dates" data-period-form>
                     <input type="hidden" name="period" value="{{ $period->format('Y-m') }}">
                     @foreach (array_filter($filters, fn ($v, $k) => $k !== 'scope' && filled($v), ARRAY_FILTER_USE_BOTH) as $k => $v)
                         <input type="hidden" name="{{ $k }}" value="{{ $v }}">
                     @endforeach
                     <div class="flex flex-col gap-1">
                         <label for="rp-range" class="label">{{ $type === 'aging' ? 'Owed on the last day of' : 'Dates' }}</label>
-                        <select id="rp-range" name="range" class="field min-h-10 w-auto py-1.5" data-period-choice>
+                        <select id="rp-range" name="range" class="field min-h-10 py-1.5" data-period-choice>
                             @foreach ($presets as $key => $label)
                                 <option value="{{ $key }}" @selected($range->preset === $key)>{{ $label }}</option>
                             @endforeach
                         </select>
                     </div>
-                    <div class="flex items-end gap-2" data-period-custom @unless ($range->preset === 'custom') hidden @endunless>
+                    <div class="flex flex-wrap items-end gap-2" data-period-custom @unless ($range->preset === 'custom') hidden @endunless>
                         <div class="flex flex-col gap-1">
                             <label for="rp-from" class="label">From</label>
                             <input id="rp-from" type="date" name="from" value="{{ $range->from->toDateString() }}" class="field min-h-10 w-auto py-1.5" @unless ($range->preset === 'custom') disabled @endunless>
@@ -71,10 +71,12 @@
                     </div>
                     <noscript><button class="btn btn-sm">Show</button></noscript>
                 </form>
-                {{-- For whom --}}
+                {{-- Keep the product and customer fields in their usual slots across reports. --}}
                 <x-filter-bar :filters="$filters" :keep="$keepRange" :options="$filterOptions" />
             </div>
         </div>
+
+        <p class="text-sm text-muted">{{ $range->label() }}, {{ $source }}.</p>
 
         @if (! empty($kpis))
             <div class="grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-3.5">
