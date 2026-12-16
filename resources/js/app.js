@@ -1154,7 +1154,13 @@ document.addEventListener('change', (event) => {
         master.dispatchEvent(new Event('change', { bubbles: true }));
     }
     if (event.target.matches('[data-select-all]')) scope.querySelectorAll('[data-select-row]').forEach((box) => { box.checked = event.target.checked; });
-    if (event.target.matches('[data-select-all], [data-select-row]')) refreshSelection(scope);
+    if (event.target.matches('[data-select-all], [data-select-row]')) {
+        // Manual changes return to page selection. Never submit unseen IDs from a prior "all matching".
+        scope.querySelectorAll('input[data-matching]').forEach(input => input.remove());
+        const matching = scope.querySelector('[data-select-matching]');
+        if (matching) matching.hidden = false;
+        refreshSelection(scope);
+    }
 });
 
 // "+ 2nd rep" and the like: shows a hidden field next to it and moves focus there.
@@ -1360,11 +1366,20 @@ document.addEventListener('click', (event) => {
         form.append(Object.assign(document.createElement('input'), { type: 'hidden', name: 'customers[]', value: id }));
         form.lastElementChild.dataset.matching = '';
     });
-    document.querySelectorAll(`input[name="customers[]"][form="${form.id}"]`).forEach((box) => { box.checked = true; box.dispatchEvent(new Event('change', { bubbles: true })); });
+    const scope = form.closest('[data-select-scope]');
+    scope.querySelectorAll('[data-select-row]').forEach(box => { box.checked = true; });
+    refreshSelection(scope);
     const count = form.querySelector('[data-selected-count]');
     if (count) count.textContent = `All ${button.dataset.total} matching ticked`;
     form.querySelector('[data-needs-selection]')?.removeAttribute('disabled');
     button.hidden = true;
+});
+
+document.addEventListener('click', (event) => {
+    if (!event.target.closest('[data-expand-to-period]')) return;
+    const month = document.getElementById('period');
+    month?.focus();
+    try { month?.showPicker?.(); } catch { /* The focussed input remains keyboard accessible. */ }
 });
 
 
