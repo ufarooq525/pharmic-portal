@@ -21,10 +21,10 @@ class AccountDirectory
     {
         $distributors = DB::table('distributors')->where('is_direct', false)
             ->when($allowed !== null, fn ($q) => $q->whereIn('id', $allowed))
-            ->selectRaw("id AS owner_id, 0 AS client_id, 'distributor' AS account_type, name, NULL AS code, phone, city, opening_balance, ledger_active, ledger_categories");
+            ->selectRaw("id AS owner_id, 0 AS client_id, 'distributor' AS account_type, name, NULL AS code, phone, city, opening_balance, ledger_active, ledger_categories, created_at");
         $customers = DB::table('customers as c')->join('distributors as d', 'd.id', '=', 'c.distributor_id')
             ->where('d.is_direct', true)->when($allowed !== null, fn ($q) => $q->whereIn('d.id', $allowed))
-            ->selectRaw("d.id, c.id, 'customer', c.name, c.code, c.phone, c.area, c.opening_balance, c.ledger_active, c.ledger_categories");
+            ->selectRaw("d.id, c.id, 'customer', c.name, c.code, c.phone, c.area, c.opening_balance, c.ledger_active, c.ledger_categories, c.created_at");
 
         // Invoice totals already include taxes, signed returns and credit notes. No imported sales.
         $bills = DB::table('invoices as i')->join('distributors as d', 'd.id', '=', 'i.distributor_id')

@@ -33,7 +33,7 @@
                 <h2 id="recent-h" class="m-0 px-3 pt-1.5 pb-1 text-[13px] font-extrabold tracking-[0.06em] text-muted uppercase">Recent files</h2>
                 @foreach ($recent as $r)
                     <a href="{{ route('imports.show', $r) }}" class="flex items-center justify-between gap-2.5 rounded-[12px] px-3 py-2 text-ink no-underline hover:bg-sunk">
-                        <span class="flex min-w-0 flex-col"><b class="truncate text-[13.5px]">{{ $r->distributor->name }}</b><span class="text-[13px] text-muted">{{ $r->period->format('M Y') }} · uploaded {{ $r->created_at->format('j M') }}</span></span>
+                        <span class="flex min-w-0 flex-col"><b class="truncate text-[13.5px]">{{ $r->distributor->name }}</b><span class="text-[13px] text-muted">{{ $r->period->format('M Y') }} · Uploaded {{ fmt_timestamp($r->created_at) }}</span></span>
                         <x-chip :tone="$r->status->tone()" class="whitespace-nowrap">{{ $r->status->label() }}</x-chip>
                     </a>
                 @endforeach
@@ -47,7 +47,7 @@
                     <div class="flex flex-wrap items-start justify-between gap-3">
                         <div class="flex flex-col gap-1">
                             <h2 id="cur-h" class="m-0 text-[22px] font-extrabold tracking-[-0.015em]">{{ $current->name }} · {{ $period->format('F Y') }}</h2>
-                            <span class="text-muted">{{ $currentImport->original_name }} · {{ $currentImport->layout?->label() }} · {{ fmt_num($currentImport->parsed_units) }} units · {{ count($currentImport->customers) }} customers</span>
+                            <span class="text-muted">{{ $currentImport->original_name }} · Uploaded {{ fmt_timestamp($currentImport->created_at) }} · {{ $currentImport->layout?->label() }} · {{ fmt_num($currentImport->parsed_units) }} units · {{ count($currentImport->customers) }} customers</span>
                         </div>
                         <x-chip :tone="$currentImport->status->tone()" class="text-[13px]">{{ $currentImport->status->label() }}</x-chip>
                     </div>

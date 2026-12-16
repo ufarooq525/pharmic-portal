@@ -20,7 +20,7 @@
             </form>
         @endif
     </x-page-header>
-    <p class="-mt-3 text-muted">{{ $import->original_name }} · {{ $import->layout?->label() }} · header reads “{{ $import->distributor_in_file }}”</p>
+    <p class="-mt-3 text-muted">{{ $import->original_name }} · Uploaded {{ fmt_timestamp($import->created_at) }} · {{ $import->layout?->label() }} · header reads “{{ $import->distributor_in_file }}”</p>
 
     @if ($failed->isNotEmpty() && ! $import->isConfirmed())
         <section class="flex flex-wrap items-start gap-4 rounded-2xl border-2 border-bad bg-bad-soft p-4 text-bad" role="alert" aria-labelledby="wrong-h">

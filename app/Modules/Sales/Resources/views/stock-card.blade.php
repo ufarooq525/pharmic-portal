@@ -35,7 +35,9 @@
                 @foreach ($card['rows'] as $r)
                     <tr>
                         <td class="whitespace-nowrap text-muted tabular-nums">{{ $r['date']->format('j M') }}</td>
-                        <td><span class="font-semibold">{{ $r['type']?->label() ?? 'Movement' }}</span>@if ($r['detail'])<span class="block text-[13px] text-muted">{{ $r['detail'] }}</span>@endif</td>
+                        <td><span class="font-semibold">{{ $r['type']?->label() ?? 'Movement' }}</span>@if ($r['detail'])<span class="block text-[13px] text-muted">{{ $r['detail'] }}</span>@endif
+                            <span class="block text-[12px] text-muted">Created {{ fmt_timestamp($r['created_at']) }}</span>
+                        </td>
                         <td class="r text-ok">{{ $r['units'] > 0 ? fmt_num($r['units']) : '' }}</td>
                         <td class="r">{{ $r['units'] < 0 ? fmt_num(-$r['units']) : '' }}</td>
                         <td class="r font-bold">{{ fmt_num($r['balance']) }}</td>

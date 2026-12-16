@@ -179,12 +179,12 @@ class ReportRepository
     {
         $rows = $lines->join('distributors as d', 'd.id', '=', 'i.distributor_id')->leftJoin('customers as c', 'c.id', '=', 'i.customer_id')
             ->leftJoin('medical_reps as mr', 'mr.id', '=', 'i.medical_rep_id')
-            ->groupBy('i.id', 'i.number', 'i.kind', 'i.status', 'i.issued_on', 'i.period', 'd.name', 'c.name', 'mr.name')
-            ->selectRaw('i.number, i.kind, i.status, COALESCE(i.issued_on, i.period) AS dated, COALESCE(c.name, d.name) AS billed_to, mr.name AS rep,
+            ->groupBy('i.id', 'i.number', 'i.kind', 'i.status', 'i.issued_on', 'i.created_at', 'i.period', 'd.name', 'c.name', 'mr.name')
+            ->selectRaw('i.number, i.kind, i.status, i.created_at, COALESCE(i.issued_on, i.period) AS dated, COALESCE(c.name, d.name) AS billed_to, mr.name AS rep,
                 SUM(il.units) AS units, SUM(il.bonus) AS bonus, SUM(il.value) AS value_tp, SUM(il.sales_tax) AS sales_tax, SUM(il.withholding_tax) AS withholding_tax, SUM(il.total) AS gross')
             ->orderBy('dated')->orderBy('i.number')->get()
             ->map(fn ($r) => [
-                'date' => CarbonImmutable::parse($r->dated)->format('d-m-Y'), 'number' => $r->number,
+                'date' => CarbonImmutable::parse($r->dated)->format('d-m-Y'), 'number' => $r->number, 'created' => fmt_timestamp($r->created_at),
                 'type' => (InvoiceKind::tryFrom($r->kind)?->label() ?? $r->kind).($r->status === 'cancelled' ? ' (cancelled)' : ''),
                 'billed_to' => $r->billed_to, 'rep' => $r->rep ?? '',
             ] + array_intersect_key((array) $r, array_flip(['units', 'bonus', 'value_tp', 'sales_tax', 'withholding_tax', 'gross'])));
@@ -193,6 +193,7 @@ class ReportRepository
             'date' => ['Date', 'text'], 'number' => ['Number', 'text'], 'type' => ['Type', 'text'], 'billed_to' => ['Billed to', 'text'], 'rep' => ['Medical rep', 'text'],
             'units' => ['Units', 'num'], 'bonus' => ['Bonus', 'num'], 'value_tp' => ['Sales at trade price', 'money'],
             'sales_tax' => ['Sales tax', 'money'], 'withholding_tax' => ['WHT', 'money'], 'gross' => ['Total incl. taxes', 'money'],
+            'created' => ['Created', 'text'],
         ], $rows);
     }
 
