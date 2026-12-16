@@ -3,6 +3,9 @@
 @endphp
 <x-layouts.app title="Inventory · Products & prices" description="Products with their prices, sales tax and withholding tax rates.">
     @include('sales::_inventory-header', ['tab' => 'products', 'sub' => 'Your product list and what each one costs and sells for: prices, sales tax, withholding tax, incentive and bonus scheme. Set up once; change a price only when it changes, from the date it starts.'])
+    @if (request()->filled('focus'))
+        <a class="workspace-link" href="{{ route('products.index') }}">All products</a>
+    @endif
 
     @if ($canEdit)
         {{-- New product: name, code, first prices and taxes from a date, and optional starting stock --}}

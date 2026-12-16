@@ -129,6 +129,11 @@
             <img class="hidden h-9 max-w-32 rounded-lg bg-white p-1 object-contain lg:block" src="{{ \App\Support\Company::get()->markUrl() }}" alt="{{ \App\Support\Company::get()->name }}">
             <strong class="hidden truncate text-base xl:block">{{ \App\Support\Company::get()->name }}</strong>
             </div>
+            @canany(['customers.view', 'invoices.view', 'products.view', 'stock.view'])
+                <button class="btn quick-find" type="button" data-find-open aria-label="Search portal" aria-keyshortcuts="Control+k Meta+k">
+                    <x-icon name="file-search" :size="18" /><span>Search</span><kbd>Ctrl K</kbd>
+                </button>
+            @endcanany
             <div class="workspace-actions">
                 <form method="get" action="{{ url()->current() }}" data-swap="period-form" class="working-month">
                 @foreach (request()->except(['period', 'page', 'new', 'kind', 'edit', 'add', 'entries_page', 'duplicate']) as $key => $value)
@@ -163,6 +168,12 @@
                     @can('months.close')<a href="{{ route('workspace.close', ['period' => $period->format('Y-m')]) }}#month-lock" class="btn btn-sm">Review month</a>@endcan
                 </div>
             @endif
+            @if ($period->lt(today()->startOfMonth()))
+                <div class="month-prompt" role="note">
+                    <span>{{ today()->format('F Y') }} has started. Switch to {{ today()->format('F') }}?</span>
+                    <a class="btn btn-sm" href="{{ request()->fullUrlWithQuery(['period' => today()->format('Y-m'), 'page' => null, 'range' => null, 'from' => null, 'to' => null]) }}">Switch</a>
+                </div>
+            @endif
             <x-flash />
             {{ $slot }}
         </main>
@@ -177,6 +188,18 @@
         </nav>
     </div>
 </div>
+
+@canany(['customers.view', 'invoices.view', 'products.view', 'stock.view'])
+    <dialog class="portal-find" aria-labelledby="find-label" data-url="{{ route('portal.find') }}">
+        <div class="flex items-center gap-2">
+            <label class="sr-only" id="find-label" for="find-input">Search portal</label>
+            <input type="search" id="find-input" maxlength="100" class="field" placeholder="Name, product code or invoice number" autocomplete="off" autofocus>
+            <button class="icon-btn" type="button" aria-label="Close search">×</button>
+        </div>
+        <p role="status" class="text-sm text-muted">Enter at least two characters.</p>
+        <div data-found></div>
+    </dialog>
+@endcanany
 
 {{-- Drawer: add and edit forms open here, from the right, without leaving the page (like Upwork) --}}
 <div id="drawer" class="drawer" hidden>

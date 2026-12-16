@@ -60,6 +60,9 @@
         </section>
     @endif
 
+    @if (request()->filled('focus'))
+        <a class="workspace-link" href="{{ route('customers.index') }}">All customers</a>
+    @endif
     <section class="card flex flex-col gap-4" aria-label="Customers" data-select-scope>
         {{-- Search on the left; the shared Distributor / Product / Medical rep bar on the right --}}
         <div class="customer-filters">
@@ -171,7 +174,11 @@
                         </td>
                     </tr>
                 @empty
-                    <tr><td colspan="{{ $canAssign ? 9 : 8 }}"><x-empty>No customers match. Customers appear here once a distributor file is confirmed, or when you add a direct customer.</x-empty></td></tr>
+                    <tr><td colspan="{{ $canAssign ? 9 : 8 }}"><x-empty>No customers match. Customers appear here once a distributor file is confirmed, or when you add a direct customer.</x-empty>
+                        @if ($canAddDirect)<a class="btn" data-drawer="#direct-form" href="{{ route('customers.index', ['add' => 'direct']) }}#direct-form">New direct customer</a>@endif
+                        @can('imports.view')<a class="btn" href="{{ route('imports.index') }}">Distributor files</a>@endcan
+                        <a class="btn" href="{{ route('customers.index', ['distributor' => 0]) }}">Show all customers</a>
+                    </td></tr>
                 @endforelse
                 </tbody>
                 @if ($customers->count())

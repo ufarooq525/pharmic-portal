@@ -18,12 +18,17 @@
         <section class="work-lane">
             <h2>Collections <span>{{ $collections->count() }}</span></h2>
             @forelse ($collections->take(5) as $row)
-                <a class="board-item" href="{{ route('ledger.index', $q + ['account' => $row['account']->key(), 'year' => $period->year]) }}">
+                <div class="board-item">
                     <small>{{ $row['account']->sub() }}</small>
                     <b>{{ $row['account']->name() }}</b>
                     <span>{{ fmt_rs($row['balance']) }} due</span>
-                    <strong>Open statement <x-icon name="arrow" :size="15" /></strong>
-                </a>
+                    <div class="flex w-full flex-wrap items-center justify-between gap-2 border-t border-line pt-2 text-[13px]">
+                        <a class="font-bold" href="{{ route('ledger.index', $q + ['account' => $row['account']->key(), 'year' => $period->year]) }}">Open statement</a>
+                        @can('ledger.record')
+                            <a class="btn btn-sm" href="{{ route('ledger.index', $q + ['account' => $row['account']->key()]) }}#pay-form" data-drawer="#pay-form" aria-label="Record payment for {{ $row['account']->name() }}">Record payment</a>
+                        @endcan
+                    </div>
+                </div>
             @empty
                 <p>No payments due for this month.</p>
             @endforelse

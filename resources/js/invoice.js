@@ -124,3 +124,13 @@ for (const type of ['input', 'change']) {
         }
     });
 }
+
+// Reuse the automatic blank line. Never submit the bill on Enter in Bonus.
+document.addEventListener('keydown', event => {
+    if (event.key !== 'Enter' || event.isComposing || !event.target.matches('#invoice-lines input[name$="[bonus]"]')) return;
+    event.preventDefault();
+    const row = event.target.closest('tr');
+    if (!row.nextElementSibling) event.target.form.querySelector('[data-add-row="#invoice-lines"]').click();
+    const next = row.nextElementSibling?.querySelector('select');
+    if (next) focusPicker(next);
+});

@@ -4,6 +4,7 @@ use App\Modules\Access\Http\Controllers\Web\AccountController;
 use App\Modules\Access\Http\Controllers\Web\CompanySettingsController;
 use App\Modules\Access\Http\Controllers\Web\ActivityController;
 use App\Modules\Access\Http\Controllers\Web\LoginController;
+use App\Modules\Access\Http\Controllers\Web\PortalSearchController;
 use App\Modules\Access\Http\Controllers\Web\RoleController;
 use App\Modules\Access\Http\Controllers\Web\UserController;
 use Illuminate\Support\Facades\Route;
@@ -12,6 +13,8 @@ Route::middleware('guest')->group(function () {
     Route::get('login', [LoginController::class, 'show'])->name('login');
     Route::post('login', [LoginController::class, 'store'])->middleware('throttle:10,1');
 });
+
+Route::get('find', PortalSearchController::class)->middleware('auth')->name('portal.find');
 
 Route::post('logout', [LoginController::class, 'destroy'])->middleware('auth')->name('logout');
 

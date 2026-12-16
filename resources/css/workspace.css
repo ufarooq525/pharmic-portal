@@ -405,3 +405,28 @@ html { scrollbar-gutter:stable; }
     table[data-cards] .card-field :is(select,.ts-wrapper) { width:100%; max-width:100%; }
     table[data-cards] td :is(input,button,span,a) { max-width:100%; white-space:normal; }
 }
+.portal-find > div > input { min-width:0; }
+.workspace-bar .quick-find { margin-left:auto; gap:10px; min-height:41px; }
+.quick-find kbd { font:600 12px Manrope,sans-serif; border-radius:5px; color:var(--sky-muted); background:var(--sky-sunk); padding:3px 6px; }
+.portal-find {
+    width:min(94vw,560px); max-height:75dvh; margin:10dvh auto auto; border-radius:18px; padding:18px;
+    background:var(--sky-surface); color:var(--sky-ink); border:1px solid var(--sky-line);
+}
+.portal-find::backdrop { background:#08193388; }
+.portal-find p { margin:12px 0; }
+.portal-find a { display:block; padding:12px; border-top:1px solid var(--sky-line); text-decoration:none; }
+.portal-find a:is(:hover,:focus) { background:var(--sky-soft); }
+.month-prompt { display:flex; align-items:center; gap:8px; justify-content:space-between; padding:4px 12px; border-radius:10px; background:var(--sky-soft); color:var(--sky-accent-text); font-size:13px; }
+.ledger-account { padding-bottom:4px; border-bottom:1px solid var(--sky-line); }
+.record-link { margin-left:14px; font-size:13px; font-weight:700; display:inline-flex; align-items:center; }
+@media(max-width:1170px) {
+    .workspace-bar .quick-find { width:40px; flex-shrink:0; justify-content:center; padding:0; }
+    .quick-find span, .quick-find kbd { display:none; }
+}
+@media(max-width:639px) {
+    .working-month input { width:122px; }
+    .workspace-bar:has(.quick-find) .workspace-actions { gap:4px; }
+    .workspace-bar:has(.quick-find) .workspace-actions .btn { padding-inline:7px; }
+    .tabs .tab { gap:5px; }
+    #main .ledger-account a.record-link { display:inline-flex; }
+}
