@@ -43,12 +43,12 @@ class NoRepeatedQueriesTest extends TestCase
         User::factory()->count(4)->create();
         User::factory()->role('medical_rep')->create(['medical_rep_id' => MedicalRep::first()->id]);
         $reps = MedicalRep::pluck('id');
-        foreach (\App\Modules\Distribution\Models\Customer::all() as $i => $cu) $this->put("/customers/{$cu->id}/reps", ['rep_1' => $reps[$i % count($reps)]]);
+        foreach (\App\Modules\Distribution\Models\Customer::all() as $i => $cu) $this->put("/customers/{$cu->id}/reps", ['rep' => $reps[$i % count($reps)]]);
 
         $irfan = Distributor::orderBy('id')->value('id');
         $import = Import::first()->id;
         $pages = ['/dashboard?period=2026-10', '/imports?period=2026-10', "/imports/$import", '/customers?period=2026-10', '/inventory?period=2026-10',
-            '/reports?period=2026-10', '/reports/customers?period=2026-10', "/invoices?period=2026-10&account=d:$irfan", '/invoices/'.\App\Modules\Billing\Models\Invoice::first()->id.'/print', "/ledger?year=2026&account=d:$irfan",
+            '/reports?period=2026-10', '/customers?period=2026-10&product='.$products[0]->id.'&rep='.$reps[0], '/sales?period=2026-10', '/sales?period=2026-10&view=direct', "/invoices?period=2026-10&account=d:$irfan", '/invoices/'.\App\Modules\Billing\Models\Invoice::first()->id.'/print', "/ledger?year=2026&account=d:$irfan",
             '/payroll?period=2026-10', '/payroll/'.$reps[0].'/payslip?period=2026-10', '/inventory/products', '/inventory/receipts', '/inventory/'.$products[0]->id.'/card?period=2026-10', "/distributors?distributor=$irfan", '/medical-reps',
             '/distributors/name-matching', '/users', '/users?tab=roles', '/activity', '/api/v1/customers', '/api/v1/imports?period=2026-10', '/api/v1/dashboard?period=2026-10', '/api/v1/products'];
         foreach ($pages as $url) {

@@ -32,7 +32,7 @@
     </script>
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
-<body>
+<body @if (request()->boolean('print')) data-print @endif>
 <div id="page-loader" class="page-loader" role="progressbar" aria-label="Loading" aria-hidden="true"></div>
 {{-- Shown while page data loads in the background (navigation, search, refresh, saving) --}}
 <div id="fetch-pill" class="fetch-pill" role="status" hidden><span class="spinner" aria-hidden="true"></span> Loading…</div>
@@ -42,9 +42,10 @@
     // Sidebar icons, by route name (24px stroke icons).
     $navIcons = [
         'workspace.board' => '<path d="M9 6h12M9 12h12M9 18h12M2 5l2 2 3-4M2 11l2 2 3-4M2 17l2 2 3-4"/>',
-        'workspace.sales' => '<path d="m2 18 7-7 4 4 9-10M15 5h7v7"/>',
+        'sales.index' => '<path d="m2 18 7-7 4 4 9-10M15 5h7v7"/>',
         'workspace.close' => '<rect x="4" y="10" width="16" height="11" rx="3"/><path d="M7 10V7a5 5 0 0 1 10 0v3m-5 5v2"/>',
         'dashboard' => '<rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/>',
+        'sales.index' => '<path d="M3 3v18h18"/><path d="m7 15 4-4 3 3 5-6"/>',
         'imports.index' => '<path d="M12 15V3"/><path d="m7 8 5-5 5 5"/><path d="M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/>',
         'imports.review' => '<path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h5"/><path d="M14 3v5h5"/><path d="M19 8v3"/><circle cx="16.5" cy="16.5" r="3"/><path d="m21 21-2.4-2.4"/>',
         'customers.index' => '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.4 3.4-5.5 6.5-5.5s5.7 2.1 6.5 5.5"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18.5 14.8c1.6.8 2.7 2.6 3 5.2"/>',
@@ -59,6 +60,7 @@
         'products.index' => '<path d="M21 8 12 3 3 8v8l9 5 9-5V8Z"/><path d="m3 8 9 5 9-5"/><path d="M12 13v8"/>',  // Inventory, for people who see products but not stock
         'openings.index' => '<path d="M4 20h16"/><path d="M6 16V9M10 16V5M14 16v-5M18 16V8"/>',
         'users.index' => '<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4.2-6 8-6s7 2 8 6"/><path d="m17.5 3.5 1.5 1.5 3-3"/>',
+        'company.edit' => '<path d="M4 21V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v16"/><path d="M16 9h2a2 2 0 0 1 2 2v10"/><path d="M8 7h4M8 11h4M8 15h4M3 21h18"/>',
         'activity.index' => '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
         'my.index' => '<path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21Z"/><circle cx="12" cy="9.5" r="2.5"/>',
     ];
@@ -79,6 +81,7 @@
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
             </button>
         </div>
+
 
         <nav aria-label="Pages" class="flex flex-1 flex-col gap-0.5 overflow-y-auto py-2 [scrollbar-width:thin]">
             @foreach ($navGroups as $group => $items)
@@ -101,7 +104,7 @@
         <div class="flex flex-col gap-2 border-t border-line px-1 pt-3">
             <div class="sb-user flex items-center gap-2.5 rounded-[14px] bg-sunk px-3 py-2.5" title="{{ $user->name }} · {{ $user->roleLabel() }}">
                 <span class="flex size-9 flex-none items-center justify-center rounded-full bg-seg text-[13px] font-extrabold text-nav" aria-hidden="true">{{ mb_strtoupper(mb_substr($user->name, 0, 1)) }}</span>
-                <span class="sb-label flex min-w-0 flex-1 flex-col leading-tight"><b class="truncate text-[13.5px]">{{ $user->name }}</b><span class="text-[12px] text-muted">{{ $user->roleLabel() }}</span></span>
+                <span class="sb-label flex min-w-0 flex-1 flex-col leading-tight"><b class="truncate text-[13.5px]">{{ $user->name }}</b><span class="text-[13px] text-muted">{{ $user->roleLabel() }}</span></span>
                 <a href="{{ route('account.show') }}" class="icon-btn" title="My account: change password" aria-label="My account" data-drawer="#password-form">
                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="15" r="4"/><path d="m10.8 12.2 9.2-9.2M17 6l3 3M14 9l2 2"/></svg>
                 </a>
@@ -123,11 +126,12 @@
                 <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
             </button>
             <span class="lg:hidden"><x-brand compact /></span>
-            <strong class="hidden truncate text-base lg:block">{{ config('pharmic.company') }}</strong>
+            <img class="hidden h-9 max-w-32 rounded-lg bg-white p-1 object-contain lg:block" src="{{ \App\Support\Company::get()->markUrl() }}" alt="{{ \App\Support\Company::get()->name }}">
+            <strong class="hidden truncate text-base xl:block">{{ \App\Support\Company::get()->name }}</strong>
             </div>
             <div class="workspace-actions">
                 <form method="get" action="{{ url()->current() }}" data-swap="period-form" class="working-month">
-                @foreach (request()->except(['period', 'page', 'new', 'kind', 'edit', 'add', 'entries_page']) as $key => $value)
+                @foreach (request()->except(['period', 'page', 'new', 'kind', 'edit', 'add', 'entries_page', 'duplicate']) as $key => $value)
                     @if (is_string($value))
                         <input type="hidden" name="{{ $key }}" value="{{ $value }}">
                     @endif
@@ -210,5 +214,9 @@
 </dialog>
 
 <div id="toasts" class="toasts" aria-live="polite"></div>
+@if (request()->boolean('print'))
+    {{-- Opened from a Print button: start printing once the page has drawn. --}}
+    <script>window.addEventListener('load', () => setTimeout(() => window.print(), 300));</script>
+@endif
 </body>
 </html>

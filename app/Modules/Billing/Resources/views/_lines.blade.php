@@ -10,23 +10,24 @@
         <tbody>
         @foreach ($lines as $l)
             <tr>
-                <td class="font-semibold">{{ $l['product_name'] }}</td>
+                <td class="font-semibold">{{ $l['product_name'] }}@if ((float) $l['units'] == 0 && (float) $l['bonus'] != 0)<span class="block text-[13px] font-normal text-muted">Bonus item</span>@endif</td>
                 <td class="r">{{ fmt_num($l['units']) }}</td>
-                <td class="r">{{ fmt_num($l['bonus']) }}</td>
-                <td class="r">{{ fmt_num($l['rate']) }}</td>
-                <td class="r">{{ fmt_num($l['value']) }}</td>
+                <td class="r">{{ fmt_num($l['bonus']) }}@if ((float) ($l['bonus_price'] ?? 0) > 0 && (float) $l['bonus'] != 0)<span class="block text-[13px] text-muted">@ {{ fmt_price($l['bonus_price']) }}</span>@endif</td>
+                {{-- A bonus item on its own is charged at its bonus price, not the trade price. --}}
+                <td class="r">@if ((float) $l['units'] == 0 && (float) $l['bonus'] != 0){{ (float) ($l['bonus_price'] ?? 0) > 0 ? fmt_price($l['bonus_price']) : 'Free' }}@else{{ fmt_price($l['rate']) }}@endif</td>
+                <td class="r">{{ fmt_num($l['value'], $precision ?? 0) }}</td>
                 <td class="r">{{ fmt_pct($l['sales_tax_rate']) }}</td>
-                <td class="r">{{ fmt_num($l['sales_tax']) }}</td>
+                <td class="r">{{ fmt_num($l['sales_tax'], $precision ?? 0) }}</td>
                 <td class="r">{{ fmt_pct($l['withholding_tax_rate']) }}</td>
-                <td class="r">{{ fmt_num($l['withholding_tax']) }}</td>
-                <td class="r font-bold">{{ fmt_num($l['total']) }}</td>
+                <td class="r">{{ fmt_num($l['withholding_tax'], $precision ?? 0) }}</td>
+                <td class="r font-bold">{{ fmt_num($l['total'], $precision ?? 0) }}</td>
             </tr>
         @endforeach
         </tbody>
         <tfoot>
         <tr>
-            <td>Total</td><td class="r">{{ fmt_num($totals['units']) }}</td><td class="r">{{ fmt_num($totals['bonus']) }}</td><td></td><td class="r">{{ fmt_num($totals['value']) }}</td>
-            <td></td><td class="r">{{ fmt_num($totals['sales_tax']) }}</td><td></td><td class="r">{{ fmt_num($totals['withholding_tax']) }}</td><td class="r">{{ fmt_num($totals['total']) }}</td>
+            <td>Total</td><td class="r">{{ fmt_num($totals['units']) }}</td><td class="r">{{ fmt_num($totals['bonus']) }}</td><td></td><td class="r">{{ fmt_num($totals['value'], $precision ?? 0) }}</td>
+            <td></td><td class="r">{{ fmt_num($totals['sales_tax'], $precision ?? 0) }}</td><td></td><td class="r">{{ fmt_num($totals['withholding_tax'], $precision ?? 0) }}</td><td class="r">{{ fmt_num($totals['total'], $precision ?? 0) }}</td>
         </tr>
         </tfoot>
     </table>

@@ -1,20 +1,4 @@
-# Protects the project when the whole folder is web-reachable (e.g. Laragon serving C:\laragon\www,
-# opened as http://localhost/pharmic-portal/). Only the public/ folder may be served: .env, storage
-# (uploaded PDFs, logs), vendor and the source code are refused. On a real server, point the
-# document root at public/ instead.
-Options -Indexes
-
-<IfModule mod_rewrite.c>
-    RewriteEngine On
-    RewriteRule ^$ public/ [R=302,L]
-    RewriteRule !^public(/|$) - [F,L]
-</IfModule>
-
-<IfModule !mod_rewrite.c>
-    Require all denied
-</IfModule>
-
-# Never serve dot-files (.env, .git, …) anywhere below this folder.
-<FilesMatch "^\.">
-    Require all denied
-</FilesMatch>
+# The app's root folder sits inside public_html on shared hosting. Only public/ is the web root (the
+# subdomain points there); deny everything else, so .env, storage and the code can't be opened through
+# the main domain (e.g. umerfarooqtech.com/pharmiclh/.env).
+Require all denied

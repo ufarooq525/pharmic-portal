@@ -40,6 +40,7 @@ class OpeningsController
                 'imports' => DB::table('imports')->count(),
                 'invoices' => DB::table('invoices')->count(),
                 'payments' => DB::table('payments')->count(),
+                'customers' => DB::table('customers')->count(),
             ],
         ]);
     }

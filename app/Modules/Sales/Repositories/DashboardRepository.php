@@ -2,16 +2,19 @@
 
 namespace App\Modules\Sales\Repositories;
 
-use App\Modules\Imports\Enums\ImportStatus;
+use App\Modules\Billing\Repositories\InvoiceLineRepository;
+use App\Modules\Billing\Repositories\InvoiceRepository;
 use App\Modules\Catalog\Models\Product;
 use App\Modules\Distribution\Models\Distributor;
+use App\Modules\Distribution\Models\MedicalRep;
+use App\Modules\Imports\Enums\ImportStatus;
 use App\Modules\Imports\Models\Import;
 use App\Modules\Imports\Models\ImportRow;
+use App\Modules\Ledger\Repositories\LedgerRepository;
+use App\Modules\Payroll\Repositories\IncentiveRepository;
+use App\Modules\Payroll\Repositories\PayrollRepository;
 use App\Modules\Sales\Models\SaleLine;
 use App\Support\Period;
-use App\Modules\Billing\Repositories\InvoiceRepository;
-use App\Modules\Ledger\Repositories\LedgerRepository;
-use App\Modules\Payroll\Repositories\PayrollRepository;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -32,6 +35,9 @@ class DashboardRepository
         private readonly LedgerRepository $ledger,
         private readonly InvoiceRepository $invoices,
         private readonly PayrollRepository $payroll,
+        private readonly IncentiveRepository $incentives,
+        private readonly InvoiceLineRepository $invoiceLines,
+        private readonly InventoryRepository $inventory,
     ) {}
 
     /**
@@ -47,6 +53,8 @@ class DashboardRepository
 
         return [
             'outstanding' => $ledger->sum('balance'),
+            // Still to collect: only what accounts owe (an account in credit doesn't reduce it).
+            'toCollect' => $ledger->sum(fn ($r) => max(0, $r['balance'])),
             'received' => $ledger->sum('received'),
             'invoiced' => $ledger->sum('invoiced'),
             'invoices' => $issued['count'],
@@ -78,8 +86,8 @@ class DashboardRepository
         $this->scope = $scope;
         $this->filters = array_merge($this->filters, array_intersect_key($filters, $this->filters));
 
-        // Cached per month, scope and filters; any upload, confirm or stock change (new or edited) produces a new key.
-        $stamp = implode('|', [Import::max('updated_at'), json_encode(DB::table('stock_movements')->selectRaw('MAX(id) AS id, MAX(updated_at) AS at')->first()), DB::table('customer_medical_rep')->max('updated_at'), json_encode($scope), json_encode($this->filters)]);
+        // Cached per month, scope and filters; any upload, confirm, invoice or stock change (new or edited) produces a new key.
+        $stamp = implode('|', [Import::max('updated_at'), json_encode(DB::table('invoices')->selectRaw('MAX(id) AS id, MAX(updated_at) AS at')->first()), json_encode(DB::table('stock_movements')->selectRaw('MAX(id) AS id, MAX(updated_at) AS at')->first()), json_encode(DB::table('customer_medical_rep')->selectRaw('MAX(updated_at) AS at, COUNT(*) AS n')->first()), DB::table('product_rates')->max('updated_at'), json_encode($scope), json_encode($this->filters)]);
 
         return Cache::remember('dashboard:month-files:'.$period->format('Y-m').':'.md5($stamp), now()->addMinutes(10), fn () => $this->build($period));
     }
@@ -119,21 +127,31 @@ class DashboardRepository
             'byProduct' => $this->byProduct($period),
             'topCustomers' => $this->topCustomers($period),
             'stock' => $this->stockCover($period),
+            'stockValue' => $this->inventory->stockFor($period)->sum('value_cost'),
+            'distributorData' => $this->distributorData($period),
             'filters' => $this->filters,
         ];
     }
 
+    /** The month's figures from issued invoices (less returns and credit notes); customers who bought, from the files. */
     private function totals(CarbonImmutable $period): array
     {
-        $row = $this->sales()->whereDate('period', $period)->toBase()->selectRaw('
-            COALESCE(SUM(units), 0) AS units, COALESCE(SUM(bonus_units), 0) AS bonus_units,
-            COALESCE(SUM(value_exfp), 0) AS value_exfp, COALESCE(SUM(value_tp), 0) AS value_tp,
-            COALESCE(SUM(value_exfp - units * cost_price), 0) AS gross_profit,
-            COALESCE(SUM(bonus_units * cost_price), 0) AS bonus_cost,
-            COALESCE(SUM(sales_tax), 0) AS sales_tax, COALESCE(SUM(withholding_tax), 0) AS withholding_tax,
-            COALESCE(SUM(incentive), 0) AS incentive, COUNT(DISTINCT customer_id) AS customers')->first();
+        $row = $this->invoiced($period)->selectRaw('
+            COALESCE(SUM(il.units), 0) AS units, COALESCE(SUM(il.bonus), 0) AS bonus_units,
+            COALESCE(SUM(il.units * il.exfp_price), 0) AS value_exfp, COALESCE(SUM(il.value), 0) AS value_tp,
+            COALESCE(SUM(il.units * (il.exfp_price - il.cost_price)), 0) AS gross_profit,
+            COALESCE(SUM(il.bonus * il.cost_price), 0) AS bonus_cost,
+            COALESCE(SUM(il.sales_tax), 0) AS sales_tax, COALESCE(SUM(il.withholding_tax), 0) AS withholding_tax,
+            COALESCE(SUM(il.incentive), 0) AS incentive')->first();
 
-        return array_map('floatval', (array) $row);
+        return array_map('floatval', (array) $row)
+            + ['customers' => (float) $this->sales()->whereDate('period', $period)->distinct()->count('customer_id')];
+    }
+
+    /** The company's own sales: the month's invoice lines within the viewer's scope and the dashboard filters. */
+    private function invoiced(CarbonImmutable $from, ?CarbonImmutable $to = null)
+    {
+        return $this->invoiceLines->sold($from, $to, $this->incentiveFilters());
     }
 
     /** One row per distributor: has this month's file arrived, and where is it in the flow. */
@@ -174,7 +192,7 @@ class DashboardRepository
                 : ['what' => "{$i->distributor->name} file", 'detail' => ($names ? $names.' product '.str('name')->plural($names).' not linked yet; ' : 'Uploaded; ').count($i->customers).' customers waiting for review', 'cta' => 'Review import', 'tone' => 'warn', 'url' => route('imports.show', $i)];
         }
 
-        // Files not received yet: one item for all of them (the checklist beside it names each one).
+        // Files not received yet: one item for all of them, naming each.
         $missing = $this->distributors()->whereDoesntHave('imports', fn ($w) => $w->whereDate('period', $period))->orderBy('name')->get(['id', 'name']);
         if ($missing->count() === 1) {
             $d = $missing->first();
@@ -184,26 +202,70 @@ class DashboardRepository
                 'cta' => 'Upload', 'tone' => 'mute', 'url' => route('imports.index', $q)];
         }
 
-        $noRep = $this->sales()->whereDate('period', $period)->whereDoesntHave('customer.medicalReps')->distinct()->count('customer_id');
+        $noRep = (int) $this->incentives->unassigned($period, $this->incentiveFilters())->invoices;
         if ($noRep) {
-            $actions[] = ['what' => 'Customers without a rep', 'detail' => "{$noRep} customers bought in {$month}; their incentive is on hold", 'cta' => 'Assign reps', 'tone' => 'warn', 'url' => route('customers.index', $q + ['status' => 'needs_rep'])];
+            $actions[] = ['what' => 'Invoices without a medical rep', 'detail' => "{$noRep} {$month} ".($noRep === 1 ? 'invoice earns' : 'invoices earn').' no incentive for anyone', 'cta' => 'Invoices', 'tone' => 'warn', 'url' => route('invoices.index', $q)];
         }
 
-        foreach (array_filter($this->stockCover($period), fn ($s) => $s['level'] !== 'ok') as $s) {
-            $actions[] = ['what' => "{$s['name']} stock", 'detail' => $s['level'] === 'out'
-                ? 'Out of stock ('.fmt_num($s['closing']).' units)'
-                : 'About '.fmt_num($s['cover'], 1).' months left at the current pace ('.fmt_num($s['closing']).' units)', 'cta' => 'Inventory', 'tone' => $s['level'] === 'out' ? 'bad' : 'warn', 'url' => route('inventory.index', $q)];
+        // The distributors' customers that still need an MR: one row, opening the list already filtered.
+        $needRep = $this->distributorData($period)['needRep'];
+        if ($needRep) {
+            $actions[] = ['what' => "{$needRep} distributor ".str('customer')->plural($needRep).' need a medical rep', 'detail' => 'Customers from the '.$month.' files with no MR yet', 'cta' => 'Assign', 'tone' => 'warn', 'url' => route('customers.index', $q + ['status' => 'needs_rep'])];
+        }
+
+        // Medical reps missing set-up (base salary or phone): payroll and WhatsApp payslips need both (M12).
+        if (auth()->user()?->can('reps.view') && $this->scope === null) {
+            $reps = MedicalRep::where('is_active', true)
+                ->where(fn ($w) => $w->whereNull('base_salary')->orWhere('base_salary', '<=', 0)->orWhereNull('phone')->orWhere('phone', ''))
+                ->orderBy('name')->get(['name', 'base_salary', 'phone']);
+            if ($reps->isNotEmpty()) {
+                $noSalary = $reps->filter(fn ($r) => ! (float) $r->base_salary)->count();
+                $noPhone = $reps->filter(fn ($r) => blank($r->phone))->count();
+                $actions[] = ['what' => $reps->count().' medical '.str('rep')->plural($reps->count()).' not fully set up',
+                    'detail' => collect([$noSalary ? "{$noSalary} without a base salary" : null, $noPhone ? "{$noPhone} without a phone number" : null])->filter()->join(', ').'. Payroll needs both.',
+                    'cta' => 'Medical reps', 'tone' => 'warn', 'url' => route('reps.index')];
+            }
+        }
+
+        // Stock: one row for every product that needs reordering, with their names under it.
+        $low = collect($this->stockCover($period))->where('level', '!=', 'ok');
+        if ($low->isNotEmpty()) {
+            $actions[] = ['what' => $low->count().' '.($low->count() === 1 ? 'product needs' : 'products need').' reordering',
+                'detail' => $low->map(fn ($s) => $s['name'].($s['level'] === 'out' ? ' (out of stock)' : ' ('.fmt_num($s['closing']).' left)'))->join(', '),
+                'cta' => 'Inventory', 'tone' => $low->contains('level', 'out') ? 'bad' : 'warn', 'url' => route('inventory.index', $q)];
         }
 
         return $actions;
     }
 
-    /** Sales at Ex-FP for the six months up to the selected one. Months without data show as zero. */
+    /** Use the same dated, signed lines as Reports → Summary. Never include pre-launch months. */
+    public function invoiceMonths(CarbonImmutable $period, ?array $scope): array
+    {
+        $end = $period->startOfMonth();
+        $first = $end->subMonths(5)->max($end->setDate(2026, 9, 1));
+        if ($first->gt($end)) {
+            return [];
+        }
+
+        $month = 'SUBSTR(COALESCE(i.issued_on, i.period), 1, 7)';
+        $rows = $this->invoiceLines->between($first, $end->endOfMonth(), ['scope' => $scope])
+            ->selectRaw("$month AS sales_month, COUNT(DISTINCT i.id) AS documents, SUM(il.value) AS net")
+            ->groupByRaw($month)->get()->keyBy('sales_month');
+        $result = [];
+        for ($date = $first; $date->lte($end); $date = $date->addMonth()) {
+            $key = $date->format('Y-m');
+            $result[] = ['month' => $key, 'label' => $date->format('M'),
+                'documents' => (int) ($rows[$key]->documents ?? 0), 'value' => round((float) ($rows[$key]->net ?? 0), 2)];
+        }
+
+        return $result;
+    }
+
+    /** Invoiced sales at trade price for the six months up to the selected one. Months without invoices show as zero. */
     private function trend(CarbonImmutable $period): array
     {
         $from = $period->subMonths(5);
-        $rows = $this->sales()->whereDate('period', '>=', $from)->whereDate('period', '<=', $period)
-            ->toBase()->selectRaw('period, SUM(value_exfp) AS value, SUM(units) AS units')->groupBy('period')->get()
+        $rows = $this->invoiced($from, $period)->selectRaw('i.period, SUM(il.value) AS value')->groupBy('i.period')->get()
             ->keyBy(fn ($r) => substr((string) $r->period, 0, 7));
 
         return collect(range(0, 5))->map(function ($i) use ($from, $rows) {
@@ -213,45 +275,55 @@ class DashboardRepository
         })->all();
     }
 
+    /** Invoiced to each distributor (direct customers together under "Direct sales"). */
     private function byDistributor(CarbonImmutable $period): array
     {
-        return $this->sales()->whereDate('period', $period)
-            ->join('distributors', 'distributors.id', '=', 'sale_lines.distributor_id')
-            ->toBase()->selectRaw('distributors.name, SUM(sale_lines.value_exfp) AS value, SUM(sale_lines.units) AS units, COUNT(DISTINCT sale_lines.customer_id) AS customers')
+        return $this->invoiced($period)->join('distributors', 'distributors.id', '=', 'i.distributor_id')
+            ->selectRaw('distributors.name, SUM(il.units * il.exfp_price) AS value, SUM(il.units) AS units, COUNT(DISTINCT CASE WHEN i.kind = \'invoice\' THEN i.id END) AS invoices')
             ->groupBy('distributors.id', 'distributors.name')->orderByDesc('value')->get()
-            ->map(fn ($r) => ['label' => $r->name, 'value' => (float) $r->value, 'display' => fmt_rs($r->value), 'sub' => fmt_num($r->units).' units · '.$r->customers.' customers'])->all();
+            ->map(fn ($r) => ['label' => $r->name, 'value' => (float) $r->value, 'display' => fmt_rs($r->value), 'sub' => fmt_num($r->units).' units · '.$r->invoices.' '.str('invoice')->plural($r->invoices)])->all();
     }
 
-    /** Sales and incentive credited to each rep, split by the customer's share. */
+    /** Sales invoiced and incentive earned by each rep, from the month's invoices. */
     private function byRep(CarbonImmutable $period): array
     {
-        $rows = DB::table('sale_lines as s')
-            ->join('customer_medical_rep as cr', 'cr.customer_id', '=', 's.customer_id')
-            ->join('medical_reps as m', 'm.id', '=', 'cr.medical_rep_id')
-            ->join('territories as t', 't.id', '=', 'm.territory_id')
-            ->whereDate('s.period', $period)
-            ->when($this->scope, fn ($q, $ids) => $q->whereIn('s.distributor_id', $ids))
-            ->selectRaw('m.name, t.name AS territory, SUM(s.value_exfp * cr.share_percent / 100) AS value, SUM(s.incentive * cr.share_percent / 100) AS incentive')
-            ->groupBy('m.id', 'm.name', 't.name')->orderByDesc('value')->get()
-            ->map(fn ($r) => ['name' => $r->name, 'territory' => $r->territory, 'value' => (float) $r->value, 'incentive' => (float) $r->incentive])->all();
+        $byRep = $this->incentives->byRep($period, $this->incentiveFilters());
+        $rows = MedicalRep::with('territory:id,name')->findMany($byRep->keys())
+            ->map(fn ($m) => ['name' => $m->name, 'territory' => $m->territory->name, 'value' => (float) $byRep[$m->id]->sales, 'incentive' => (float) $byRep[$m->id]->incentive])
+            ->sortByDesc('value')->values()->all();
 
-        $waiting = (float) $this->sales()->whereDate('period', $period)->whereDoesntHave('customer.medicalReps')->sum('incentive');
+        return ['rows' => $rows, 'waiting' => (float) $this->incentives->unassigned($period, $this->incentiveFilters())->incentive];
+    }
 
-        return ['rows' => $rows, 'waiting' => $waiting];
+    /** The dashboard's scope and filters, for the invoice-based incentive. */
+    private function incentiveFilters(): array
+    {
+        return ['scope' => $this->scope] + $this->filters;
     }
 
     private function byProduct(CarbonImmutable $period): array
     {
-        return $this->sales()->whereDate('period', $period)
-            ->join('products', 'products.id', '=', 'sale_lines.product_id')
-            ->toBase()->selectRaw('products.name, SUM(sale_lines.units) AS units, SUM(sale_lines.bonus_units) AS bonus, SUM(sale_lines.value_exfp) AS value')
+        return $this->invoiced($period)->join('products', 'products.id', '=', 'il.product_id')
+            ->selectRaw('products.name, SUM(il.units) AS units, SUM(il.bonus) AS bonus, SUM(il.units * il.exfp_price) AS value')
             ->groupBy('products.id', 'products.name')->orderByDesc('units')->get()
             ->map(fn ($r) => ['label' => $r->name, 'value' => (float) $r->units, 'display' => fmt_num($r->units), 'sub' => '+ '.fmt_num($r->bonus).' bonus · '.fmt_rs($r->value)])->all();
     }
 
+    /** The distributors' customer-wise files for the month, in brief: what they sold on, to how many customers, how many still need an MR. */
+    private function distributorData(CarbonImmutable $period): array
+    {
+        $files = DB::table('sale_lines as sl')->whereDate('sl.period', $period)->whereNull('sl.invoice_id')
+            ->when($this->scope, fn ($q, $ids) => $q->whereIn('sl.distributor_id', $ids));
+        $row = (clone $files)->selectRaw('COALESCE(SUM(sl.value_tp), 0) AS sold_on, COUNT(DISTINCT sl.customer_id) AS customers')->first();
+        $needRep = (clone $files)->whereNotIn('sl.customer_id', DB::table('customer_medical_rep')->select('customer_id'))->distinct()->count('sl.customer_id');
+
+        return ['soldOn' => (float) $row->sold_on, 'customers' => (int) $row->customers, 'needRep' => (int) $needRep];
+    }
+
+    /** The biggest buyers, as the distributors' files report them (to verify, not for stock or pay). */
     private function topCustomers(CarbonImmutable $period): array
     {
-        return $this->sales()->whereDate('period', $period)
+        return $this->sales()->whereNull('sale_lines.invoice_id')->whereDate('period', $period)
             ->join('customers', 'customers.id', '=', 'sale_lines.customer_id')
             ->join('distributors', 'distributors.id', '=', 'sale_lines.distributor_id')
             ->toBase()->selectRaw('customers.name, customers.area, distributors.name AS distributor, SUM(sale_lines.units) AS units, SUM(sale_lines.value_tp) AS value')

@@ -14,6 +14,7 @@ enum StockMovementType: string
     case Sale = 'sale';
     case Return = 'return';
     case Adjustment = 'adjustment';
+    case TransferOut = 'transfer_out';
 
     public function label(): string
     {
@@ -23,6 +24,7 @@ enum StockMovementType: string
             self::Sale => 'Sold + bonus',
             self::Return => 'Return',
             self::Adjustment => 'Adjustment',
+            self::TransferOut => 'Transfer out',
         };
     }
 }

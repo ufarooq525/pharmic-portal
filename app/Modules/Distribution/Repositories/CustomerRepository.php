@@ -20,11 +20,12 @@ class CustomerRepository extends Repository
         return Customer::class;
     }
 
-    /** Search and distributor filter shared by the list and the pill counts. */
-    public function base(?array $distributorIds, ?int $distributorId, string $search): Builder
+    /** Search, distributor and medical rep filters shared by the list, the totals and the pill counts. */
+    public function base(?array $distributorIds, ?int $distributorId, string $search, ?int $repId = null): Builder
     {
         return $this->scopeToDistributors($this->query(), $distributorIds)
             ->when($distributorId, fn (Builder $q) => $q->where('distributor_id', $distributorId))
+            ->when($repId, fn (Builder $q) => $q->whereHas('medicalReps', fn ($r) => $r->whereKey($repId)))
             ->when($search !== '', fn (Builder $q) => $q->where(fn (Builder $w) => $w
                 ->where('name', 'like', "%{$search}%")->orWhere('area', 'like', "%{$search}%")->orWhere('code', $search)));
     }
@@ -47,14 +48,39 @@ class CustomerRepository extends Repository
         return collect(CustomerFilter::cases())->mapWithKeys(fn (CustomerFilter $f) => [$f->value => $this->filter(clone $base, $f, $period)->count()])->all();
     }
 
-    /** The paginated list with distributor, reps and this month's units and value, all eager-loaded. */
-    public function list(Builder $base, CustomerFilter $filter, CarbonImmutable $period, int $perPage = 30): LengthAwarePaginator
+    /**
+     * The paginated list with distributor, reps and this month's units, bonus, value and taxes (optionally
+     * for one product), all eager-loaded. A print (?print=1) or an export gets every row on one page.
+     */
+    public function list(Builder $base, CustomerFilter $filter, CarbonImmutable $period, int $perPage = 30, ?int $productId = null, bool $all = false, bool $byArea = false): LengthAwarePaginator
     {
-        return $this->filter($base, $filter, $period)
+        $month = fn ($q) => $q->whereDate('period', $period)->when($productId, fn ($p) => $p->where('product_id', $productId));
+
+        return $this->filter(clone $base, $filter, $period)
             ->with(['distributor:id,name', 'medicalReps:id,name,territory_id', 'medicalReps.territory:id,name'])
-            ->withSum(['saleLines as month_units' => fn ($q) => $q->whereDate('period', $period)], 'units')
-            ->withSum(['saleLines as month_value' => fn ($q) => $q->whereDate('period', $period)], 'value_tp')
-            ->orderBy('name')->paginate(PerPage::resolve('page', $perPage))->withQueryString();
+            ->withSum(['saleLines as month_units' => $month], 'units')
+            ->withSum(['saleLines as month_bonus' => $month], 'bonus_units')
+            ->withSum(['saleLines as month_value' => $month], 'value_tp')
+            ->withSum(['saleLines as month_sales_tax' => $month], 'sales_tax')
+            ->withSum(['saleLines as month_wht' => $month], 'withholding_tax')
+            ->when($byArea, fn ($q) => $q->orderBy('area'))->orderBy('name')->paginate($all ? 100000 : PerPage::resolve('page', $perPage))->withQueryString();
+    }
+
+    /** The ids of every customer in the list (all pages), for "Select all matching". */
+    public function matchingIds(Builder $base, CustomerFilter $filter, CarbonImmutable $period): array
+    {
+        return $this->filter(clone $base, $filter, $period)->pluck('customers.id')->all();
+    }
+
+    /** The month's totals for every customer in the list (all pages), optionally for one product. */
+    public function totals(Builder $base, CustomerFilter $filter, CarbonImmutable $period, ?int $productId = null): object
+    {
+        $ids = $this->filter(clone $base, $filter, $period)->select('customers.id');
+
+        return DB::table('sale_lines')->whereIn('customer_id', $ids)->whereDate('period', $period)
+            ->when($productId, fn ($q) => $q->where('product_id', $productId))
+            ->selectRaw('COALESCE(SUM(units), 0) AS units, COALESCE(SUM(bonus_units), 0) AS bonus, COALESCE(SUM(value_tp), 0) AS value, COALESCE(SUM(sales_tax), 0) AS sales_tax, COALESCE(SUM(withholding_tax), 0) AS wht')
+            ->first();
     }
 
     /** Customers with confirmed sales in a month, among some distributors. */

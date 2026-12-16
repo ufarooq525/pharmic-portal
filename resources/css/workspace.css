@@ -84,8 +84,8 @@
 .home-grid figure { max-height: 250px; }
 .home-grid .trend-chart { max-height: 235px; }
 .month-numbers, .billing-summary { display: grid; margin: 0; }
-.month-numbers { grid-template-columns: repeat(3,minmax(0,1fr)); padding: 8px 0; }
-.month-numbers > div + div { border-left: 1px solid var(--sky-line); padding-left: 12px; }
+.month-numbers { row-gap: 12px; grid-template-columns: repeat(2,minmax(0,1fr)); padding: 8px 0; }
+.month-numbers > div:nth-child(even) { border-left: 1px solid var(--sky-line); padding-left: 12px; }
 .month-numbers dt, .billing-summary dt { font-size: 13px; color: var(--sky-muted); font-weight: 600; }
 .month-numbers dd, .billing-summary dd { margin: 3px 0 0; font-size: clamp(17px,1.35vw,23px); line-height: 1.3; font-weight:800; letter-spacing:-.04em; font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
 .dashboard-more .dash-grid > :is([aria-labelledby=dist-h],[aria-labelledby=nosales-h]) { grid-column: 1/-1; }

@@ -34,7 +34,7 @@ class Customer extends Model
         return $code ?: PdfImportReader::normalise($name).'|'.($area ?? '');
     }
 
-    /** A customer can be shared between reps; share_percent splits the credit. */
+    /** The customer's medical rep: at most one (unique per customer), share_percent always 100. */
     public function medicalReps(): BelongsToMany
     {
         return $this->belongsToMany(MedicalRep::class)->withPivot('share_percent')->withTimestamps();

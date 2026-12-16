@@ -29,15 +29,13 @@
     @if ($reps && $c['customer_id'])
         <form method="post" action="{{ route('customers.reps', $c['customer_id']) }}" class="flex flex-wrap items-center gap-1.5">
             @csrf @method('put')
-            @foreach ([1, 2] as $slot)
-                <label for="drawer-rep{{ $slot }}" class="sr-only">{{ $slot === 1 ? 'Medical rep' : 'Second rep (50/50)' }} for {{ $c['name'] }}</label>
-                <select id="drawer-rep{{ $slot }}" name="rep_{{ $slot }}" class="field min-h-9 w-auto max-w-48 py-1 text-[13px] {{ $slot === 1 && ! $c['rep_ids'] ? 'border-warn' : '' }}">
-                    <option value="">{{ $slot === 1 ? 'No rep' : '+ second rep' }}</option>
-                    @foreach ($reps as $r)
-                        <option value="{{ $r->id }}" @selected(($c['rep_ids'][$slot - 1] ?? null) === $r->id)>{{ $r->name }} · {{ $r->territory->name }}</option>
-                    @endforeach
-                </select>
-            @endforeach
+            <label for="drawer-rep" class="sr-only">Medical rep for {{ $c['name'] }}</label>
+            <select id="drawer-rep" name="rep" class="field min-h-9 w-auto max-w-48 py-1 text-[13px] {{ ! $c['rep_ids'] ? 'border-warn' : '' }}">
+                <option value="">No rep</option>
+                @foreach ($reps as $r)
+                    <option value="{{ $r->id }}" @selected(($c['rep_ids'][0] ?? null) === $r->id)>{{ $r->name }} · {{ $r->territory->name }}</option>
+                @endforeach
+            </select>
             <button class="btn btn-sm">Save</button>
         </form>
     @elseif (! $c['customer_id'] && ! $c['reps'])
@@ -57,7 +55,7 @@
     <div class="grid grid-cols-2 gap-2.5 sm:grid-cols-5">
         @foreach ([['Units', $c['units']], ['Bonus', $c['bonus']], ['Value, Rs', $c['value']], ['Sales tax', $c['sales_tax']], ['WHT', $c['withholding_tax']]] as [$label, $value])
             <div class="flex flex-col gap-0.5 rounded-2xl bg-sunk px-3.5 py-2.5">
-                <span class="text-[12px] font-bold text-muted">{{ $label }}</span>
+                <span class="text-[13px] font-bold text-muted">{{ $label }}</span>
                 <span class="num text-[17px] font-semibold">{{ fmt_num($value) }}</span>
             </div>
         @endforeach
@@ -81,12 +79,12 @@
                 @foreach ($c['lines'] as $i => $l)
                     <tr @if (! $l['product']) class="bg-bad-soft" @endif>
                         <td>
-                            <span class="font-mono text-[12.5px]">{{ $l['code_in_file'] ? $l['code_in_file'].' · ' : '' }}{{ $l['name_in_file'] }}</span>
+                            <span class="font-mono text-[13px]">{{ $l['code_in_file'] ? $l['code_in_file'].' · ' : '' }}{{ $l['name_in_file'] }}</span>
                             @if ($l['added'])<x-chip tone="info" class="ml-1.5" title="Not in the PDF: added by hand">Added</x-chip>
                             @elseif ($l['edited'])<x-chip tone="info" class="ml-1.5" title="{{ $l['read_as'] }}">Edited</x-chip>@endif
-                            @if ($l['read_as'])<span class="block text-[12px] text-muted">{{ $l['read_as'] }}</span>@endif
-                            @if ($l['note'])<span class="block text-[12px] {{ $l['product'] ? 'text-muted' : 'font-semibold text-bad' }}">{{ $l['note'] }}</span>@endif
-                            <span class="block text-[12px] text-muted">{{ $l['bonus_why'] }}</span>
+                            @if ($l['read_as'])<span class="block text-[13px] text-muted">{{ $l['read_as'] }}</span>@endif
+                            @if ($l['note'])<span class="block text-[13px] {{ $l['product'] ? 'text-muted' : 'font-semibold text-bad' }}">{{ $l['note'] }}</span>@endif
+                            <span class="block text-[13px] text-muted">{{ $l['bonus_why'] }}</span>
                             @if ($l['source_text'])
                                 <span class="mt-1 block rounded-md bg-sunk px-2 py-1 font-mono text-[11.5px] text-muted" title="The line as printed in the PDF">Page {{ $l['source_page'] }}: {{ $l['source_text'] }}</span>
                             @endif
@@ -138,7 +136,7 @@
     @endif
 
     @if ($canEdit)
-        <p class="m-0 text-[12px] text-muted">
+        <p class="m-0 text-[13px] text-muted">
             Correct a misread figure in its row and press Save; value left empty is worked out from the month’s trade price.
             @unless ($bonusEditable) Bonus comes from the distributor’s bonus setting, not from these lines. @endunless
             After each change the lines are checked against the file’s grand total again.

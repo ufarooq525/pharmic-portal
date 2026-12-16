@@ -35,12 +35,18 @@
             <img class="login-landscape" src="{{ asset('images/lotvia-valley.svg') }}" alt="" width="650" height="300">
         </div>
 
-        <p class="hero-sub relative m-0 text-sm max-lg:hidden">{{ config('pharmic.company') }}</p>
+        <div class="relative flex flex-col gap-2 max-lg:hidden" aria-hidden="true">
+            <div class="close-track max-w-[340px]">
+                <span class="close-seg" data-tone="ok"></span><span class="close-seg" data-tone="ok"></span><span class="close-seg" data-tone="ok"></span><span class="close-seg" data-tone="warn"></span><span class="close-seg"></span><span class="close-seg"></span>
+            </div>
+            <span class="hero-sub text-[13px]">Only confirmed files count.</span>
+        </div>
     </aside>
 
     <main class="flex items-center justify-center px-4 py-10 sm:px-8">
         <div class="card flex w-full max-w-[420px] flex-col gap-5 p-7 sm:p-8">
             <div class="flex flex-col gap-1">
+                <img class="mb-3 h-12 max-w-48 rounded-xl bg-white p-2 object-contain" src="{{ \App\Support\Company::get()->markUrl() }}" alt="{{ \App\Support\Company::get()->name }}">
                 <h1 class="m-0 text-[26px] font-extrabold tracking-[-0.025em]">Welcome back</h1>
                 <p class="m-0 text-[14px] text-muted">Sign in to {{ config('pharmic.brand') }}.</p>
             </div>

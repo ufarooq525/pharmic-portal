@@ -22,7 +22,9 @@ use DomainException;
  *  - the lines are priced at that date's rates and frozen with a number (INV-/RET-yymm-0001);
  *  - stock goes out (sold + bonus units) or, for a return, comes back in, on that date;
  *  - the account's ledger is charged (a return invoice credits it);
- *  - for a direct customer, the lines are also posted as sales, so reports and the rep's incentive count them.
+ *  - it counts for the medical rep chosen on it (a direct customer's own rep when none is given):
+ *    the rep's incentive is the lines' Ex-FP value × each product's incentive %;
+ *  - for a direct customer, the lines are also posted as sales, so the sales reports count them.
  * A mistake is corrected by cancelling it with a credit note, which undoes all of this.
  */
 class IssueInvoice extends Action
@@ -31,7 +33,8 @@ class IssueInvoice extends Action
 
     /**
      * @param  list<array{product_id: int, units: float, bonus: ?float}>  $lines
-     * @param  array{reference?: ?string, note?: ?string}  $details
+     * @param  array{reference?: ?string, note?: ?string, medical_rep_id?: ?int}  $details
+     *   medical_rep_id: the rep the invoice counts for; null for none. Left out, a direct customer's own rep.
      */
     public function handle(Account $account, CarbonImmutable $date, InvoiceKind $kind, array $lines, User $user, array $details = []): Invoice
     {
@@ -44,14 +47,18 @@ class IssueInvoice extends Action
         MonthLock::assertOpen($date, 'its invoices');
 
         $priced = $this->invoices->price($lines, $date, $kind);
+        $repId = array_key_exists('medical_rep_id', $details)
+            ? $details['medical_rep_id']
+            : $account->customer?->medicalReps()->value('medical_reps.id');
         $period = $date->startOfMonth();
 
-        $invoice = $this->transaction(function () use ($account, $date, $period, $kind, $priced, $user, $details) {
+        $invoice = $this->transaction(function () use ($account, $date, $period, $kind, $priced, $user, $details, $repId) {
             $invoice = $this->invoices->create($this->invoices->totals($priced) + [
                 'number' => $this->invoices->nextNumber($kind, $period),
                 'kind' => $kind,
                 'distributor_id' => $account->distributor->id,
                 'customer_id' => $account->customer?->id,
+                'medical_rep_id' => $repId,
                 'period' => $period->toDateString(),
                 'issued_on' => $date->toDateString(),
                 'reference' => $details['reference'] ?? null,
@@ -94,7 +101,7 @@ class IssueInvoice extends Action
                         'withholding_tax_rate' => $line['withholding_tax_rate'],
                         'withholding_tax' => $line['withholding_tax'],
                         'incentive_rate' => $line['incentive_rate'],
-                        'incentive' => round($valueExfp * $line['incentive_rate'] / 100, 2),
+                        'incentive' => $line['incentive'],
                     ]);
                 }
             }

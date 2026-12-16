@@ -48,7 +48,7 @@
                         <tr>
                             <td>
                                 <span class="font-bold">{{ $r->name }}</span>
-                                @if ($r->description)<span class="block text-[12.5px] text-muted">{{ $r->description }}</span>@endif
+                                @if ($r->description)<span class="block text-[13px] text-muted">{{ $r->description }}</span>@endif
                             </td>
                             <td class="num r">{{ $r->users_count }}</td>
                             <td class="max-w-[520px]">
@@ -57,7 +57,7 @@
                                 @elseif ($count === 0)
                                     <x-chip tone="mute">Nothing yet: edit to tick what it can do</x-chip>
                                 @else
-                                    <span class="flex flex-wrap gap-x-3 gap-y-1 text-[12.5px]">
+                                    <span class="flex flex-wrap gap-x-3 gap-y-1 text-[13px]">
                                         @foreach ($canDo($rolePermissions[$r->id]) as [$group, $labels])
                                             <span><b>{{ $group }}:</b> <span class="text-muted">{{ $labels->join(', ') }}</span></span>
                                         @endforeach
@@ -66,7 +66,7 @@
                             </td>
                             <td class="text-right whitespace-nowrap">
                                 @if ($r->is_owner)
-                                    <span class="text-[12px] text-muted">Can’t be changed</span>
+                                    <span class="text-[13px] text-muted">Can’t be changed</span>
                                 @else
                                     <a href="{{ route('users.index', ['tab' => 'roles', 'role' => $r->id]) }}#role-form" data-drawer="#role-form" data-drawer-title="Edit {{ $r->name }}" class="btn btn-sm" aria-label="Edit role {{ $r->name }}" data-row-target>Edit</a>
                                     @if ($r->users_count === 0)
@@ -84,11 +84,11 @@
                         <tr>
                             <td>
                                 <span class="font-bold">Medical rep</span>
-                                <span class="block text-[12.5px] text-muted">Built in. Pick “Medical rep” as the role when adding the person, then choose which rep they are.</span>
+                                <span class="block text-[13px] text-muted">Built in. Pick “Medical rep” as the role when adding the person, then choose which rep they are.</span>
                             </td>
                             <td class="num r">{{ $medicalRepLogins }}</td>
-                            <td class="max-w-[520px] text-[12.5px] text-muted">Sees only their own territory: their customers, sales, incentive and payslip.</td>
-                            <td class="text-right whitespace-nowrap"><span class="text-[12px] text-muted">Can’t be changed</span></td>
+                            <td class="max-w-[520px] text-[13px] text-muted">Sees only their own territory: their customers, sales, incentive and payslip.</td>
+                            <td class="text-right whitespace-nowrap"><span class="text-[13px] text-muted">Can’t be changed</span></td>
                         </tr>
                     @endif
                     </tbody>
@@ -197,7 +197,7 @@
                             <option value="medical_rep" @selected($chosen === 'medical_rep')>Medical rep – sees only their own customers, sales and payslip</option>
                         </optgroup>
                     </select>
-                    <a href="{{ route('users.index', ['tab' => 'roles']) }}" class="self-start text-[12.5px]">Make a new role, or change what a role can do</a>
+                    <a href="{{ route('users.index', ['tab' => 'roles']) }}" class="self-start text-[13px]">Make a new role, or change what a role can do</a>
                 </div>
 
                 {{-- What the chosen role can do (read-only; change it on the Roles tab). --}}
@@ -234,7 +234,7 @@
                 @php $picked = array_map('intval', old('distributor_ids', $editUser?->distributor_ids ?? [])); @endphp
                 <details class="rounded-2xl border border-line px-4 py-3" data-hide-for-owner @if ($chosen === 'medical_rep' || in_array($chosen, $ownerRoleIds, true)) hidden @endif @if ($picked) open @endif>
                     <summary class="cursor-pointer font-semibold">Limit to some distributors <span class="font-normal text-muted">(optional · {{ $picked ? count($picked).' ticked' : 'sees all' }})</span></summary>
-                    <p class="m-0 mt-2 text-[12.5px] text-muted">Leave all unticked to see every distributor. Ticked: they see only those distributors’ files, customers, invoices and ledger.</p>
+                    <p class="m-0 mt-2 text-[13px] text-muted">Leave all unticked to see every distributor. Ticked: they see only those distributors’ files, customers, invoices and ledger.</p>
                     <div class="mt-2 flex flex-wrap gap-x-5 gap-y-2">
                         @foreach ($distributors as $d)
                             <label class="flex min-h-9 items-center gap-2"><input type="checkbox" name="distributor_ids[]" value="{{ $d->id }}" @checked(in_array($d->id, $picked, true)) class="size-4"> {{ $d->name }}</label>

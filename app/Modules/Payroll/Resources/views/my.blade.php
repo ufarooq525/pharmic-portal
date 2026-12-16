@@ -1,13 +1,13 @@
-<x-layouts.app title="My territory" description="Your customers, sales, incentive and payslip.">
-    <x-page-header :title="$rep->name.' · '.$rep->territory->name" sub="Your customers and confirmed {{ $period->format('F Y') }} sales. A shared customer counts at your share.">
+<x-layouts.app title="My territory" description="Your incentive, payslip, and your customers' sales.">
+    <x-page-header :title="$rep->name.' · '.$rep->territory->name" sub="Your incentive on {{ $period->format('F Y') }} invoices, and your customers’ sales from the distributors’ files.">
         <a href="{{ route('payroll.payslip', [$rep, 'period' => $period->format('Y-m')]) }}" data-drawer="#payslip" data-drawer-title="My payslip · {{ $period->format('F Y') }}" class="btn btn-primary">My payslip</a>
     </x-page-header>
 
-    <div class="rep-summary">
-        <x-kpi label="Sales (Ex-FP)" :value="fmt_rs($customers->sum('sales'))" :note="$customers->where('units', '>', 0)->count().' customers bought'" />
-        <x-kpi label="Units + bonus" :value="fmt_num($customers->sum('units')).' + '.fmt_num($customers->sum('bonus'))" />
-        <x-kpi label="Incentive" :value="fmt_rs($customers->sum('incentive'))" note="this month" />
-        <x-kpi label="Net pay" :value="fmt_rs($pay['net'] ?? 0)" note="base + incentive" />
+    <div class="grid grid-cols-[repeat(auto-fit,minmax(180px,1fr))] gap-3.5">
+        <x-kpi label="Invoiced (Ex-FP)" :value="fmt_rs($pay['sales'] ?? 0)" note="invoices naming you" />
+        <x-kpi label="Incentive" :value="fmt_rs($pay['incentive'] ?? 0)" note="on those invoices" />
+        <x-kpi label="Customer sales (Ex-FP)" :value="fmt_rs($customers->sum('sales'))" :note="$customers->where('units', '>', 0)->count().' customers bought · from files'" />
+        <x-kpi label="Net pay" :value="(float) ($pay['base'] ?? 0) ? fmt_rs($pay['net'] ?? 0) : 'Not set up'" :note="(float) ($pay['base'] ?? 0) ? 'base + incentive' : 'base salary not set yet'" />
     </div>
 
     <section class="card" aria-labelledby="my-h">
@@ -15,17 +15,15 @@
         @if ($customers->isNotEmpty())
             <div class="table-wrap">
                 <table class="data territory-table">
-                    <thead><tr><th scope="col">Customer</th><th scope="col">Distributor</th><th scope="col" class="r">Share</th><th scope="col" class="r">Units</th><th scope="col" class="r">Bonus</th><th scope="col" class="r">Sales Rs</th><th scope="col" class="r">Incentive Rs</th></tr></thead>
+                    <thead><tr><th scope="col">Customer</th><th scope="col">Distributor</th><th scope="col" class="r">Units</th><th scope="col" class="r">Bonus</th><th scope="col" class="r">Sales Rs</th></tr></thead>
                     <tbody>
                     @foreach ($customersPage = \App\Support\Paginate::collection($customers, 25) as $c)
                         <tr>
-                            <td><span class="block font-semibold">{{ $c->name }}</span><span class="text-[12px] text-muted">{{ $c->area ?: 'No area' }}</span></td>
-                            <td data-label="Distributor">{{ $c->distributor }}</td>
-                            <td class="r" data-label="Share">{{ (int) $c->share_percent }}%</td>
-                            <td class="r" data-label="Units">{{ fmt_num($c->units) }}</td>
-                            <td class="r" data-label="Bonus">{{ fmt_num($c->bonus) }}</td>
-                            <td class="r" data-label="Sales Rs">{{ fmt_num($c->sales) }}</td>
-                            <td class="r" data-label="Incentive Rs">{{ fmt_num($c->incentive) }}</td>
+                            <td><span class="block font-semibold">{{ $c->name }}</span><span class="text-[13px] text-muted">{{ $c->area ?: 'No area' }}</span></td>
+                            <td>{{ $c->distributor }}</td>
+                            <td class="r">{{ fmt_num($c->units) }}</td>
+                            <td class="r">{{ fmt_num($c->bonus) }}</td>
+                            <td class="r">{{ fmt_num($c->sales) }}</td>
                         </tr>
                     @endforeach
                     </tbody>

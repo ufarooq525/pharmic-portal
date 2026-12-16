@@ -33,6 +33,8 @@ function wants(select) {
 
 function enhance(select) {
     sweep();
+    // Keep the box exactly as wide as the plain dropdown it replaces, so nothing around it moves.
+    const height = select.offsetHeight;
     const empty = [...select.options].find((o) => o.value === '');
     const salesFilter = select.closest('.sales-filter');
     // Auto-sized native selects take their width from the longest option.
@@ -59,18 +61,20 @@ function enhance(select) {
         onDropdownOpen() {
             if (salesFilter) return;
             this.dropdown.style.minWidth = `${Math.min(Math.max(this.wrapper.offsetWidth, 260), window.innerWidth - 24)}px`;
+            // A list wider than its box opens leftwards when it would run off the right edge of the window.
+            requestAnimationFrame(() => {
+                const box = this.dropdown.getBoundingClientRect();
+                const over = box.right - (window.innerWidth - 12);
+                if (over > 0 && this.dropdown.parentElement === document.body) {
+                    this.dropdown.style.left = `${parseFloat(this.dropdown.style.left || box.left + window.scrollX) - over}px`;
+                }
+            });
         },
     });
     // Tom Select copies the select's classes (size, spacing) to its wrapper; the box itself is drawn by .ts-control.
     ts.wrapper.classList.remove('field');
     if (autoWidth) ts.wrapper.style.setProperty('--select-width', `${autoWidth}px`);
-    // With openOnFocus disabled, Tom Select's default click only focuses a closed
-    // control. Explicit clicks must still toggle the list after Escape or a pick.
-    ts.hook('instead', 'onClick', () => {
-        if (ts.isLocked) return;
-        if (ts.isOpen) ts.close();
-        else ts.refreshOptions(true);
-    });
+    if (height) ts.control.style.minHeight = `${height}px`;
     live.add(ts);
     const search = ts.dropdown.querySelector('.dropdown-input');
     if (search) {
@@ -80,6 +84,30 @@ function enhance(select) {
     }
     return ts;
 }
+
+// Once enhanced, a press on the box always opens the list, also right after a pick (the box keeps focus
+// then, and Tom Select would otherwise ignore the press because openOnFocus is off).
+// The press and its click are kept from Tom Select's own handlers, which would close the list again.
+let opened = null;
+document.addEventListener('mousedown', (event) => {
+    if (event.button !== 0) return;
+    const control = event.target.closest('.ts-control');
+    if (!control) return;
+    const ts = [...live].find((t) => t.control === control);
+    if (!ts || ts.isOpen || ts.isDisabled) return;
+    event.preventDefault();
+    event.stopPropagation();
+    opened = control;
+    ts.focus();
+    ts.open();
+}, true);
+document.addEventListener('click', (event) => {
+    if (opened && opened.contains(event.target)) {
+        event.preventDefault();
+        event.stopPropagation();
+    }
+    opened = null;
+}, true);
 
 // First use: a press or tap opens the search list straight away; Tab onto it enhances it and keeps focus.
 document.addEventListener('mousedown', (event) => {

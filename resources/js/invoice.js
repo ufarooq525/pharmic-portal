@@ -15,15 +15,29 @@ export function setupInvoice(root) {
     if (!form.querySelector('[data-invoice-review]')) priceInvoice(form);
 }
 
-function missingField(form) {
-    if (!form.elements.account.value) return 'Choose who to bill to see prices and taxes here.';
+function missingField(form, transfer) {
+    if (!transfer && !form.elements.account.value) return 'Choose who to bill to see prices and taxes here.';
     if (!form.elements.issued_on.validity.valid) return 'Check the invoice date.';
-    for (const [index, row] of [...form.querySelectorAll('#invoice-lines tr')].entries()) {
-        if (!row.querySelector('select').value) return 'Choose a product on line ' + (index + 1) + '.';
-        const [paid, free] = row.querySelectorAll('input[type=number]');
-        if (!paid.validity.valid || !free.validity.valid || !(Number(paid.value) + Number(free.value) > 0)) {
-            return 'Enter the quantity on line ' + (index + 1) + '. For free items only, enter 0 paid units.';
-        }
+    if (transfer && !form.elements.note.value.trim()) return 'Enter a reason for transferring stock out.';
+    if (![...form.querySelectorAll('#invoice-lines select')].some(select => select.value)) return 'Choose a product.';
+}
+
+// Laravel numbers rows in display order, including blanks between filled lines.
+function showLineErrors(form, errors) {
+    const rows = form.querySelectorAll('#invoice-lines tr');
+    for (const [key, messages] of Object.entries(errors || {})) {
+        const match = key.match(/^lines\.(\d+)\.(\w+)$/);
+        const row = match && rows[match[1]];
+        if (!row || row.querySelector('[data-line-error-js]')) continue;
+        const note = document.createElement('p');
+        note.className = 'field-error mt-1.5';
+        note.dataset.lineErrorJs = '';
+        note.id = 'line-' + match[1] + '-js-error';
+        note.textContent = messages[0];
+        row.querySelector('td').append(note);
+        const field = row.querySelector('[name$="[' + match[2] + ']"]');
+        field?.setAttribute('aria-invalid', 'true');
+        field?.setAttribute('aria-describedby', note.id);
     }
 }
 
@@ -36,7 +50,14 @@ export function priceInvoice(form) {
     const retry = form.querySelector('[data-preview-action]');
     retry.hidden = details.hidden = true;
     details.querySelector('div').replaceChildren();
-    const missing = missingField(form);
+    form.querySelectorAll('[data-line-error-js], [data-line-error]').forEach(note => {
+        const field = form.querySelector('[aria-describedby="' + note.id + '"]');
+        field?.removeAttribute('aria-invalid');
+        field?.removeAttribute('aria-describedby');
+        note.remove();
+    });
+    const transfer = form.elements.kind.value === 'transfer_out' || !!form.querySelector('[data-transfer="1"]:checked');
+    const missing = missingField(form, transfer);
     result.textContent = missing || 'Calculating total…';
     if (missing) return;
 
@@ -49,18 +70,24 @@ export function priceInvoice(form) {
         try {
             const body = new FormData(form);
             body.set('action', 'preview');
-            const response = await fetch(form.dataset.priceUrl, {
+            const response = await fetch(transfer ? form.dataset.transferUrl : form.dataset.priceUrl, {
                 method: 'POST', body, signal, redirect: 'error',
                 headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
             });
             const data = await response.json();
             if (signal.aborted || !form.isConnected) return;
             if (response.status === 422) {
+                showLineErrors(form, data.errors);
                 result.textContent = Object.values(data.errors || {}).flat()[0] || data.message;
                 return;
             }
             if (!response.ok || !data.summary || !data.breakdown) throw new Error('Pricing unavailable');
             result.innerHTML = data.summary;
+            if (!transfer && !form.elements.medical_rep.value) {
+                result.querySelector('[value=issue]').disabled = true;
+                result.querySelector('.text-warn')?.remove();
+                result.insertAdjacentHTML('beforeend', '<p class="text-sm text-warn">Choose a medical rep or select No medical rep.</p>');
+            }
             details.querySelector('div').innerHTML = data.breakdown;
             details.hidden = false;
         } catch {
@@ -76,10 +103,11 @@ export function priceInvoice(form) {
 
 for (const type of ['input', 'change']) {
     document.addEventListener(type, ({ target }) => {
-        if (!target.matches('#invoice-form [name]:not([name=reference],[name=note])')) return;
+        if (!target.matches('#invoice-form [name]:not([name=reference])')) return;
         // A number field also emits change on blur. Repricing then would remove the
         // Issue button between pointer-down and click, forcing a second click.
         if (type !== (target.matches('select') ? 'change' : 'input')) return;
+        if (target.name === 'note' && !target.form.querySelector('[data-transfer="1"]:checked')) return;
         priceInvoice(target.form);
         if (type !== 'change' || !target.value) return;
         if (target.id === 'inv-account') {

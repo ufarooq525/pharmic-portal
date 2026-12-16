@@ -1,4 +1,4 @@
-{{-- Inventory banner and tabs, shared by Stock, Products & prices and Stock receipts. --}}
+{{-- Inventory banner and tabs, shared by Stock on hand, Stock received and Products & prices. --}}
 @php($canReceiveStock = auth()->user()->can('stock.receive'))
 <x-page-header title="Inventory" :sub="$sub">
     @if ($canReceiveStock)

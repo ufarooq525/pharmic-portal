@@ -3,10 +3,31 @@
     use App\Modules\Billing\Enums\InvoiceStatus;
     $q = ['period' => $period->format('Y-m')];
     $preview = session('invoice_preview');
-    $creating = request()->boolean('new') || $preview || old('kind') !== null || (! $issued && request()->filled('kind'));
+    // One line to start; the next appears when the last one gets a product (M2). A duplicate starts with its lines.
+    // Numbered 0, 1, 2… in the order typed: the server numbers lines the same way, so "Line 3" is this third row.
+    $oldLines = old('lines') ? array_replace(array_fill(0, max(array_keys(old('lines'))) + 1, []), old('lines')) : ($duplicate ? $duplicate->lines->map(fn ($l) => ['product_id' => $l->product_id, 'units' => (float) $l->units ?: '', 'bonus' => (float) $l->bonus ?: '', 'bonus_price' => (float) $l->bonus_price ?: ''])->all() : [[]]);
+    $kinds = array_merge($canIssue ? InvoiceKind::issuable() : [], $canTransferOut ? [InvoiceKind::TransferOut] : []);
+    $chosenKind = InvoiceKind::tryFrom((string) old('kind', $kind->value));
+    $chosenKind = in_array($chosenKind, $kinds, true) ? $chosenKind : ($kinds[0] ?? InvoiceKind::Invoice);
+    $isTransfer = $chosenKind === InvoiceKind::TransferOut;
+    $kindHelp = [
+        InvoiceKind::Invoice->value => 'Goods going out: stock out, account charged',
+        InvoiceKind::ReturnInvoice->value => 'Goods coming back: stock in, account credited',
+        InvoiceKind::TransferOut->value => 'Expired, old or damaged: stock out, no account or tax',
+    ];
+    $chosenAccount = old('account', $duplicate ? ($duplicate->customer_id ? 'c:'.$duplicate->customer_id : 'd:'.$duplicate->distributor_id) : ($filter?->key() ?? ($accounts->count() === 1 ? $accounts->first()->key() : null)));
+    $accountId = (int) substr((string) $chosenAccount, 2);
+    $defaultRep = str_starts_with((string) $chosenAccount, 'c:') ? ($customerReps[$accountId] ?? '') : ($lastReps[$accountId] ?? '');
+    $chosenRep = old('medical_rep', $duplicate ? ($duplicate->medical_rep_id ?? 'none') : $defaultRep);
+    $distributorAccounts = $accounts->reject->isDirectCustomer();
+    $directAccounts = $accounts->filter->isDirectCustomer();
+    $creating = $duplicate || request()->boolean('new') || $preview || old('kind') !== null || (! $issued && request()->filled('kind'));
 @endphp
 <x-layouts.app title="Invoices" description="Invoices and return invoices to distributors and direct customers, with sales tax and withholding tax. Stock and the ledger follow them.">
     <x-page-header title="Billing desk" :sub="$filter ? $filter->name().' · '.$period->format('F Y') : $period->format('F Y').' · Invoices, returns and credit notes'">
+        @if ($canTransferOut)
+            <a class="btn" data-start-bill="transfer_out" href="{{ route('invoices.index', $q + ['kind' => 'transfer_out']) }}#new-invoice">Transfer out</a>
+        @endif
         @if ($canIssue)
             <a class="btn" data-start-bill="return" href="{{ route('invoices.index', $q + ['kind' => 'return', 'account' => $filter?->key()]) }}#new-invoice">New return</a>
             <a class="btn btn-primary" data-start-bill="invoice" href="{{ route('invoices.index', $q + ['new' => 1, 'account' => $filter?->key()]) }}#new-invoice"><x-icon name="plus" :size="17" />New invoice</a>
@@ -23,13 +44,15 @@
                 </div>
                 <div class="flex flex-wrap gap-2">
                     <a href="{{ route('invoices.print', $issued) }}" target="_blank" rel="noopener" class="btn btn-primary"><x-icon name="printer" :size="16" /> Print / save as PDF</a>
-                    <a href="{{ whatsapp_url($issued->customer?->phone ?? $issued->distributor->phone, config('pharmic.company')." {$issued->kind->label()} {$issued->number}\nTo: {$issued->billTo()}\nDate: {$issued->issued_on->format('j M Y')}\nUnits ".fmt_num(abs($issued->units)).' + bonus '.fmt_num(abs($issued->bonus))."\nTotal: ".fmt_rs($issued->total)) }}" target="_blank" rel="noopener" class="btn">Share on WhatsApp</a>
+                    @unless ($issued->isTransferOut())
+                        <a href="{{ whatsapp_url($issued->customer?->phone ?? $issued->distributor->phone, \App\Support\Company::get()->name." {$issued->kind->label()} {$issued->number}\nTo: {$issued->billTo()}\nDate: {$issued->issued_on->format('j M Y')}\nUnits ".fmt_num(abs($issued->units)).' + bonus '.fmt_num(abs($issued->bonus))."\nTotal: ".fmt_rs($issued->total)) }}" target="_blank" rel="noopener" class="btn">Share on WhatsApp</a>
+                    @endunless
                 </div>
             </div>
         </section>
     @endif
 
-    @if ($canIssue)
+    @if ($kinds !== [])
         @include('billing::_editor')
     @endif
 
@@ -72,6 +95,7 @@
                     <a class="bill-row" data-bill-row href="#document-{{ $inv->id }}" aria-controls="document-{{ $inv->id }}" @if ($loop->first) aria-current="true" @endif>
                         <span class="bill-avatar">{{ mb_strtoupper(mb_substr($inv->billTo(), 0, 1)) }}</span>
                         <span class="bill-name"><b>{{ $inv->billTo() }}</b><small>{{ $inv->number }} · {{ $inv->issued_on?->format('j M') }}</small></span>
+                        @if (! $inv->isTransferOut() && ! $inv->medical_rep_id && $inv->kind === InvoiceKind::Invoice)<x-chip tone="warn">No MR</x-chip>@endif
                         <strong>{{ fmt_rs($inv->total) }}</strong>
                         <x-chip :tone="$inv->status === InvoiceStatus::Cancelled ? 'mute' : $inv->kind->tone()">{{ $inv->status === InvoiceStatus::Cancelled ? 'Cancelled' : ($inv->kind === InvoiceKind::Invoice ? 'Issued' : $inv->kind->label()) }}</x-chip>
                     </a>
@@ -88,14 +112,16 @@
                     <x-chip :tone="$inv->status->tone()">{{ $inv->status->label() }}</x-chip>
                 </div>
                 <h2 class="num text-2xl font-bold">{{ $inv->number }}</h2>
-                <p class="text-sm text-muted">{{ config('pharmic.company') }} · {{ $inv->issued_on?->format('j F Y') }}</p>
+                <p class="text-sm text-muted">{{ \App\Support\Company::get()->name }} · {{ $inv->issued_on?->format('j F Y') }}</p>
                 <div class="border-t border-line pt-4"><b>{{ $inv->billTo() }}</b>
-                    <small class="block text-muted">{{ $inv->customer && $inv->distributor->is_direct ? 'Direct customer' : 'Distributor' }}</small>
+                    @unless ($inv->isTransferOut())
+                    <small class="block text-muted">{{ $inv->customer && $inv->distributor?->is_direct ? 'Direct customer' : 'Distributor' }} · {{ $inv->medicalRep?->name ?? 'No medical rep' }}</small>
+                    @endunless
                 </div>
                 @foreach ($inv->lines as $item)
                     <div class="bill-product">
                         <div><b>{{ $item->product_name }}</b>
-                            <small>{{ fmt_num(abs($item->units)) }} × {{ fmt_rs($item->rate) }} @if ($item->bonus) · {{ fmt_num(abs($item->bonus)) }} bonus @endif</small>
+                            <small>{{ fmt_num(abs($item->units)) }} × {{ fmt_rs($item->rate) }} @if ($item->bonus) · {{ fmt_num(abs($item->bonus)) }} bonus {{ $item->bonus_price ? "× ".fmt_rs($item->bonus_price, 2) : "free" }} @endif</small>
                         </div>
                         <b>{{ fmt_rs($item->value) }}</b>
                     </div>
@@ -108,10 +134,13 @@
                 @if ($inv->reference)<span>Reference · {{ $inv->reference }}</span>@endif
                 @if ($inv->note)<p class="text-muted">{{ $inv->note }}</p>@endif
                 <div class="flex flex-wrap items-center gap-3">
-                    <a href="{{ route('invoices.print', $inv) }}" target="_blank" rel="noopener" class="btn btn-primary" aria-label="Open {{ $inv->number }}"><x-icon name="printer" :size="16" /> Print / PDF</a>
-                    @can('ledger.view')
+                    <a href="{{ route('invoices.print', $inv) }}" target="_blank" rel="noopener" class="btn btn-primary" aria-label="Print or save {{ $inv->number }} as PDF"><x-icon name="printer" :size="16" /> Print / PDF</a>
+                    @if ($canIssue && $inv->kind === InvoiceKind::Invoice)
+                        <a href="{{ route('invoices.index', $q + ['duplicate' => $inv->id]) }}#new-invoice" class="btn btn-sm">Duplicate</a>
+                    @endif
+                    @if (! $inv->isTransferOut() && auth()->user()->can('ledger.view'))
                         <a class="btn" href="{{ route('ledger.index', $q + ['account' => $inv->account(), 'year' => $period->year]) }}">Statement</a>
-                    @endcan
+                    @endif
                     @include('billing::_cancel')
                     <a class="workspace-link back-to-list" href="#issued">Back to list</a>
                 </div>

@@ -1,32 +1,18 @@
-<div class="flex flex-wrap items-center justify-between gap-3">
-    <div>
-        <h2 class="m-0 text-xl font-extrabold">Sales breakdown</h2>
-        <p class="m-0 text-sm text-muted">Includes confirmed distributor sales and direct customer sales.</p>
-    </div>
-    <a href="{{ route('reports.export', ['type' => 'sales'] + $q + $filtered) }}" class="btn btn-sm"><x-icon name="download" :size="16" /> Download sales (CSV)</a>
-</div>
-<details class="fold sales-filter-panel" @if ($filtered) open @endif>
-    <summary>Filter sales by distributor, medical rep or product</summary>
-    <form method="get" action="{{ route('workspace.sales') }}" class="toolbar sales-filters" aria-label="Dashboard filters">
-        <input type="hidden" name="period" value="{{ $period->format('Y-m') }}">
-        @foreach ($options as $name => [$all, $list])
-            <div class="sales-filter flex min-w-0 flex-col gap-1">
-                <label for="d-{{ $name }}" class="label">{{ str($all)->after('All ')->ucfirst()->singular() }}</label>
-                <select id="d-{{ $name }}" name="{{ $name }}" class="field min-h-10 py-1.5" data-autosubmit>
-                    <option value="">{{ $all }}</option>
-                    @foreach ($list as $o)
-                        <option value="{{ $o->id }}" @selected($filters[$name] === $o->id)>{{ $o->name }}</option>
-                    @endforeach
-                </select>
-            </div>
-        @endforeach
-        @if ($filtered)
-            <a href="{{ route('workspace.sales', $q) }}" class="btn min-h-10 justify-self-start">Clear filters</a>
-        @endif
-        <noscript><button class="btn btn-sm">Apply</button></noscript>
-    </form>
-</details>
-
+@php
+    $user = auth()->user();
+    $t = $totals;
+    $margin = $t['value_exfp'] > 0 ? $t['gross_profit'] / $t['value_exfp'] * 100 : 0;
+    $levels = ['out' => ['Out of stock', 'bad'], 'low' => ['Reorder', 'warn'], 'ok' => ['OK', 'ok']];
+    $palette = ['var(--sky-c1)', 'var(--sky-c2)', 'var(--sky-c3)', 'var(--sky-c4)', 'var(--sky-c5)', 'var(--sky-c6)', 'var(--sky-c7)'];
+    $distMax = max(1, ...array_map(fn ($d) => (float) $d['value'], $byDistributor ?: [['value' => 1]]));
+    $initials = fn (string $name) => collect(preg_split('/\s+/', trim($name)))->take(2)->map(fn ($w) => mb_strtoupper(mb_substr($w, 0, 1)))->join('');
+    $productMax = max(1, ...array_map(fn ($i) => (float) $i['value'], $byProduct ?: [['value' => 1]]));
+    $noSales = 'No invoices for '.$period->format('F Y');
+    $noSalesHint = 'Only issued company documents count here.';
+    $upload = $user->can('invoices.issue') ? ['Create invoice', route('invoices.index', ['new' => 1])] : [null, null];
+    $noSalesMonth = ! $byDistributor && ! $byProduct && ! $byRep['rows'];
+@endphp
+<h2 class="card-title">Company invoice breakdown</h2>
 {{-- KPI tiles --}}
 <div class="grid grid-cols-2 gap-3.5 md:grid-cols-6 xl:grid-cols-5">
     <x-kpi class="md:col-span-2 xl:col-span-1" icon="box" tone="c1" label="Units sold" :value="fmt_num($t['units'])" :delta="$deltas['units']" :note="'+ '.fmt_num($t['bonus_units']).' bonus units'" />
@@ -40,7 +26,7 @@
     @if ($noSalesMonth)
         <section class="card span-6" aria-labelledby="nosales-h">
             <x-card-head id="nosales-h" title="Sales this month" icon="trend" tone="c1" />
-            <x-empty-state icon="trend" :title="$noSales" :action="$upload[0]" :href="$upload[1]">{{ $noSalesHint }} Sales by distributor and product, top customers and the rep leaderboard fill in here.</x-empty-state>
+            <x-empty-state icon="trend" :title="$noSales" :action="$upload[0]" :href="$upload[1]">{{ $noSalesHint }} Sales by distributor and product and the rep leaderboard fill in here.</x-empty-state>
         </section>
     @else
     {{-- Sales by distributor --}}
@@ -66,12 +52,10 @@
 
     @endif
 
-    @unless ($home)
         <section class="card span-6" aria-labelledby="trend-h">
-            <x-card-head id="trend-h" title="Sales over six months" icon="chart" tone="c2">At ex-factory prices</x-card-head>
+            <x-card-head id="trend-h" title="Sales over six months" icon="chart" tone="c2">Company invoices at trade price</x-card-head>
             @include('sales::_trend')
         </section>
-    @endunless
 
     @unless ($noSalesMonth)
     {{-- Units by product --}}
@@ -95,9 +79,10 @@
         @endif
     </section>
 
+    @endunless
     {{-- Top customers --}}
     <section class="card span-6" aria-labelledby="cust-h">
-        <x-card-head id="cust-h" title="Top customers" icon="store" tone="c1">Rs, trade price</x-card-head>
+        <x-card-head id="cust-h" title="Top customers · Distributor files" icon="store" tone="c1">Reported by distributors · Rs, trade price</x-card-head>
         @if ($topCustomers)
             <ol class="m-0 flex list-none flex-col p-0">
                 @foreach ($topCustomers as $i => $c)
@@ -118,7 +103,7 @@
 
     {{-- Reps --}}
     <section class="card span-6" aria-labelledby="rep-h">
-        <x-card-head id="rep-h" title="Medical rep leaderboard" icon="award" tone="c4" />
+        <x-card-head id="rep-h" title="Medical reps · Company invoices" icon="award" tone="c4" />
         @if ($byRep['rows'])
             @php($repMax = max(1, ...array_column($byRep['rows'], 'value')))
             <ul class="m-0 flex list-none flex-col gap-3 p-0">
@@ -134,14 +119,12 @@
                 @endforeach
             </ul>
         @else
-            <x-empty-state icon="award" title="No rep sales yet">Reps rank here once their customers’ sales are confirmed.</x-empty-state>
+            <x-empty-state icon="award" title="No rep sales yet">Reps rank here when company invoices are issued.</x-empty-state>
         @endif
         @if ($byRep['waiting'] > 0)
-            <p class="m-0 rounded-[12px] bg-warn-soft px-3 py-2 text-[13px] text-warn">{{ fmt_rs($byRep['waiting']) }} incentive is waiting on customers with no rep. @can('customers.assign')<a href="{{ route('customers.index', $q + ['status' => 'needs_rep']) }}" class="font-bold text-warn">Assign reps</a>@endcan</p>
+            <p class="text-warn">Invoices without a medical rep earn no incentive.</p>
         @endif
     </section>
-
-    @endunless
 
     {{-- Stock --}}
     <section class="card span-12" aria-labelledby="stock-h">

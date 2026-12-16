@@ -13,11 +13,11 @@
 <fieldset class="m-0 flex flex-col gap-3 border-0 p-0" data-permissions data-mode="{{ $mode }}">
     <legend class="label mb-1">{{ $mode === 'role' ? 'What this role can do' : 'What they can do' }}</legend>
     @if ($mode === 'role')
-        <p class="m-0 text-[12.5px] text-muted">Tick what people with this role may open and do. “View” is needed to open a page; the other ticks let them change things there. Everyone with the role gets exactly these.</p>
+        <p class="m-0 text-[13px] text-muted">Tick what people with this role may open and do. “View” is needed to open a page; the other ticks let them change things there. Everyone with the role gets exactly these.</p>
     @endif
-    <p class="m-0 text-[12.5px] text-muted" data-owner-note @unless ($isOwnerRole) hidden @endunless>A Super admin can do everything, so there is nothing to tick.</p>
+    <p class="m-0 text-[13px] text-muted" data-owner-note @unless ($isOwnerRole) hidden @endunless>A Super admin can do everything, so there is nothing to tick.</p>
     @if ($mode === 'person')
-        <p class="m-0 text-[12.5px] text-muted" data-extras-note @if ($isOwnerRole) hidden @endif>Ticks from the role are locked. Tick anything else to give this person an extra permission.</p>
+        <p class="m-0 text-[13px] text-muted" data-extras-note @if ($isOwnerRole) hidden @endif>Ticks from the role are locked. Tick anything else to give this person an extra permission.</p>
     @endif
 
     <div class="flex flex-wrap items-center gap-2">
@@ -67,5 +67,5 @@
             </div>
         @endforeach
     </div>
-    <p class="m-0 text-[12.5px] font-semibold text-muted" data-perm-summary aria-live="polite"></p>
+    <p class="m-0 text-[13px] font-semibold text-muted" data-perm-summary aria-live="polite"></p>
 </fieldset>

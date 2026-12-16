@@ -39,6 +39,12 @@ class Invoice extends Model
         return $this->belongsTo(Customer::class);
     }
 
+    /** The medical rep whose incentive this invoice counts for (none for a transfer out). */
+    public function medicalRep(): BelongsTo
+    {
+        return $this->belongsTo(\App\Modules\Distribution\Models\MedicalRep::class);
+    }
+
     public function issuedBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'issued_by');
@@ -59,6 +65,12 @@ class Invoice extends Model
         return $this->kind === InvoiceKind::CreditNote;
     }
 
+    /** A transfer out, or the credit note that cancels one: stock only, no account. */
+    public function isTransferOut(): bool
+    {
+        return $this->kind === InvoiceKind::TransferOut || ($this->isCreditNote() && ! $this->distributor_id);
+    }
+
     /** Credit notes and return invoices take money off the account; invoices add it. */
     public function account(): string
     {
@@ -67,6 +79,10 @@ class Invoice extends Model
 
     public function billTo(): string
     {
+        if (! $this->distributor_id) {
+            return 'Transfer out (no account)';
+        }
+
         return $this->customer
             ? $this->customer->name.($this->customer->area ? ', '.$this->customer->area : '')
             : $this->distributor->name.', '.$this->distributor->city;

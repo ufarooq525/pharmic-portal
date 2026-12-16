@@ -1,9 +1,9 @@
-{{-- Inventory → Stock receipts: every receipt posted, newest first, with revert. --}}
-<x-layouts.app title="Inventory · Stock receipts" description="Stock receipts posted to inventory, newest first.">
-    @include('sales::_inventory-header', ['tab' => 'receipts', 'sub' => 'Every stock receipt posted, newest first. A wrong receipt can be reverted; it stays here marked “Reverted”.'])
+{{-- Inventory → Stock received: every delivery posted, newest first, with revert. --}}
+<x-layouts.app title="Inventory · Stock received" description="Deliveries of stock received, newest first.">
+    @include('sales::_inventory-header', ['tab' => 'receipts', 'sub' => 'Every delivery of goods you have received into stock, newest first. Add one with Receive stock. A wrong one can be reverted; it stays here marked “Reverted”.'])
 
     <section id="receipts" class="card scroll-mt-4" aria-labelledby="rcpt-h">
-        <h2 id="rcpt-h" class="card-title card-title-icon"><span class="card-icon" style="--tone: var(--sky-c2)"><x-icon name="truck" /></span>Stock receipts</h2>
+        <h2 id="rcpt-h" class="card-title card-title-icon"><span class="card-icon" style="--tone: var(--sky-c2)"><x-icon name="truck" /></span>Stock received</h2>
         @if ($receipts->isNotEmpty())
             <div class="table-wrap">
                 <table class="data">
@@ -12,7 +12,7 @@
                     @foreach ($receipts as $rc)
                         <tr>
                             <td class="whitespace-nowrap text-muted tabular-nums">{{ $rc->received_on->format('j M Y') }}</td>
-                            <td><span class="block font-semibold">#{{ $rc->id }}{{ $rc->reference ? ' · '.$rc->reference : '' }}</span><span class="text-[12px] text-muted">{{ collect([$rc->supplier, $rc->original_name, $rc->note])->filter()->join(' · ') ?: 'Entered by hand' }}</span></td>
+                            <td><span class="block font-semibold">#{{ $rc->id }}{{ $rc->reference ? ' · '.$rc->reference : '' }}</span><span class="text-[13px] text-muted">{{ collect([$rc->supplier, $rc->original_name, $rc->note])->filter()->join(' · ') ?: 'Entered by hand' }}</span></td>
                             <td class="r">{{ $rc->line_count }}</td>
                             <td class="r">{{ fmt_num($rc->total_units) }}</td>
                             <td class="whitespace-nowrap">{{ $rc->createdBy?->name }}</td>
@@ -28,7 +28,7 @@
                                     @if ($rc->isPosted())
                                         <form method="post" action="{{ route('inventory.receipts.revert', $rc) }}" data-ajax data-confirm="Revert receipt #{{ $rc->id }}? Its {{ fmt_num($rc->total_units) }} units come back out of stock.">
                                             @csrf
-                                            <button class="btn btn-sm" data-busy-label="Reverting…">Revert</button>
+                                            <button class="btn btn-sm btn-destructive" data-busy-label="Reverting…">Revert</button>
                                         </form>
                                     @endif
                                 </td>
@@ -39,7 +39,7 @@
                 </table>
             </div>
             {{ $receipts->links() }}
-            <p class="m-0 text-[12px] text-muted">A wrong receipt can be reverted: its units come back out of stock and the receipt stays here marked “Reverted”. Reverting is refused if that stock has already been sold.</p>
+            <p class="m-0 text-[13px] text-muted">A wrong receipt can be reverted: its units come back out of stock and the receipt stays here marked “Reverted”. Reverting is refused if that stock has already been sold.</p>
         @else
             <x-empty>No stock received yet. Opening stock came from the Excel sheet.</x-empty>
         @endif

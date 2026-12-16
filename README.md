@@ -1,5 +1,9 @@
 # Pharmic LH distribution portal
 
+> **Current rules and context are in [AGENTS.md](AGENTS.md).** This README was written for phase 1:
+> since then, stock, sales and reports come from the company's own invoices, and distributor files are
+> for verification only.
+
 Laravel 13 + Blade portal that replaces the month-end Excel sheet. Each distributor's customer-wise
 PDF is uploaded, read, checked against its own grand total, reviewed, and confirmed. Confirming posts
 sales (with that month's prices, sales tax and withholding tax), stock movements and the customer register.
@@ -10,13 +14,17 @@ sales (with that month's prices, sales tax and withholding tax), stock movements
 | --- | --- |
 | Dashboard | Month-end close progress, things that need attention, sales/profit/units with change vs last month, tax to account for (sales tax + WHT), MR incentive, bonus cost, 6-month trend, sales by distributor, rep and product, stock cover (months left), top customers |
 | Imports | Upload a PDF per distributor and month; layout recognised automatically; checks for totals, month and distributor name; review every customer and line with bonus, sales tax and WHT; link unknown product spellings once; confirm (Accounts) or undo (Owner); download the original PDF |
-| Customers | Register built from the files: bought this month, new, needs a rep, no purchase (1–2 months), inactive (3+ months); assign one rep, or two at 50/50 |
+| Customers | Register built from the files: bought this month, new, needs a rep, no purchase (1–2 months), inactive (3+ months); each customer has one medical rep (assign one at a time or many at once) |
 | Inventory | Opening, purchases, sold + bonus, returns, closing, value at cost and Ex-FP, each product's tax rates, months of cover |
-| Reports | Sales, customer-wise, bonus, percentage incentive, sales tax & WHT; filter by distributor, product, rep; CSV export that opens in Excel |
+| Reports | Sales, bonus, percentage incentive, sales tax & WHT from our own invoices; customer-wise from distributor files (to verify); filter by distributor, product, rep; CSV export that opens in Excel |
 | Products & taxes | Prices, sales tax %, withholding tax %, incentive % and bonus scheme per product, saved with an effective date |
 | Users & roles | People tab: add people, set login type (staff or medical rep), role, extra permissions, distributor limits and status. Roles tab: create, edit and delete roles by ticking permissions. Owner role is fixed; there is always one active owner; nobody can give more than they have |
 
 Phase 2: invoices, distributor ledger and payments, MR payroll and payslips, WhatsApp sharing, MR self-service.
+
+Distributors' PDF files are for verification only (the customer register and the customer-wise report). Stock, the
+ledger, the sales/bonus/tax reports, dashboard sales and medical rep incentive come from the company's own invoices: each invoice names the medical rep it counts for, and earns
+them the Ex-FP value × each product's incentive %; return invoices and credit notes take it back.
 
 ## Structure
 

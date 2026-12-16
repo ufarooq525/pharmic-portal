@@ -18,7 +18,7 @@ class Navigation
         'Workspace' => [
             ['dashboard', 'Home', ['dashboard'], P::DashboardView, null],
             ['workspace.board', 'Work board', ['workspace.board'], P::DashboardView, null],
-            ['workspace.sales', 'Sales overview', ['workspace.sales'], P::DashboardView, null],
+            ['sales.index', 'Sales overview', ['sales.*', 'workspace.sales'], P::DashboardView, null],
         ],
         'Daily work' => [
             ['invoices.index', 'Invoices', ['invoices.*'], P::InvoicesView, null],
@@ -36,6 +36,7 @@ class Navigation
             ['tabs:distributors', 'Distributors', ['distributors.*', 'aliases.*'], null, null],
             ['reps.index', 'Medical reps', ['reps.*'], P::RepsView, null],
             ['openings.index', 'Opening balances', ['openings.*'], P::MonthsOpenings, null],
+            ['company.edit', 'Company settings', ['company.*'], P::UsersManage, null],
             ['users.index', 'Users & roles', ['users.*'], P::UsersManage, null],
             ['activity.index', 'Activity log', ['activity.*'], P::ActivityView, null],
         ],
@@ -50,9 +51,9 @@ class Navigation
      */
     public const TABS = [
         'inventory' => [
-            ['stock', 'inventory.index', 'Stock', P::StockView],
+            ['stock', 'inventory.index', 'Stock on hand', P::StockView],
+            ['receipts', 'inventory.receipts.index', 'Stock received', P::StockView],
             ['products', 'products.index', 'Products & prices', P::ProductsView],
-            ['receipts', 'inventory.receipts.index', 'Stock receipts', P::StockView],
         ],
         'distributors' => [
             ['profiles', 'distributors.index', 'Profiles & file formats', P::DistributorsView],

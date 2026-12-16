@@ -40,7 +40,7 @@ class RevertImport extends Action
             // Two grouped queries for all the file's customers, not two per customer.
             $lastSales = SaleLine::whereIn('customer_id', $customerIds)->groupBy('customer_id')->selectRaw('customer_id, MAX(period) AS last')->pluck('last', 'customer_id');
             $invoiced = Invoice::whereIn('customer_id', $customerIds)->distinct()->pluck('customer_id')->flip();
-            // A customer someone already gave a rep keeps its place, so re-confirming the month keeps the rep and the incentive.
+            // A customer someone already gave a rep keeps its place, so re-confirming the month keeps the rep.
             $withRep = DB::table('customer_medical_rep')->whereIn('customer_id', $customerIds)->distinct()->pluck('customer_id')->flip();
 
             $removed = 0;

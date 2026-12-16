@@ -33,7 +33,7 @@
                                     <form method="post" action="{{ route('distributors.unlink', [$a->distributor_id, $a]) }}" data-ajax data-confirm="Unlink “{{ $a->name_in_file }}”? The next file that uses it will ask you to link it again.">
                                         @csrf
                                         @method('delete')
-                                        <button class="btn btn-sm">Unlink</button>
+                                        <button class="btn btn-sm btn-destructive">Unlink</button>
                                     </form>
                                 </td>
                             @endif
@@ -46,6 +46,6 @@
         @else
             <x-empty>No product names linked yet.</x-empty>
         @endif
-        <p class="m-0 text-[12px] text-muted">Each spelling is linked once on the review screen and recognised in every later file. Where a file prints the distributor’s own item code, the code is kept too, so a re-spelled name is still recognised.</p>
+        <p class="m-0 text-[13px] text-muted">Each spelling is linked once on the review screen and recognised in every later file. Where a file prints the distributor’s own item code, the code is kept too, so a re-spelled name is still recognised.</p>
     </section>
 </x-layouts.app>

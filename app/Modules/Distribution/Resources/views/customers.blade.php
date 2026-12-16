@@ -6,11 +6,12 @@
         return ['Inactive', 'bad'];
     };
 @endphp
-<x-layouts.app title="Customers" description="Customer register: distributors' customers from their monthly files, and your own direct customers.">
-    <x-page-header title="Customers" sub="Distributor customers appear when you confirm a file. Add customers you invoice yourself here.">
+<x-layouts.app title="Distributor customers" description="Customer register: distributors' customers from their monthly files, and your own direct customers.">
+    <x-page-header title="Distributor customers" sub="Each distributor’s customers, added from their customer-wise files (never deleted). Assign each one a medical rep here. Your own direct customers are listed too, and invoiced directly.">
         @if ($canAddDirect && ! $addingDirect && ! $editingDirect)
-            <a href="{{ route('customers.index', ['add' => 'direct']) }}#direct-form" data-drawer="#direct-form" class="btn btn-primary"><x-icon name="plus" :size="16" /> Add direct customer</a>
+            <a href="{{ route('customers.index', ['add' => 'direct']) }}#direct-form" data-drawer="#direct-form" class="btn btn-primary"><x-icon name="plus" :size="16" /> New direct customer</a>
         @endif
+        <x-print-export :export="route('customers.export', request()->query())" />
     </x-page-header>
 
     @if ($canAddDirect)
@@ -18,7 +19,7 @@
         @php($dcReps = $dc ? $dc->medicalReps->pluck('id')->values() : collect())
         <section id="direct-form" class="card" aria-labelledby="dc-h" @unless ($addingDirect || $dc) data-drawer-source @endunless>
             <h2 id="dc-h" class="card-title">{{ $dc ? 'Edit '.$dc->name : 'Add a direct customer' }}</h2>
-            <p class="m-0 text-[13px] text-muted">Direct customers have their own ledger. Their invoices count in reports and towards the rep’s incentive.</p>
+            <p class="m-0 text-[13px] text-muted">Your own customer, invoiced directly rather than through a distributor. Their invoices count in reports and, by default, towards their medical rep’s incentive, and they have their own ledger.</p>
             <form method="post" action="{{ $dc ? route('customers.direct.update', $dc) : route('customers.direct.store') }}" class="grid gap-4 sm:grid-cols-2">
                 @csrf
                 @if ($dc) @method('put') @endif
@@ -36,19 +37,10 @@
                 </div>
                 <div class="flex flex-col gap-1.5">
                     <label for="dc-rep1" class="label">Medical rep</label>
-                    <select id="dc-rep1" name="rep_1" class="field">
+                    <select id="dc-rep1" name="rep" class="field">
                         <option value="">No rep yet</option>
                         @foreach ($reps as $r)
-                            <option value="{{ $r->id }}" @selected((int) old('rep_1', $dcReps[0] ?? 0) === $r->id)>{{ $r->name }} · {{ $r->territory->name }}</option>
-                        @endforeach
-                    </select>
-                </div>
-                <div class="flex flex-col gap-1.5">
-                    <label for="dc-rep2" class="label">Second rep, sharing 50/50 (optional)</label>
-                    <select id="dc-rep2" name="rep_2" class="field">
-                        <option value="">No second rep</option>
-                        @foreach ($reps as $r)
-                            <option value="{{ $r->id }}" @selected((int) old('rep_2', $dcReps[1] ?? 0) === $r->id)>{{ $r->name }} · {{ $r->territory->name }}</option>
+                            <option value="{{ $r->id }}" @selected((int) old('rep', $dcReps[0] ?? 0) === $r->id)>{{ $r->name }} · {{ $r->territory->name }}</option>
                         @endforeach
                     </select>
                 </div>
@@ -69,55 +61,52 @@
     @endif
 
     <section class="card flex flex-col gap-4" aria-label="Customers" data-select-scope>
-        <form method="get" class="flex flex-wrap items-end gap-3">
-            <x-keep-page-size />
-            <input type="hidden" name="period" value="{{ $period->format('Y-m') }}">
-            <input type="hidden" name="status" value="{{ $status }}">
-            <div class="flex min-w-60 flex-1 flex-col gap-1.5">
-                <label for="q" class="label">Find a customer</label>
-                <input id="q" name="q" type="search" value="{{ $search }}" placeholder="Name, area or customer code" class="field">
-            </div>
-            <div class="flex flex-col gap-1.5">
-                <label for="distributor" class="label">Distributor</label>
-                <select id="distributor" name="distributor" class="field w-auto" data-autosubmit>
-                    <option value="">All distributors</option>
-                    @foreach ($distributors as $d)
-                        <option value="{{ $d->id }}" @selected($distributorId === $d->id)>{{ $d->name }}</option>
-                    @endforeach
-                </select>
-            </div>
-            <noscript><button class="btn">Search</button></noscript>
-            @if ($search || $distributorId)
-                <a class="btn" href="{{ route('customers.index', ['period' => $period->format('Y-m'), 'status' => $status]) }}">Clear search</a>
-            @endif
-        </form>
+        {{-- Search on the left; the shared Distributor / Product / Medical rep bar on the right --}}
+        <div class="flex flex-wrap items-start justify-between gap-3">
+            <form method="get" class="flex min-w-60 flex-1 items-end gap-2" role="search">
+                <x-keep-page-size />
+                @foreach (['period' => $period->format('Y-m'), 'status' => $status] + $filters as $k => $v)
+                    @if (filled($v))<input type="hidden" name="{{ $k }}" value="{{ $v }}">@endif
+                @endforeach
+                <div class="flex flex-1 flex-col gap-1.5">
+                    <label for="q" class="label">Search</label>
+                    <input id="q" name="q" type="search" value="{{ $search }}" placeholder="Name, area or customer code" class="field">
+                </div>
+                <button class="btn">Search</button>
+            </form>
+            <x-filter-bar :filters="$filters" :keep="['period' => $period->format('Y-m'), 'status' => $status, 'q' => $search]" :options="['distributor' => ['Distributor', $distributors], 'product' => ['Product', $products], 'rep' => ['Medical rep', $repOptions]]" />
+        </div>
 
+        {{-- Needs a rep first (the job to do); empty chips hidden; "Bought this month" only once it differs from All --}}
+        @php($chips = collect(['needs_rep' => $statuses['needs_rep']])->merge(collect($statuses)->except('needs_rep'))->filter(fn ($label, $key) => $key === $status || $key === 'all' || ($counts[$key] > 0 && ! ($key === 'active' && $counts['active'] === $counts['all']))))
         <nav class="tabs" aria-label="Customer status">
-            @foreach ($statuses as $key => $label)
-                <a href="{{ request()->fullUrlWithQuery(['status' => $key, 'page' => null]) }}" class="tab" @if ($status === $key) aria-current="page" @endif>{{ $label }} · {{ $counts[$key] }}</a>
+            @foreach ($chips as $key => $label)
+                <a href="{{ request()->fullUrlWithQuery(['status' => $key, 'page' => null]) }}" class="tab {{ $key === 'needs_rep' && $counts[$key] > 0 ? 'tab-attention' : '' }}" @if ($status === $key) aria-current="page" @endif>{{ $label }} · {{ $counts[$key] }}</a>
             @endforeach
         </nav>
 
         @if ($canAssign && $customers->count())
             {{-- Tick customers, choose a rep once, assign to all of them --}}
-            <form id="bulk-reps" method="post" action="{{ route('customers.reps.bulk') }}" data-ajax class="flex flex-wrap items-center gap-2 rounded-2xl bg-sunk px-3.5 py-2.5" aria-label="Assign a rep to the ticked customers">
+            <form id="bulk-reps" method="post" action="{{ route('customers.reps.bulk') }}" data-ajax class="bulk-bar flex flex-wrap items-center gap-2 rounded-2xl bg-sunk px-3.5 py-2.5" aria-label="Assign a rep to the ticked customers">
                 @csrf @method('put')
                 <span class="min-w-28 text-[13px] font-bold" data-selected-count data-empty="Tick customers" aria-live="polite">Tick customers</span>
                 <label for="bulk-rep1" class="sr-only">Rep for the ticked customers</label>
-                <select id="bulk-rep1" name="rep_1" required class="field min-h-9 w-auto py-1 text-[13px]">
+                <select id="bulk-rep1" name="rep" required class="field min-h-9 w-auto py-1 text-[13px]">
                     <option value="">Choose a rep…</option>
                     @foreach ($reps as $r)
                         <option value="{{ $r->id }}">{{ $r->name }} · {{ $r->territory->name }}</option>
                     @endforeach
                 </select>
-                <label for="bulk-rep2" class="sr-only">Second rep, sharing 50/50</label>
-                <select id="bulk-rep2" name="rep_2" class="field min-h-9 w-auto py-1 text-[13px]">
-                    <option value="">No second rep</option>
-                    @foreach ($reps as $r)
-                        <option value="{{ $r->id }}">+ {{ $r->name }} (50/50)</option>
-                    @endforeach
-                </select>
                 <button class="btn btn-primary btn-sm" data-needs-selection disabled>Assign</button>
+                @if ($matchingIds && count($matchingIds) <= 500)
+                    <button type="button" class="link-btn" data-select-matching="bulk-reps" data-total="{{ count($matchingIds) }}" data-ids="{{ json_encode($matchingIds) }}">Select all {{ fmt_num(count($matchingIds)) }} matching</button>
+                @endif
+                <span class="ml-auto flex items-center gap-1.5 text-[13px]">
+                    <span class="text-muted">Sort:</span>
+                    <a href="{{ request()->fullUrlWithQuery(['sort' => null, 'page' => null]) }}" @class(['font-bold' => $sort === 'name', 'text-muted' => $sort !== 'name'])>Name</a>
+                    <span class="text-muted">·</span>
+                    <a href="{{ request()->fullUrlWithQuery(['sort' => 'area', 'page' => null]) }}" @class(['font-bold' => $sort === 'area', 'text-muted' => $sort !== 'area'])>Area</a>
+                </span>
             </form>
         @endif
 
@@ -126,7 +115,7 @@
                 <thead>
                 <tr>
                     @if ($canAssign)<th scope="col" class="w-10"><label class="sr-only" for="select-all">Tick every customer on this page</label><input id="select-all" type="checkbox" class="size-4 accent-[var(--sky-accent)]" data-select-all></th>@endif
-                    <th scope="col">Customer</th><th scope="col">Distributor</th><th scope="col" class="r">{{ $period->format('M') }} units</th><th scope="col" class="r">{{ $period->format('M') }} value</th>
+                    <th scope="col">Customer</th><th scope="col">Distributor</th><th scope="col" class="r">{{ $period->format('M') }} units</th><th scope="col" class="r">Bonus</th><th scope="col" class="r">Sales at trade price (Rs)</th>
                     <th scope="col">Last bought</th><th scope="col">Status</th><th scope="col">Medical rep</th>
                 </tr>
                 </thead>
@@ -135,7 +124,7 @@
                     @php([$label, $tone] = $state($c))
                     <tr>
                         @if ($canAssign)<td><label class="sr-only" for="pick-{{ $c->id }}">Tick {{ $c->name }}</label><input id="pick-{{ $c->id }}" type="checkbox" name="customers[]" value="{{ $c->id }}" form="bulk-reps" class="size-4 accent-[var(--sky-accent)]" data-select-row></td>@endif
-                        <td><span class="block font-bold">{{ $c->name }}</span><span class="text-[12px] text-muted">{{ $c->code ? 'Code '.$c->code.' · ' : '' }}{{ $c->area ?: 'No area' }}</span></td>
+                        <td><span class="block font-bold">{{ $c->name }}</span><span class="text-[13px] text-muted">{{ $c->code ? 'Code '.$c->code.' · ' : '' }}{{ $c->area ?: 'No area' }}</span></td>
                         <td>
                             {{ $c->distributor->name }}
                             @if ($c->distributor_id === $directId)
@@ -152,43 +141,48 @@
                                 </div>
                             @endif
                         </td>
-                        <td class="r">{{ $c->month_units !== null ? fmt_num($c->month_units) : '–' }}</td>
-                        <td class="r">{{ $c->month_value !== null ? fmt_rs($c->month_value) : '–' }}</td>
+                        <td class="r">{{ $c->month_units !== null ? fmt_num($c->month_units) : '' }}</td>
+                        <td class="r">{{ (float) $c->month_bonus ? fmt_num($c->month_bonus) : '' }}</td>
+                        <td class="r">{{ $c->month_value !== null ? fmt_num($c->month_value) : '' }}</td>
                         <td class="whitespace-nowrap">{{ $c->last_seen->format('M Y') }}</td>
                         <td><x-chip :tone="$tone">{{ $label }}</x-chip></td>
                         <td>
                             @if ($canAssign)
-                                {{-- Saves as soon as a rep is picked; a second rep (50/50) sits behind "+ 2nd rep" --}}
-                                <form method="post" action="{{ route('customers.reps', $c) }}" data-ajax class="flex flex-wrap items-center gap-1.5">
+                                {{-- Saves as soon as a rep is picked --}}
+                                <form method="post" action="{{ route('customers.reps', $c) }}" data-ajax data-saved-mark="rep-{{ $c->id }}" class="flex flex-wrap items-center gap-1.5">
                                     @csrf @method('put')
-                                    @php($current = $c->medicalReps->pluck('id')->values())
-                                    @foreach ([1, 2] as $slot)
-                                        <label for="rep{{ $slot }}-{{ $c->id }}" class="sr-only">{{ $slot === 1 ? 'Medical rep' : 'Second rep (50/50)' }} for {{ $c->name }}</label>
-                                        <select id="rep{{ $slot }}-{{ $c->id }}" name="rep_{{ $slot }}" data-autosubmit @if ($slot === 2 && ! isset($current[1])) hidden @endif
-                                                class="field min-h-9 w-auto max-w-48 py-1 text-[13px] {{ $slot === 1 && $current->isEmpty() ? 'border-warn' : '' }}">
-                                            <option value="">{{ $slot === 1 ? 'No rep' : 'No second rep' }}</option>
-                                            @foreach ($reps as $r)
-                                                <option value="{{ $r->id }}" @selected(($current[$slot - 1] ?? null) === $r->id)>{{ $r->name }} · {{ $r->territory->name }}</option>
-                                            @endforeach
-                                        </select>
-                                    @endforeach
-                                    @if (isset($current[0]) && ! isset($current[1]))
-                                        <button type="button" class="link-btn text-[12px]" data-reveal="#rep2-{{ $c->id }}">+ 2nd rep</button>
-                                    @endif
+                                    @php($current = $c->medicalReps->first()?->id)
+                                    <label for="rep-{{ $c->id }}" class="sr-only">Medical rep for {{ $c->name }}</label>
+                                    <select id="rep-{{ $c->id }}" name="rep" data-autosubmit class="field min-h-9 w-auto max-w-48 py-1 text-[13px] {{ $current ? '' : 'border-warn' }}">
+                                        <option value="">No rep</option>
+                                        @foreach ($reps as $r)
+                                            <option value="{{ $r->id }}" @selected($current === $r->id)>{{ $r->name }} · {{ $r->territory->name }}</option>
+                                        @endforeach
+                                    </select>
                                     <noscript><button class="btn btn-sm">Save</button></noscript>
                                 </form>
                             @else
-                                {{ $c->medicalReps->map(fn ($r) => $r->name.($r->pivot->share_percent < 100 ? ' ('.$r->pivot->share_percent.'%)' : ''))->join(', ') ?: 'Not assigned' }}
+                                {{ $c->medicalReps->first()?->name ?? 'Not assigned' }}
                             @endif
                         </td>
                     </tr>
                 @empty
-                    <tr><td colspan="{{ $canAssign ? 8 : 7 }}"><x-empty>No customers match. Customers appear here once a distributor file is confirmed, or when you add a direct customer.</x-empty></td></tr>
+                    <tr><td colspan="{{ $canAssign ? 9 : 8 }}"><x-empty>No customers match. Customers appear here once a distributor file is confirmed, or when you add a direct customer.</x-empty></td></tr>
                 @endforelse
                 </tbody>
+                @if ($customers->count())
+                    <tfoot>
+                    <tr class="font-bold">
+                        @if ($canAssign)<td></td>@endif
+                        <td colspan="2">Total, {{ $period->format('F Y') }} · {{ fmt_num($customers->total()) }} customers</td>
+                        <td class="r">{{ fmt_num($totals->units) }}</td><td class="r">{{ fmt_num($totals->bonus) }}</td><td class="r">{{ fmt_num($totals->value) }}</td>
+                        <td colspan="3" class="text-[13px] font-normal text-muted">From the distributors’ files, for checking only. Not part of stock or incentive.</td>
+                    </tr>
+                    </tfoot>
+                @endif
             </table>
         </div>
         {{ $customers->links() }}
-        <p class="text-[12px] text-muted">Customers are matched month to month by the distributor’s customer code, or by name and area where the file prints no codes. Two reps on one customer share its sales and incentive 50/50.</p>
+        <p class="text-[13px] text-muted">Customers are matched month to month by the distributor’s customer code, or by name and area where the file prints no codes. Each customer belongs to one medical rep, who sees its sales. Incentive is earned on invoices, by the medical rep chosen on each.</p>
     </section>
 </x-layouts.app>

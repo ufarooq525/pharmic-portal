@@ -6,6 +6,8 @@
 
 import './searchable-select.js';
 import { focusPicker, priceInvoice, setupInvoice } from './invoice.js';
+import './date-fields.js';
+import './inline-validation.js';
 
 const THEME_KEY = 'pharmic-theme';
 
@@ -178,20 +180,32 @@ const cleanAddress = (url) => url.pathname + url.hash;
 const loader = document.getElementById('page-loader');
 const fetchPill = document.getElementById('fetch-pill');
 let loaderTimer;
-function showLoader() {
+// quiet: an update within the page (a filter, a save, a page number). It shows only the thin bar at the
+// top; the content stays as it is until the new one replaces it, so the screen never dims or blinks.
+// Going to another page also dims the content and shows "Loading…", but only if it is slow.
+let dimTimer;
+function showLoader(quiet = false) {
     if (!loader) return;
     clearTimeout(loaderTimer);
-    // Fast pages never flash the bar; it appears only if loading takes over 120 ms.
+    clearTimeout(dimTimer);
+    // Fast pages never flash the bar; it appears only if loading takes over 150 ms.
     loaderTimer = setTimeout(() => {
         loader.dataset.active = '';
         document.body.setAttribute('aria-busy', 'true');
-        if (fetchPill) fetchPill.hidden = false;
         document.querySelectorAll('[data-refresh]').forEach((b) => b.setAttribute('aria-busy', 'true'));
-    }, 120);
+    }, 150);
+    if (!quiet) {
+        dimTimer = setTimeout(() => {
+            document.body.dataset.dim = '';
+            if (fetchPill) fetchPill.hidden = false;
+        }, 600);
+    }
 }
 function hideLoader() {
     clearTimeout(loaderTimer);
+    clearTimeout(dimTimer);
     if (loader) delete loader.dataset.active;
+    delete document.body.dataset.dim;
     document.body.removeAttribute('aria-busy');
     if (fetchPill) fetchPill.hidden = true;
     document.querySelectorAll('[data-refresh][aria-busy]').forEach((b) => b.removeAttribute('aria-busy'));
@@ -477,6 +491,8 @@ function openDrawer(section, title) {
     // Fields in a table row belong to the row's form through form="…": keep them pointing at the renamed form.
     copy.querySelectorAll('[form]').forEach((el) => el.setAttribute('form', 'dw-' + el.getAttribute('form')));
     const heading = copy.querySelector('h2, .card-title');
+    // Short forms (a payment, closing a month) open in a narrow drawer: data-drawer-size="narrow".
+    if (section.dataset.drawerSize) drawer.dataset.size = section.dataset.drawerSize; else delete drawer.dataset.size;
     showDrawer(title || heading?.textContent.trim() || '');
     heading?.remove();
     drawerBody.removeAttribute('aria-busy');
@@ -538,7 +554,7 @@ document.addEventListener('click', event => {
         if (!kind.checked) kind.click();
         editor.scrollIntoView({block:'start'});
         const account = editor.querySelector('#inv-account');
-        const field = account.value ? editor.querySelector('#invoice-lines select') : account;
+        const field = kind.dataset.transfer === '1' || account.value ? editor.querySelector('#invoice-lines select') : account;
         focusPicker(field);
     }
     const row = event.target.closest('[data-bill-row]');
@@ -576,6 +592,11 @@ function swapPage(doc, url, afterApply, animate = true) {
         document.title = doc.title;
         main.querySelectorAll('form[data-upload]').forEach(setupUpload);
         setupInvoice(main);
+        applyStatementDetails(main);
+        if (savedMark) {
+            main.querySelector(`[data-saved-mark="${CSS.escape(savedMark)}"]`)?.insertAdjacentHTML('beforeend', '<span class="saved-tick" role="status">✓ Saved</span>');
+            savedMark = null;
+        }
         afterApply?.(main);
         // The focused button or link may have been replaced; keep keyboard users on the page.
         if (!document.activeElement || document.activeElement === document.body || !document.activeElement.isConnected) {
@@ -715,11 +736,12 @@ drawer?.addEventListener('submit', (event) => {
     backgroundSubmit(event.target, true);
 });
 
+let savedMark = null;
 async function backgroundSubmit(form, inDrawer = false) {
     form.querySelectorAll('.field-error, [data-form-problem]').forEach((el) => el.remove());
     form.querySelectorAll('[aria-invalid]').forEach((el) => el.removeAttribute('aria-invalid'));
     lockButtons(form, true);
-    if (!inDrawer) showLoader();
+    if (!inDrawer) showLoader(true);
 
     const fail = (message) => {
         lockButtons(form, false);
@@ -761,6 +783,8 @@ async function backgroundSubmit(form, inDrawer = false) {
 
         if (inDrawer) closeDrawer({ force: true });
         hideLoader();
+        // A row that saved on its own (e.g. a customer's rep) shows a tick once the page refreshes (M7).
+        savedMark = form.dataset.savedMark || null;
         // A save that lands on another page (discard a file → the imports list) is a new history entry.
         // Staying on the same page (issue an invoice, link a name): update in place, no fade.
         const next = new URL(response.url);
@@ -969,7 +993,7 @@ function showSoftPage(doc, url, push, quiet = false) {
 
 async function softNavigate(url, push = true, quiet = false) {
     const id = ++softRequest;
-    showLoader();
+    showLoader(quiet);
     try {
         const { response, doc } = await fetchPage(url.href);
         if (id !== softRequest) return;
@@ -1160,7 +1184,9 @@ document.addEventListener('click', (event) => {
         const html = template.innerHTML.replaceAll('__i__', index);
         body.insertAdjacentHTML('beforeend', html);
         body.lastElementChild.querySelectorAll('[data-required]').forEach(field => field.required = true);
+        applyInvoiceKind(add.form);
         priceInvoice(add.form);
+        if (add.hasAttribute('data-auto-line')) return;
         const field = body.lastElementChild?.querySelector('select, input');
         if (add.form.id === 'invoice-form') focusPicker(field);
         else field?.focus();
@@ -1179,3 +1205,227 @@ document.addEventListener('click', (event) => {
 
 document.documentElement.classList.add('bill-enhanced');
 setupInvoice(document);
+// Invoice, return invoice or transfer out: the heading and the Issue button say which one is being made.
+// A transfer out posts to its own address and has no "Bill to" or bonus, and its comment is required.
+function applyInvoiceKind(form) {
+    const radio = form?.querySelector('input[data-kind-label]:checked');
+    if (!radio) return;
+    const transfer = radio.dataset.transfer === '1';
+    if (radio.dataset.action) form.action = radio.dataset.action;
+    form.querySelectorAll('[data-account-only]').forEach((el) => {
+        el.hidden = transfer;
+        el.querySelectorAll('input, select').forEach((f) => { f.disabled = transfer; transfer ? f.tomselect?.disable() : f.tomselect?.enable(); });
+    });
+    form.querySelectorAll('[data-transfer-only]').forEach((el) => { el.hidden = !transfer; });
+    form.querySelectorAll('[data-transfer-required]').forEach((f) => {
+        f.required = transfer;
+        f.placeholder = transfer ? (f.dataset.transferPlaceholder || '') : '';
+    });
+    form.querySelectorAll('[data-confirm-transfer]').forEach((b) => { b.dataset.confirm = transfer ? b.dataset.confirmTransfer : b.dataset.confirmAccount; });
+}
+// Invoice form: picking a direct customer fills in their own medical rep (it can still be changed).
+document.addEventListener('change', (event) => {
+    const account = event.target;
+    if (account?.name !== 'account' || !account.form) return;
+    const rep = account.form.querySelector('[data-invoice-rep]');
+    // A direct customer's own rep, or the rep on the distributor's last invoice (it can still be changed).
+    const own = account.selectedOptions?.[0]?.dataset.rep;
+    if (rep) { rep.tomselect ? rep.tomselect.setValue(own || '', true) : (rep.value = own || ''); rep.dispatchEvent(new Event('change', { bubbles: true })); }
+});
+document.addEventListener('change', (event) => {
+    const radio = event.target.closest?.('input[data-kind-label]');
+    if (!radio) return;
+    const form = radio.form;
+    applyInvoiceKind(form);
+    priceInvoice(form);
+    form?.closest('section')?.querySelectorAll('[data-kind-text]').forEach((el) => { el.textContent = (el.dataset.kindPrefix || '') + radio.dataset.kindLabel; });
+    form?.querySelectorAll('input[data-kind-label]').forEach((r) => {
+        const box = r.closest('label');
+        box?.classList.toggle('border-accent', r.checked);
+        box?.classList.toggle('bg-soft', r.checked);
+        box?.classList.toggle('border-field-line', !r.checked);
+    });
+});
+
+// Print / Export menus: close when clicking elsewhere or pressing Escape.
+document.addEventListener('click', (event) => {
+    document.querySelectorAll('details.menu[open]').forEach((menu) => { if (!menu.contains(event.target)) menu.open = false; });
+});
+document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape') document.querySelectorAll('details.menu[open]').forEach((menu) => { menu.open = false; });
+});
+
+// A live search over a list (Ledger accounts): hides the items whose text doesn't match.
+document.addEventListener('input', (event) => {
+    const input = event.target.closest?.('[data-filter-list]');
+    if (!input) return;
+    const list = document.querySelector(input.dataset.filterList);
+    if (!list) return;
+    const term = input.value.trim().toLowerCase();
+    let shown = 0;
+    list.querySelectorAll('[data-filter-item]').forEach((item) => {
+        const match = !term || item.textContent.toLowerCase().includes(term);
+        item.hidden = !match;
+        if (match) shown += 1;
+    });
+    const empty = list.parentElement.querySelector('[data-filter-empty]');
+    if (empty) empty.hidden = shown > 0;
+});
+
+// The Ledger Period control: a choice applies at once; Custom shows From and To, which apply when changed.
+document.addEventListener('change', (event) => {
+    const form = event.target.closest?.('[data-period-form]');
+    if (!form) return;
+    const custom = form.querySelector('[data-period-custom]');
+    if (event.target.matches('[data-period-choice]')) {
+        const isCustom = event.target.value === 'custom';
+        custom.hidden = !isCustom;
+        custom.querySelectorAll('input').forEach((input) => { input.disabled = !isCustom; });
+        if (isCustom) { custom.querySelector('input')?.focus(); return; }
+    } else if (!custom?.contains(event.target)) {
+        return;
+    }
+    form.requestSubmit();
+});
+
+
+// Record payment or claim: what the account will owe once this amount is recorded, as it is typed.
+document.addEventListener('input', (event) => {
+    const input = event.target.closest?.('[data-reduces-balance]');
+    if (!input) return;
+    const box = input.form?.querySelector('[data-balance]');
+    const out = box?.querySelector('[data-after]');
+    if (!out) return;
+    const amount = parseFloat(input.value);
+    if (!amount) { out.textContent = ''; return; }
+    const after = parseFloat(box.dataset.balance) - amount;
+    out.textContent = `After this: Rs ${Math.abs(after).toLocaleString('en-US', { maximumFractionDigits: 0 })} ${after < 0 ? 'Cr (paid in advance)' : 'Dr'}`;
+});
+
+
+// New invoice: the next line appears once the last line has a product, so the form starts with one (M2).
+document.addEventListener('change', (event) => {
+    const select = event.target.closest?.('#invoice-lines select');
+    if (!select?.value) return;
+    const body = select.closest('#invoice-lines');
+    const last = body.querySelector('[data-row]:last-of-type');
+    if (!last?.contains(select)) return;
+    const add = body.closest('form')?.querySelector('[data-add-row="#invoice-lines"]');
+    if (!add) return;
+    const keep = document.activeElement;
+    add.setAttribute('data-auto-line', '');
+    add.click();
+    add.removeAttribute('data-auto-line');
+    // Stay on the line being filled: Units is next, not the new empty line.
+    (select.closest('[data-row]').querySelector('input[name$="[units]"]') ?? keep)?.focus();
+});
+
+// Distributor customers: tick every customer that matches the filters, not just this page (M7).
+document.addEventListener('click', (event) => {
+    const button = event.target.closest?.('[data-select-matching]');
+    if (!button) return;
+    const form = document.getElementById(button.dataset.selectMatching);
+    if (!form) return;
+    form.querySelectorAll('input[data-matching]').forEach((i) => i.remove());
+    JSON.parse(button.dataset.ids || '[]').forEach((id) => {
+        if (document.querySelector(`input[name="customers[]"][value="${id}"][form="${form.id}"]`)) return;
+        form.append(Object.assign(document.createElement('input'), { type: 'hidden', name: 'customers[]', value: id }));
+        form.lastElementChild.dataset.matching = '';
+    });
+    document.querySelectorAll(`input[name="customers[]"][form="${form.id}"]`).forEach((box) => { box.checked = true; box.dispatchEvent(new Event('change', { bubbles: true })); });
+    const count = form.querySelector('[data-selected-count]');
+    if (count) count.textContent = `All ${button.dataset.total} matching ticked`;
+    form.querySelector('[data-needs-selection]')?.removeAttribute('disabled');
+    button.hidden = true;
+});
+
+
+// Ledger statement: "Show details" brings back the full narration; remembered on this device.
+function applyStatementDetails(root = document) {
+    const box = root.querySelector?.('[data-stmt-details]');
+    if (!box) return;
+    let on = false;
+    try { on = localStorage.getItem('pharmic-stmt-details') === '1'; } catch (e) { /* storage blocked: default compact */ }
+    box.checked = on;
+    box.closest('[data-stmt]')?.classList.toggle('stmt-compact', !on);
+}
+document.addEventListener('change', (event) => {
+    const box = event.target.closest?.('[data-stmt-details]');
+    if (!box) return;
+    try { localStorage.setItem('pharmic-stmt-details', box.checked ? '1' : '0'); } catch (e) { /* not kept */ }
+    box.closest('[data-stmt]')?.classList.toggle('stmt-compact', !box.checked);
+});
+applyStatementDetails();
+
+// Company settings: show the chosen logo before saving.
+document.addEventListener('change', (event) => {
+    const input = event.target.closest?.('[data-logo-input]');
+    const file = input?.files?.[0];
+    if (!file || !file.type.startsWith('image/')) return;
+    const preview = input.form.querySelector('[data-logo-preview]');
+    if (preview) preview.src = URL.createObjectURL(file);
+});
+
+// New invoice / transfer out: each product line needs units (or bonus) before the form is sent. The same
+// rule the server applies, said under the line, so nobody waits for a round trip to learn it.
+// Lines are sent numbered 0, 1, 2… in the order shown (rows added later carry 1000+), so the server's
+// "Line 3" is the third row on screen and its message comes back under that row.
+function renumberInvoiceLines(body) {
+    [...body.querySelectorAll('[data-row]')].forEach((row, i) => {
+        row.querySelectorAll('[name^="lines["]').forEach((el) => { el.name = el.name.replace(/^lines\[[^\]]+\]/, `lines[${i}]`); });
+    });
+}
+
+function checkInvoiceLines(form) {
+    const body = form?.querySelector('#invoice-lines');
+    if (!body) return true;
+    renumberInvoiceLines(body);
+    const transfer = form.querySelector('input[name="kind"]:checked')?.value === 'transfer_out';
+    let first = null;
+    [...body.querySelectorAll('[data-row]')].forEach((row, index) => {
+        row.querySelector('[data-line-error-js]')?.remove();
+        const units = row.querySelector('input[name$="[units]"]');
+        units?.removeAttribute('aria-invalid');
+        if (!row.querySelector('select')?.value) return; // a blank line is left out, as on the server
+        const u = parseFloat(units?.value) || 0;
+        const b = transfer ? 0 : parseFloat(row.querySelector('input[name$="[bonus]"]')?.value) || 0;
+        if (u + b > 0) return;
+        const note = Object.assign(document.createElement('p'), {
+            className: 'field-error mt-1.5',
+            id: `line-${index}-js-error`,
+            textContent: transfer ? `Line ${index + 1}: enter the units transferred out.` : `Line ${index + 1}: enter units or bonus.`,
+        });
+        note.dataset.lineErrorJs = '';
+        row.querySelector('[data-line-error]')?.remove();
+        row.querySelector('td')?.append(note);
+        units?.setAttribute('aria-invalid', 'true');
+        units?.setAttribute('aria-describedby', note.id);
+        first ??= units;
+    });
+    if (first) {
+        first.focus({ preventScroll: true });
+        first.scrollIntoView({ block: 'center', behavior: 'smooth' });
+        return false;
+    }
+    return true;
+}
+// Runs before the confirm dialog and before the form is sent (button click or Enter).
+document.addEventListener('click', (event) => {
+    const button = event.target.closest?.('button[name="action"], button[type="submit"], form button:not([type])');
+    if (!button?.form?.querySelector('#invoice-lines')) return;
+    if (!checkInvoiceLines(button.form)) { event.preventDefault(); event.stopImmediatePropagation(); }
+}, true);
+document.addEventListener('submit', (event) => {
+    if (event.target.querySelector?.('#invoice-lines') && !checkInvoiceLines(event.target)) { event.preventDefault(); event.stopImmediatePropagation(); }
+}, true);
+// Fixing a line clears its message.
+document.addEventListener('input', (event) => {
+    const row = event.target.closest?.('#invoice-lines [data-row]');
+    if (!row) return;
+    const u = parseFloat(row.querySelector('input[name$="[units]"]')?.value) || 0;
+    const b = parseFloat(row.querySelector('input[name$="[bonus]"]')?.value) || 0;
+    if (u + b > 0) {
+        row.querySelectorAll('[data-line-error-js], [data-line-error]').forEach((n) => n.remove());
+        row.querySelector('input[name$="[units]"]')?.removeAttribute('aria-invalid');
+    }
+});

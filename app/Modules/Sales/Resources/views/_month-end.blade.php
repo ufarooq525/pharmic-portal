@@ -5,6 +5,15 @@
             <span class="text-sm font-semibold">{{ $confirmed }} of {{ $files }} files confirmed</span>
 
         </x-card-head>
+            @if ($passing)
+                <ul class="m-0 flex list-none flex-col gap-2 p-0 {{ $actions ? 'border-t border-hair pt-3.5' : '' }}" aria-label="Done">
+                    @foreach ($passing as $ok)
+                        <li class="flex items-center gap-2.5 text-[13px] text-muted">
+                            <span class="flex size-5 flex-none items-center justify-center rounded-full bg-ok-soft text-ok"><x-icon name="check" :size="13" /></span>{{ $ok }}
+                        </li>
+                    @endforeach
+                </ul>
+            @endif
         <div id="month-lock" class="flex flex-wrap items-center justify-between gap-3 rounded-2xl px-3.5 py-3 {{ $closedMonth ? 'bg-ok-soft text-ok' : 'bg-sunk' }}">
             <span class="flex min-w-0 flex-col">
                 @if ($closedMonth)
@@ -41,6 +50,7 @@
                 <section id="close-form" class="card" aria-labelledby="closem-h" data-drawer-source>
                     <h2 id="closem-h" class="card-title">Close {{ $period->format('F Y') }}</h2>
                     <p class="m-0 text-muted">Once closed, nobody can confirm, revert or correct its files, post or revert stock received in it, issue or cancel its invoices, record or remove its payments, adjust its payroll or change rates starting in it. Payroll is kept exactly as it stands now.</p>
+                            <p class="m-0 text-muted">Closing locks {{ $period->format('F') }}: {{ fmt_num($locks['invoices'] ?? 0) }} {{ str('invoice')->plural($locks['invoices'] ?? 0) }} and credit notes, {{ fmt_num($locks['payments'] ?? 0) }} {{ str('payment')->plural($locks['payments'] ?? 0) }} and claims, and payroll for {{ fmt_num($locks['payroll'] ?? 0) }} medical reps, kept exactly as it stands now. Files, stock received and rates starting in {{ $period->format('F') }} lock too. Reopening needs a reason.</p>
                     @if ($open > 0)
                         <p class="m-0 rounded-[12px] bg-warn-soft px-3.5 py-2.5 text-[13px] text-warn" role="note">{{ $open }} of {{ $files }} {{ str('distributor')->plural($files) }} still need attention. Their files can’t be confirmed after closing until the month is reopened.</p>
                     @endif

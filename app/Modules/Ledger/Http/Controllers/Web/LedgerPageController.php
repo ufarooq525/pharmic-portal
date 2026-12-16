@@ -8,6 +8,7 @@ use App\Modules\Ledger\Http\Requests\StorePaymentRequest;
 use App\Modules\Ledger\Models\Payment;
 use App\Modules\Ledger\Repositories\LedgerRepository;
 use App\Modules\Ledger\Support\Account;
+use App\Modules\Ledger\Support\StatementRange;
 use App\Support\Http\CsvDownload;
 use App\Support\Period;
 use Illuminate\Http\RedirectResponse;
@@ -28,16 +29,19 @@ class LedgerPageController
         $current = Account::fromKey($request->query('account'), $allowed) ?? $list->first();
         $period = Period::fromRequest($request);
         $year = $this->year($request);
+        [$range, $preset] = $this->choice($request);
 
         return view('ledger::index', [
             'period' => $period,
-            'month' => $this->ledger->month($period, $allowed),
             'accounts' => $list,
             'balances' => $balances,
             'lastPaid' => $this->ledger->lastPaid(),
             'current' => $current,
             'year' => $year,
-            'statement' => $current ? $this->ledger->statement($current, $year) : null,
+            'range' => $range,
+            'preset' => $preset,
+            'presets' => self::PRESETS,
+            'statement' => $current ? $this->ledger->statement($current, $range) : null,
             'canRecord' => $request->user()->can('ledger.record'),
             'canRemove' => $request->user()->can('ledger.remove'),
         ]);
@@ -60,16 +64,17 @@ class LedgerPageController
     public function export(Request $request): StreamedResponse
     {
         $account = Account::fromKey($request->query('account'), $request->user()->visibleDistributorIds()) ?? abort(404);
-        $year = $this->year($request);
-        $s = $this->ledger->statement($account, $year);
+        $range = $this->range($request);
+        $s = $this->ledger->statement($account, $range);
 
+        $drcr = fn (float $v) => $v < 0 ? 'Cr' : 'Dr';
         $rows = array_merge(
-            [['', 'Opening balance', '', '', '', $s['opening']]],
-            array_map(fn ($r) => [$r['date']->format('Y-m-d'), $r['what'], $r['detail'], $r['debit'] ?: '', $r['credit'] ?: '', $r['balance']], $s['rows']),
-            [['', 'Closing balance', '', $s['debit'], $s['credit'], $s['closing']]],
+            [[$range->from->format('d-m-Y'), '', 'Opening balance', '', '', abs($s['opening']), $drcr($s['opening'])]],
+            array_map(fn ($r) => [$r['date']->format('d-m-Y'), $r['type'], trim($r['number'].' / '.$r['detail'], ' /'), $r['debit'] ?: '', $r['credit'] ?: '', abs($r['balance']), $drcr($r['balance'])], $s['rows']),
+            [['', '', 'Total', $s['debit'], $s['credit'], abs($s['closing']), $drcr($s['closing'])]],
         );
 
-        return CsvDownload::make(str($account->name())->slug()."-ledger-{$year}.csv", ['Date', 'Entry', 'Detail', 'Debit (invoices)', 'Credit (returns, credit notes, payments)', 'Balance'], $rows);
+        return CsvDownload::make(str($account->name())->slug().'-ledger-'.$range->slug().'.csv', ['Date', 'Type', 'Narration', 'Debit', 'Credit', 'Balance', 'Dr/Cr'], $rows);
     }
 
     public function exportBalances(Request $request): StreamedResponse
@@ -80,6 +85,33 @@ class LedgerPageController
 
         return CsvDownload::make('balances-'.$period->format('Y-m').'.csv',
             ['Account', 'City / area', 'Opening', 'Invoiced '.$period->format('M Y').' (less returns)', 'Total due', 'Received '.$period->format('M Y'), 'Balance at '.$period->endOfMonth()->format('j M Y')], $rows);
+    }
+
+    /** The one Period control on the statement; "Custom" shows the From and To dates. */
+    public const PRESETS = ['month' => 'This month', 'last' => 'Last month', 'year' => 'This year', 'custom' => 'Custom'];
+
+    private function range(Request $request): StatementRange
+    {
+        return $this->choice($request)[0];
+    }
+
+    /**
+     * The statement's dates and which Period choice they are. Months are relative to the working month,
+     * which is also the default; ?year= still opens a whole year (older links), ?from=&to= a custom range.
+     *
+     * @return array{0: StatementRange, 1: string}
+     */
+    private function choice(Request $request): array
+    {
+        $working = Period::fromRequest($request);
+        $custom = StatementRange::fromRequest($request);
+
+        return match (true) {
+            $custom !== null => [$custom, 'custom'],
+            $request->query('range') === 'year' || $request->filled('year') => [StatementRange::year($this->year($request)), 'year'],
+            $request->query('range') === 'last' => [StatementRange::month($working->subMonth()), 'last'],
+            default => [StatementRange::month($working), 'month'],
+        };
     }
 
     private function year(Request $request): int

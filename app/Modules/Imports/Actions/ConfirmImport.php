@@ -19,7 +19,7 @@ use Illuminate\Support\Facades\DB;
 /**
  * Posts a reviewed import: customer register and sale lines (with the month's prices and both tax
  * rates copied in). All or nothing. It does not move stock: stock leaves when the distributor is
- * invoiced. The file is what the distributor sold on, which drives customers, reports, bonus and incentive.
+ * invoiced. The file is what the distributor sold on, which feeds customers and the sales reports (statistics only: no stock, ledger or incentive).
  */
 class ConfirmImport extends Action
 {

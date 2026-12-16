@@ -2,7 +2,7 @@
 
 namespace App\Modules\Distribution\Http\Controllers\Web;
 
-use App\Modules\Distribution\Actions\AssignCustomerReps;
+use App\Modules\Distribution\Actions\AssignCustomerRep;
 use App\Modules\Distribution\Actions\SaveDirectCustomer;
 use App\Modules\Distribution\Http\Requests\SaveDirectCustomerRequest;
 use App\Modules\Distribution\Models\Distributor;
@@ -14,7 +14,10 @@ use App\Modules\Distribution\Models\Customer;
 use App\Modules\Distribution\Repositories\CustomerRepository;
 use App\Modules\Distribution\Repositories\DistributorRepository;
 use App\Modules\Distribution\Repositories\MedicalRepRepository;
+use App\Modules\Catalog\Repositories\ProductRepository;
+use App\Support\Http\CsvDownload;
 use App\Support\Period;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -29,27 +32,60 @@ class CustomerPageController
         private readonly CustomerRepository $customers,
         private readonly DistributorRepository $distributors,
         private readonly MedicalRepRepository $reps,
+        private readonly ProductRepository $products,
     ) {}
+
+    /** The list as a CSV that opens in Excel: every customer matching the filters, with the month's figures. */
+    public function export(Request $request): StreamedResponse
+    {
+        [$period, $filter, $base, $filters] = $this->query($request);
+        $rows = collect($this->customers->list($base, $filter, $period, productId: $filters['product'], all: true)->items())->map(fn (Customer $c) => [
+            $c->name, $c->code, $c->area, $c->distributor->name, $c->medicalReps->first()?->name ?? 'Not assigned',
+            (float) $c->month_units, (float) $c->month_bonus, (float) $c->month_value, (float) $c->month_sales_tax, (float) $c->month_wht, $c->last_seen->format('M Y'),
+        ])->all();
+
+        return CsvDownload::make('distributor-customers-'.$period->format('Y-m').'.csv',
+            ['Customer', 'Code', 'Area', 'Distributor', 'Medical rep', 'Units', 'Bonus', 'Sales at trade price', 'Sales tax', 'WHT', 'Last bought'], $rows);
+    }
+
+    /** @return array{0: \Carbon\CarbonImmutable, 1: CustomerFilter, 2: \Illuminate\Database\Eloquent\Builder, 3: array{distributor: ?int, product: ?int, rep: ?int}} */
+    private function query(Request $request): array
+    {
+        $filters = [
+            'distributor' => $request->integer('distributor') ?: null,
+            'product' => $request->integer('product') ?: null,
+            'rep' => $request->integer('rep') ?: null,
+        ];
+        $period = Period::fromRequest($request);
+        $base = $this->customers->base($request->user()->visibleDistributorIds(), $filters['distributor'], trim((string) $request->query('q')), $filters['rep']);
+        // A product filter narrows the list to the customers who bought that product in the month.
+        if ($filters['product']) {
+            $base->whereHas('saleLines', fn ($q) => $q->where('product_id', $filters['product'])->whereDate('period', $period));
+        }
+
+        return [$period, CustomerFilter::tryFrom((string) $request->query('status')) ?? CustomerFilter::All, $base, $filters];
+    }
 
     public function index(Request $request): View
     {
-        $period = Period::fromRequest($request);
-        $filter = CustomerFilter::tryFrom((string) $request->query('status')) ?? CustomerFilter::All;
-        $distributorId = $request->integer('distributor') ?: null;
-        $search = trim((string) $request->query('q'));
-        $allowed = $request->user()->visibleDistributorIds();
-        $base = $this->customers->base($allowed, $distributorId, $search);
+        [$period, $filter, $base, $filters] = $this->query($request);
 
         return view('distribution::customers', [
             'period' => $period,
-            'customers' => $this->customers->list($base, $filter, $period),
+            'customers' => $customers = $this->customers->list($base, $filter, $period, productId: $filters['product'], all: $request->boolean('print'), byArea: $request->query('sort') === 'area'),
+            'matchingIds' => $request->user()->can('customers.assign') && $customers->hasPages() ? $this->customers->matchingIds($base, $filter, $period) : [],
+            'sort' => $request->query('sort') === 'area' ? 'area' : 'name',
+            'totals' => $this->customers->totals($base, $filter, $period, $filters['product']),
+            'filters' => $filters,
+            'products' => $this->products->all(['id', 'name'], orderBy: 'name'),
+            'repOptions' => $this->reps->all(['id', 'name'], orderBy: 'name'),
             'status' => $filter->value,
             'statuses' => CustomerFilter::options(),
             'counts' => $this->customers->counts($base, $period),
-            'distributors' => $this->distributors->visible($allowed, ['id', 'name'], withDirect: true),
+            'distributors' => $this->distributors->visible($request->user()->visibleDistributorIds(), ['id', 'name'], withDirect: true),
             'reps' => $this->reps->withTerritory(activeOnly: true),
-            'distributorId' => $distributorId,
-            'search' => $search,
+            'distributorId' => $filters['distributor'],
+            'search' => trim((string) $request->query('q')),
             'canAssign' => $request->user()->can('customers.assign'),
             'canAddDirect' => $request->user()->can('customers.add') && $request->user()->canSeeDistributor(Distributor::direct()->id),
             'addingDirect' => $request->query('add') === 'direct',
@@ -62,7 +98,7 @@ class CustomerPageController
     public function storeDirect(SaveDirectCustomerRequest $request, SaveDirectCustomer $save): RedirectResponse
     {
         try {
-            $customer = $save->handle($request->safe()->only(['name', 'area', 'code', 'phone']), $request->repIds());
+            $customer = $save->handle($request->safe()->only(['name', 'area', 'code', 'phone']), $request->repId());
         } catch (DomainException $e) {
             return back()->withInput()->withErrors(['name' => $e->getMessage()]);
         }
@@ -74,7 +110,7 @@ class CustomerPageController
     public function updateDirect(SaveDirectCustomerRequest $request, Customer $customer, SaveDirectCustomer $save): RedirectResponse
     {
         try {
-            $save->handle($request->safe()->only(['name', 'area', 'code', 'phone']), $request->repIds(), $customer);
+            $save->handle($request->safe()->only(['name', 'area', 'code', 'phone']), $request->repId(), $customer);
         } catch (DomainException $e) {
             return back()->withInput()->withErrors(['name' => $e->getMessage()]);
         }
@@ -82,24 +118,24 @@ class CustomerPageController
         return back()->with('status', "{$customer->fresh()->name} is saved.");
     }
 
-    public function assignReps(AssignRepsRequest $request, Customer $customer, AssignCustomerReps $assign): RedirectResponse
+    public function assignReps(AssignRepsRequest $request, Customer $customer, AssignCustomerRep $assign): RedirectResponse
     {
         abort_unless($request->user()->canSeeDistributor($customer->distributor_id), 403);
-        $assign->handle($customer, $request->repIds());
+        $assign->handle($customer, $request->repId());
 
-        return back()->with('status', $request->repIds() ? "{$customer->name} is now linked to its rep." : "{$customer->name} no longer has a rep.");
+        return back()->with('status', $request->repId() ? "{$customer->name} is now linked to its rep." : "{$customer->name} no longer has a rep.");
     }
 
-    /** Assigns the chosen rep (or two, 50/50) to every ticked customer the user may see. */
-    public function assignRepsToMany(AssignRepsToManyRequest $request, AssignCustomerReps $assign): RedirectResponse
+    /** Assigns the chosen rep to every ticked customer the user may see. */
+    public function assignRepsToMany(AssignRepsToManyRequest $request, AssignCustomerRep $assign): RedirectResponse
     {
         $customers = Customer::whereIn('id', $request->validated('customers'))->get()
             ->filter(fn (Customer $c) => $request->user()->canSeeDistributor($c->distributor_id));
         abort_if($customers->isEmpty(), 403);
 
-        $customers->each(fn (Customer $c) => $assign->handle($c, $request->repIds()));
+        $customers->each(fn (Customer $c) => $assign->handle($c, $request->repId()));
         $n = $customers->count();
 
-        return back()->with('status', "{$n} ".str('customer')->plural($n).' now '.($n === 1 ? 'has' : 'have').' '.(count($request->repIds()) === 2 ? 'these two reps (50/50).' : 'this rep.'));
+        return back()->with('status', "{$n} ".str('customer')->plural($n).' now '.($n === 1 ? 'has' : 'have').' this rep.');
     }
 }

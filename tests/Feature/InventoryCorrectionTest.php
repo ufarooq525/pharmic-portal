@@ -59,7 +59,7 @@ class InventoryCorrectionTest extends TestCase
         // Data entry may change neither, and sees no edit button.
         $this->actingAs(User::factory()->role('data_entry')->create());
         $this->put("/inventory/products/{$gyn->id}", ['opening' => 99])->assertForbidden();
-        $this->get('/inventory')->assertOk()->assertDontSee('Edit in table');
+        $this->get('/inventory')->assertOk()->assertDontSee('Correct starting stock');
     }
 
     public function test_a_price_row_saved_in_the_table_applies_from_the_first_of_the_month_shown(): void

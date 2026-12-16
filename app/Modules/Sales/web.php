@@ -5,6 +5,7 @@ use App\Modules\Sales\Http\Controllers\Web\DashboardPageController;
 use App\Modules\Sales\Http\Controllers\Web\InventoryController;
 use App\Modules\Sales\Http\Controllers\Web\MonthLockController;
 use App\Modules\Sales\Http\Controllers\Web\ReportController;
+use App\Modules\Sales\Http\Controllers\Web\SalesOverviewController;
 use App\Modules\Sales\Http\Controllers\Web\StockReceiptController;
 use Illuminate\Support\Facades\Route;
 
@@ -19,8 +20,13 @@ Route::middleware('auth')->group(function () {
     Route::put('inventory/products/{product}', [InventoryController::class, 'correct'])->middleware('permission:products.rates|stock.receive')->name('inventory.products.update');
     Route::middleware('permission:dashboard.view')->group(function () {
         Route::get('work-board', DashboardPageController::class)->name('workspace.board');
-        Route::get('sales-overview', DashboardPageController::class)->name('workspace.sales');
+        Route::get('sales-overview', [SalesOverviewController::class, 'index'])->name('workspace.sales');
         Route::get('month-end', DashboardPageController::class)->name('workspace.close');
+        Route::get('sales', [SalesOverviewController::class, 'index'])->name('sales.index');
+        Route::get('sales/export', [SalesOverviewController::class, 'export'])->name('sales.export');
+        // Customer-wise sales now live on Distributor customers (one home for that list); old addresses go there.
+        Route::get('customer-wise', fn (\Illuminate\Http\Request $r) => redirect()->to('/customers'.($r->getQueryString() ? '?'.$r->getQueryString() : ''), 301))->name('customer-wise.index');
+        Route::get('reports/customers', fn (\Illuminate\Http\Request $r) => redirect()->to('/customers'.($r->getQueryString() ? '?'.$r->getQueryString() : ''), 301));
         Route::get('reports/{type?}', [ReportController::class, 'show'])->whereIn('type', ReportType::values())->name('reports.show');
         Route::get('reports/{type}/export', [ReportController::class, 'export'])->whereIn('type', ReportType::values())->name('reports.export');
     });

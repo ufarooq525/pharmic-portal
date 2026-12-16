@@ -2,6 +2,7 @@
 
 namespace App\Modules\Distribution\Http\Controllers;
 
+use App\Modules\Distribution\Actions\AssignCustomerRep;
 use App\Modules\Distribution\Http\Requests\AssignRepsApiRequest;
 use App\Modules\Distribution\Http\Resources\CustomerResource;
 use App\Modules\Distribution\Models\Customer;
@@ -21,10 +22,10 @@ class CustomerController
         return CustomerResource::collection($list);
     }
 
-    /** Replace the customer's reps; shares must add up to 100. */
-    public function assignReps(AssignRepsApiRequest $request, Customer $customer): CustomerResource
+    /** Sets the customer's one medical rep (null removes it). */
+    public function assignReps(AssignRepsApiRequest $request, Customer $customer, AssignCustomerRep $assign): CustomerResource
     {
-        $customer->medicalReps()->sync(collect($request->validated('reps'))->mapWithKeys(fn ($r) => [$r['medical_rep_id'] => ['share_percent' => $r['share_percent']]]));
+        $assign->handle($customer, $request->repId());
 
         return new CustomerResource($customer->load('medicalReps:id,name,phone,is_active'));
     }
