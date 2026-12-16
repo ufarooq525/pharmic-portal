@@ -643,14 +643,21 @@ document.addEventListener('click', async (event) => {
 
     // A row's own view or edit button opens under the row, inside the table (not from inside a panel).
     const row = link.closest('table tbody tr');
-    if (row && !matchMedia('(max-width: 639px)').matches && !link.closest('.row-panel, #drawer')) { toggleRowPanel(link, row); return; }
+    if (row && !link.hasAttribute('data-force-drawer') && !matchMedia('(max-width: 639px)').matches && !link.closest('.row-panel, #drawer')) { toggleRowPanel(link, row); return; }
     drawerReturnFocus = link;
     const selector = link.dataset.drawer;
     const href = link.getAttribute('href') || '';
 
     if (href.startsWith('#')) {
         const section = document.querySelector(selector);
-        if (section) openDrawer(section, link.dataset.drawerTitle);
+        if (section) {
+            openDrawer(section, link.dataset.drawerTitle);
+            const type = drawerBody.querySelector('[data-payment-type]');
+            if (type && link.hasAttribute('data-claim')) {
+                type.value = 'discount_claim';
+                syncPaymentMethod(type);
+            }
+        }
         return;
     }
 
@@ -981,7 +988,10 @@ let softRequest = 0;
 // Show the new page: scroll to its #hash, keep the place on the same page, start at the top of a new one.
 function showSoftPage(doc, url, push, quiet = false, pager = null) {
     // Tabs, page numbers and filters (quiet) keep your place; a new page starts at the top.
-    const samePage = quiet || url.pathname === location.pathname;
+    // The directory and an account statement share /ledger but are distinct screens.
+    const ledgerChanged = url.pathname === '/ledger'
+        && url.searchParams.get('account') !== new URL(currentFetch).searchParams.get('account');
+    const samePage = !ledgerChanged && (quiet || url.pathname === location.pathname);
     // Filters, search, tabs and page numbers stay out of the address bar; the history entry keeps them.
     const state = { soft: true, fetch: url.origin + url.pathname + url.search };
     if (push) history.pushState(state, '', cleanAddress(url));
@@ -1323,6 +1333,23 @@ document.addEventListener('change', (event) => {
 });
 
 
+document.addEventListener('click', event => {
+    const toggle = event.target.closest('.book-filter-toggle');
+    if (toggle) toggle.setAttribute('aria-expanded', String(toggle.getAttribute('aria-expanded') !== 'true'));
+});
+
+function syncPaymentMethod(type) {
+    const method = type.form.querySelector('[data-payment-method]');
+    const claim = type.value !== 'payment';
+    method.disabled = claim;
+    method.parentElement.hidden = claim;
+    method.required = !claim;
+    if (!claim && !method.value) method.value = 'bank';
+}
+document.addEventListener('change', event => {
+    if (event.target.matches('[data-payment-type]')) syncPaymentMethod(event.target);
+});
+
 // Record payment or claim: what the account will owe once this amount is recorded, as it is typed.
 document.addEventListener('input', (event) => {
     const input = event.target.closest?.('[data-reduces-balance]');
@@ -1333,7 +1360,7 @@ document.addEventListener('input', (event) => {
     const amount = parseFloat(input.value);
     if (!amount) { out.textContent = ''; return; }
     const after = parseFloat(box.dataset.balance) - amount;
-    out.textContent = `After this: Rs ${Math.abs(after).toLocaleString('en-US', { maximumFractionDigits: 0 })} ${after < 0 ? 'Cr (paid in advance)' : 'Dr'}`;
+    out.textContent = `After this: Rs ${Math.abs(after).toLocaleString('en-US', { maximumFractionDigits: 2 })} ${after < 0 ? 'Cr (paid in advance)' : 'Dr'}`;
 });
 
 

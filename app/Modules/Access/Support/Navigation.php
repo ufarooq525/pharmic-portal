@@ -22,7 +22,7 @@ class Navigation
         ],
         'Daily work' => [
             ['invoices.index', 'Invoices', ['invoices.*'], P::InvoicesView, null],
-            ['ledger.index', 'Ledger & payments', ['ledger.*'], P::LedgerView, null],
+            ['ledger.index', 'Accounts ledger', ['ledger.*'], P::LedgerView, null],
             ['tabs:inventory', 'Inventory', ['inventory.*', 'products.*'], null, null],
             ['customers.index', 'Customers', ['customers.*'], P::CustomersView, null],
         ],

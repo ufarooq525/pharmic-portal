@@ -1,0 +1,128 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\User;
+use App\Modules\Billing\Models\Invoice;
+use App\Modules\Catalog\Models\Product;
+use App\Modules\Distribution\Models\Customer;
+use App\Modules\Distribution\Models\Distributor;
+use App\Modules\Ledger\Repositories\LedgerRepository;
+use Database\Seeders\DatabaseSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+
+class AccountsLedgerTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private Distributor $owner;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->seed(DatabaseSeeder::class);
+        $this->travelTo('2026-12-16 10:00:00');
+        $this->actingAs(User::whereHas('role', fn ($q) => $q->where('is_owner', true))->firstOrFail());
+        $this->owner = Distributor::sendsFiles()->firstOrFail();
+    }
+
+    public function test_directory_pages_a_thousand_direct_accounts_without_loading_the_whole_directory(): void
+    {
+        $direct = Distributor::direct()->id;
+        foreach (array_chunk(range(1, 1001), 100) as $ids) {
+            Customer::insert(array_map(fn ($id) => [
+                'distributor_id' => $direct, 'name' => sprintf('Store %04d', $id), 'code' => 'D-'.$id,
+                'match_key' => 'Store-'.$id, 'phone' => '0355000'.$id, 'area' => $id === 999 ? 'Swat' : 'Kohat',
+                'first_seen' => '2026-10-01', 'last_seen' => '2026-10-01', 'opening_balance' => $id === 999 ? -50 : 0,
+            ], $ids));
+        }
+        foreach ([25, 50, 100] as $size) {
+            $page = $this->get("/ledger?type=customer&sort=name&per_page=$size&page=2")->assertOk()
+                ->assertDontSee('Store 0001')->assertDontSee('Store 1001')->viewData('accounts');
+            $this->assertSame(1001, $page->total());
+            $this->assertCount($size, $page);
+            $this->assertSame(sprintf('Store %04d', $size + 1), $page->first()->name);
+        }
+        foreach (['Swat', 'D-999', '0355000999', 'Store%200999'] as $term) {
+            $this->get('/ledger?search='.$term)->assertOk()->assertSee('Store 0999')->assertDontSee('Store 0001');
+        }
+        $this->get('/ledger?balance=advance')->assertOk()->assertSee('Store 0999')->assertDontSee('Store 1001');
+        $this->get('/ledger?balance=settled')->assertOk()->assertDontSee('Store 0999');
+    }
+
+    public function test_scoped_profile_changes_never_create_another_account_or_modify_its_balance(): void
+    {
+        $this->post('/customers/direct', ['name' => 'Direct Clinic', 'area' => 'Swat'])->assertSessionHasNoErrors();
+        $c = Customer::whereName('Direct Clinic')->firstOrFail();
+        $key = 'c:'.$c->id;
+        $this->get('/ledger?account=d:'.Distributor::direct()->id)->assertOk()->assertSee('Direct Clinic')->assertDontSee($this->owner->name);
+        $this->post('/ledger/payments', ['account' => $key, 'paid_on' => '2026-10-01', 'amount' => 100, 'method' => 'cash'])->assertSessionHasNoErrors();
+        $this->put('/ledger/accounts/'.$key, ['categories' => 'Hospital, Pharmacy, pharmacy', 'active' => 0])->assertSessionHasNoErrors();
+        $this->assertSame(['Hospital', 'Pharmacy'], $c->fresh()->ledger_categories);
+        $page = $this->get('/ledger?status=inactive&category=Pharmacy')->assertOk()->assertSee('Direct Clinic')->viewData('accounts');
+        $this->assertSame(1, $page->total());
+        $this->assertEquals(-100, $page->first()->balance);
+        $this->get('/ledger?account='.$key.'&range=all')->assertOk()->assertSee('Paid in advance')->assertSee('Entry #');
+        $d = $this->owner;
+        $this->put('/ledger/accounts/d:'.$d->id, ['categories' => 'Retailer', 'active' => 1])->assertSessionHasNoErrors();
+        $this->assertSame(['Retailer'], $d->fresh()->ledger_categories);
+        $this->actingAs(User::factory()->role('salesman')->create(['distributor_ids' => [$d->id]]));
+        $this->get('/ledger')->assertOk()->assertDontSee('Direct Clinic')->assertViewHas('summary', fn ($s) => $s->accounts === 1 && (int) $s->advance === 0);
+        $this->get('/ledger?account='.$key)->assertNotFound();
+        $this->get('/ledger/statement/export?account='.$key)->assertNotFound();
+        $this->put('/ledger/accounts/'.$key, ['active' => 1])->assertNotFound();
+        $this->put('/ledger/accounts/d:'.$d->id, ['active' => 0])->assertForbidden();
+        $this->assertDatabaseCount('payments', 1);
+    }
+
+    public function test_credit_note_is_separate_from_the_goods_returned_and_carries_forward(): void
+    {
+        $key = 'd:'.$this->owner->id;
+        $this->post('/invoices', ['account' => $key, 'kind' => 'invoice', 'action' => 'issue',
+            'issued_on' => '2026-12-12', 'lines' => [['product_id' => Product::whereCode('GYN')->firstOrFail()->id, 'units' => 10]],
+        ])->assertSessionHasNoErrors();
+        $bill = Invoice::firstOrFail();
+        $this->post("/invoices/{$bill->id}/cancel", ['reason' => 'Incorrect quantity'])->assertSessionHasNoErrors();
+        $s = $this->get('/ledger?account='.$key.'&range=all&entry=credit_note')->assertOk()->viewData('statement');
+        $this->assertCount(1, $s['rows']);
+        $this->assertEquals($bill->total, $s['creditNotes']);
+        $this->assertEquals(0, $s['goodsReturned']);
+        $this->assertEquals(0, $s['closing']);
+        $this->get('/ledger?account='.$key.'&period=2027-01')->assertViewHas('statement', fn ($s) => $s['opening'] == 0);
+    }
+
+    public function test_statement_and_directory_match_with_tax_return_claim_payment_and_advance(): void
+    {
+        $this->owner->update(['opening_balance' => 100.55]);
+        $key = 'd:'.$this->owner->id;
+        foreach (['invoice' => 10, 'return' => 2] as $kind => $units) {
+            $this->post('/invoices', ['account' => $key, 'kind' => $kind, 'action' => 'issue',
+                'issued_on' => '2026-10-12', 'lines' => [['product_id' => Product::whereCode('GYN')->firstOrFail()->id, 'units' => $units]],
+            ])->assertSessionHasNoErrors();
+        }
+        $this->post('/ledger/payments', ['account' => $key, 'paid_on' => '2026-10-15', 'amount' => 10, 'type' => 'discount_claim'])->assertSessionHasNoErrors();
+        $this->post('/ledger/payments', ['account' => $key, 'paid_on' => '2026-11-01', 'amount' => 8000, 'method' => 'cash'])->assertSessionHasNoErrors();
+        $expected = round(100.55 + Invoice::sum('total') - 10, 2);
+        $base = '/ledger?account='.$key.'&from=2026-10-01&to=2026-10-31';
+        $oct = $this->get($base.'&period=2026-10')->assertOk()->viewData('statement');
+        $this->assertEqualsWithDelta($expected, $oct['closing'], 0.001);
+        $this->assertGreaterThan(0, $oct['goodsReturned']);
+        $this->assertEquals(0, $oct['creditNotes']);
+        $filtered = $this->get($base.'&period=2026-12&entry=discount_claim')->assertOk()->viewData('statement');
+        $this->assertCount(1, $filtered['rows']);
+        $this->assertEquals($oct['closing'], $filtered['rows'][0]['balance']);
+        $this->assertEquals($expected, $this->get('/ledger?account='.$key.'&period=2026-11')->assertOk()->viewData('statement')['opening']);
+        $csv = $this->get('/ledger/statement/export?account='.$key.'&range=all&entry=payment')->assertOk()->streamedContent();
+        $this->assertStringContainsString('Payment', $csv);
+        $this->assertStringNotContainsString('INV-', $csv);
+        $this->get('/ledger?account='.$key.'&range=all&print=1')->assertOk()->assertSee('INV-')->assertSee('RET-');
+        $response = $this->get('/ledger?sort=latest&direction=desc')->assertOk();
+        $this->assertSame($key, $response->viewData('accounts')->first()->key);
+        $balances = app(LedgerRepository::class)->balances();
+        foreach ($response->viewData('accounts') as $row) {
+            $this->assertEqualsWithDelta($balances[$row->key], $row->balance, 0.001);
+        }
+        $this->assertEqualsWithDelta($balances->filter(fn ($v) => $v > 0)->sum(), $response->viewData('summary')->due, 0.001);
+    }
+}

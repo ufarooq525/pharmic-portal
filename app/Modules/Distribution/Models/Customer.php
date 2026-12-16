@@ -15,7 +15,7 @@ class Customer extends Model
 
     protected function casts(): array
     {
-        return ['first_seen' => 'date', 'last_seen' => 'date', 'opening_balance' => 'float'];
+        return ['first_seen' => 'date', 'last_seen' => 'date', 'ledger_categories' => 'array', 'ledger_active' => 'boolean', 'opening_balance' => 'float'];
     }
 
     public function distributor(): BelongsTo

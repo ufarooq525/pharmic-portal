@@ -8,6 +8,7 @@ Route::middleware('auth')->prefix('ledger')->name('ledger.')->controller(LedgerP
     Route::get('/', 'index')->middleware('permission:ledger.view')->name('index');
     Route::get('balances/export', 'exportBalances')->middleware('permission:ledger.view')->name('balances.export');
     Route::get('statement/export', 'export')->middleware('permission:ledger.view')->name('export');
+    Route::put('accounts/{key}', 'updateProfile')->where('key', '[dc]:[0-9]+')->middleware('permission:ledger.view')->name('profile');
     Route::post('payments', 'store')->middleware('permission:ledger.record')->name('payments.store');
     Route::delete('payments/{payment}', 'destroy')->middleware('permission:ledger.remove')->name('payments.destroy');
 });

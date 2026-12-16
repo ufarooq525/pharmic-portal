@@ -1,0 +1,96 @@
+<?php
+
+namespace App\Modules\Ledger\Repositories;
+
+use Illuminate\Database\Query\Builder;
+use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Facades\DB;
+
+class AccountDirectory
+{
+    /** Legacy links can point at the Direct sales group. It has no shared statement. */
+    public function isDirectGroup(string $key, ?array $allowed): bool
+    {
+        return str_starts_with($key, 'd:') && DB::table('distributors')->where('is_direct', true)
+            ->when($allowed !== null, fn ($q) => $q->whereIn('id', $allowed))
+            ->where('id', (int) substr($key, 2))->exists();
+    }
+
+    /** Only billable accounts. Distributor file customers belong to the distributor's book. */
+    private function positions(?array $allowed): Builder
+    {
+        $distributors = DB::table('distributors')->where('is_direct', false)
+            ->when($allowed !== null, fn ($q) => $q->whereIn('id', $allowed))
+            ->selectRaw("id AS owner_id, 0 AS client_id, 'distributor' AS account_type, name, NULL AS code, phone, city, opening_balance, ledger_active, ledger_categories");
+        $customers = DB::table('customers as c')->join('distributors as d', 'd.id', '=', 'c.distributor_id')
+            ->where('d.is_direct', true)->when($allowed !== null, fn ($q) => $q->whereIn('d.id', $allowed))
+            ->selectRaw("d.id, c.id, 'customer', c.name, c.code, c.phone, c.area, c.opening_balance, c.ledger_active, c.ledger_categories");
+
+        // Invoice totals already include taxes, signed returns and credit notes. No imported sales.
+        $bills = DB::table('invoices as i')->join('distributors as d', 'd.id', '=', 'i.distributor_id')
+            ->when($allowed !== null, fn ($q) => $q->whereIn('d.id', $allowed))
+            ->selectRaw('i.distributor_id AS owner_id, CASE WHEN d.is_direct THEN i.customer_id ELSE 0 END AS client_id, i.total AS amount, i.issued_on AS posted');
+        $credits = DB::table('payments')->when($allowed !== null, fn ($q) => $q->whereIn('distributor_id', $allowed))
+            ->selectRaw('distributor_id, COALESCE(customer_id, 0), -amount, paid_on');
+        $movement = DB::query()->fromSub($bills->unionAll($credits), 'entries')
+            ->groupBy('owner_id', 'client_id')
+            ->selectRaw('owner_id, client_id, SUM(amount) AS movement, MAX(posted) AS latest');
+
+        $accounts = DB::query()->fromSub($distributors->unionAll($customers), 'a')
+            ->leftJoinSub($movement, 'm', fn ($join) => $join->on('a.owner_id', '=', 'm.owner_id')->on('a.client_id', '=', 'm.client_id'))
+            ->selectRaw('a.*, m.latest, ROUND(a.opening_balance + COALESCE(m.movement, 0), 2) AS balance');
+
+        return DB::query()->fromSub($accounts, 'positions');
+    }
+
+    public function summary(?array $allowed): object
+    {
+        return $this->positions($allowed)->selectRaw('COUNT(*) AS accounts,
+            COUNT(CASE WHEN balance > 0 THEN 1 END) AS outstanding,
+            COUNT(CASE WHEN balance < 0 THEN 1 END) AS advance,
+            COUNT(CASE WHEN balance = 0 THEN 1 END) AS settled,
+            SUM(CASE WHEN balance > 0 THEN balance ELSE 0 END) AS due')->first();
+    }
+
+    public function page(?array $allowed, array $filters, int $perPage): LengthAwarePaginator
+    {
+        $query = $this->positions($allowed);
+        if (($term = trim($filters['search'] ?? '')) !== '') {
+            $query->where(function ($q) use ($term) {
+                foreach (['name', 'code', 'phone', 'city'] as $field) {
+                    $q->orWhereLike($field, '%'.$term.'%');
+                }
+                if (preg_match('/^([dc]):(\d+)$/i', $term, $match)) {
+                    $direct = strtolower($match[1]) === 'c';
+                    $q->orWhere(['account_type' => $direct ? 'customer' : 'distributor',
+                        $direct ? 'client_id' : 'owner_id' => (int) $match[2]]);
+                }
+            });
+        }
+        if ($filters['type'] ?? null) {
+            $query->where('account_type', $filters['type']);
+        }
+        if ($filters['category'] ?? null) {
+            $query->whereJsonContains('ledger_categories', $filters['category']);
+        }
+        if ($filters['status'] ?? null) {
+            $query->where('ledger_active', $filters['status'] === 'active');
+        }
+        if ($filters['balance'] ?? null) {
+            $query->where('balance', ['outstanding' => '>', 'advance' => '<', 'settled' => '='][$filters['balance']], 0);
+        }
+        $sort = $filters['sort'] ?? 'balance';
+        if ($sort === 'latest') {
+            $query->orderByRaw('latest IS NULL');
+        }
+
+        return $query->orderBy($sort, $filters['direction'] ?? ($sort === 'name' ? 'asc' : 'desc'))
+            ->orderBy('owner_id')->orderBy('client_id')->paginate($perPage)->withQueryString()
+            ->through(function ($row) {
+                $row->key = $row->client_id ? 'c:'.$row->client_id : 'd:'.$row->owner_id;
+                $row->categories = json_decode($row->ledger_categories ?? '[]', true);
+
+                return $row;
+            });
+    }
+}
