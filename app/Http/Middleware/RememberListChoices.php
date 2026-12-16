@@ -29,6 +29,9 @@ class RememberListChoices
         $key = 'list_'.substr(sha1($user->id.'|'.$page), 0, 16);
         $saved = json_decode((string) $request->cookie($key), true) ?: [];
         $choices = $saved;
+        if ($request->routeIs('sales.index', 'workspace.sales') && $request->query('view') === 'direct') {
+            $request->query->remove('distributor');
+        }
         foreach ($request->query() as $name => $value) {
             if (preg_match('/^(?:[a-z]{1,20}_)?per_page$/', $name) && is_scalar($value) && count($choices) < 12
                 && in_array((int) $value, PerPage::OPTIONS, true)) {

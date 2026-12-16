@@ -20,7 +20,7 @@
 
     <nav class="tabs" aria-label="Sales overview">
         @foreach ($views as $key => $label)
-            <a href="{{ route('sales.index', ['view' => $key] + $q) }}" class="tab" @if ($view === $key) aria-current="page" @endif>{{ $label }}</a>
+            <a href="{{ route('sales.index', ['view' => $key] + ($key === 'direct' ? \Illuminate\Support\Arr::except($q, 'distributor') : $q)) }}" class="tab" @if ($view === $key) aria-current="page" @endif>{{ $label }}</a>
         @endforeach
     </nav>
 

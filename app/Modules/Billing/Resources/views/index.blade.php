@@ -128,9 +128,9 @@
                 @foreach ($inv->lines as $item)
                     <div class="bill-product">
                         <div><b>{{ $item->product_name }}</b>
-                            <small>{{ fmt_num(abs($item->units)) }} × {{ fmt_rs($item->rate) }} @if ($item->bonus) · {{ fmt_num(abs($item->bonus)) }} bonus {{ $item->bonus_price ? "× ".fmt_rs($item->bonus_price, 2) : "free" }} @endif</small>
+                            <small>{{ fmt_num(abs($item->units)) }} × Rs {{ fmt_price($item->rate) }} @if ($item->bonus) · {{ fmt_num(abs($item->bonus)) }} bonus {{ $item->bonus_price ? "× ".fmt_rs($item->bonus_price, 2) : "free" }} @endif</small>
                         </div>
-                        <b>{{ fmt_rs($item->value) }}</b>
+                        <b>{{ fmt_rs($item->value, 2) }}</b>
                     </div>
                 @endforeach
                 <dl class="bill-prices">

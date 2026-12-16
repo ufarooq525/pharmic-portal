@@ -7,11 +7,13 @@
     @php
         $target = match ($a['cta']) {
             'Inventory' => 'stock.view',
-            'Assign reps' => 'customers.view',
+            'Assign' => 'customers.view',
+            'Invoices' => 'invoices.view',
+            'Medical reps' => 'reps.view',
             default => 'imports.view',
         };
         $label = match ($a['cta']) {
-            'Assign reps' => $user->can('customers.assign') ? 'Assign reps' : 'View customers',
+            'Assign' => $user->can('customers.assign') ? 'Assign reps' : 'View customers',
             'Upload' => $canUpload ? 'Upload' : 'View files',
             'Review import' => 'Review file',
             default => $a['cta'],
