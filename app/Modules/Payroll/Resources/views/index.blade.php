@@ -2,45 +2,23 @@
     $r = collect($rows);
     $page = \App\Support\Paginate::collection($r, 25);
     $q = ['period' => $period->format('Y-m')];
-    // Month filter: every month with payroll, plus the one on screen (and the current month, to start a new one).
     $current = $period->format('Y-m');
-    $monthOptions = $months->keyBy(fn ($m) => $m->format('Y-m'));
-    $hasPay = $monthOptions->has($current);
-    $monthOptions->put($current, $period);
-    $monthOptions->put(now()->format('Y-m'), \Carbon\CarbonImmutable::now()->startOfMonth());
-    $monthOptions = $monthOptions->sortKeysDesc();
-    $prev = $period->subMonthNoOverflow()->format('Y-m');
-    $next = $period->addMonthNoOverflow()->format('Y-m');
     $latest = $months->first();
     $isEmpty = $r->sum('sales') == 0 && $r->sum('allowance') == 0 && $r->sum('deductions') == 0;
 @endphp
-<x-layouts.app title="MR payroll" description="Base salary plus the percentage incentive each medical rep earned from confirmed sales.">
-    <x-page-header title="MR payroll" sub="Base salary plus the percentage incentive each medical rep earned from confirmed {{ $period->format('F') }} sales. A shared customer’s incentive is split by its share." />
+<x-layouts.app title="Medical rep payroll" description="Base salary plus the percentage incentive each medical rep earned from confirmed sales.">
+    <x-page-header title="Medical rep payroll" sub="Check each rep's salary and incentive for {{ $period->format('F Y') }}. Reps who share a customer also share the incentive." />
 
-    {{-- Month filter: pick any month that has payroll, or step back and forward a month --}}
-    <form method="get" action="{{ route('payroll.index') }}" class="toolbar" aria-label="Payroll month">
-        <x-keep-page-size />
-        <div class="flex min-w-0 flex-col gap-1 max-sm:w-full">
-            <label for="pay-month" class="label">Payroll for</label>
-            <div class="flex min-w-0 items-center gap-1.5">
-                <a href="{{ route('payroll.index', ['period' => $prev]) }}" class="btn btn-icon" aria-label="Previous month, {{ $period->subMonthNoOverflow()->format('F Y') }}" title="Previous month">
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
-                </a>
-                <select id="pay-month" name="period" class="field min-h-11 w-auto min-w-0 flex-1 sm:min-w-[230px] sm:flex-none" data-autosubmit>
-                    @foreach ($monthOptions as $key => $m)
-                        <option value="{{ $key }}" @selected($key === $current)>{{ $m->format('F Y') }}{{ $months->contains(fn ($x) => $x->format('Y-m') === $key) ? '' : ' · nothing confirmed yet' }}</option>
-                    @endforeach
-                </select>
-                <a href="{{ route('payroll.index', ['period' => $next]) }}" class="btn btn-icon" aria-label="Next month, {{ $period->addMonthNoOverflow()->format('F Y') }}" title="Next month">
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
-                </a>
-            </div>
-        </div>
-        <noscript><button class="btn">Show</button></noscript>
-        @if ($months->count())
-            <p class="m-0 self-center text-[13px] text-muted">{{ $months->count() }} {{ str('month')->plural($months->count()) }} with payroll, latest {{ $latest->format('F Y') }}.</p>
-        @endif
-    </form>
+    @if ($months->isNotEmpty())
+        <details class="fold">
+            <summary>Browse months with payroll ({{ $months->count() }})</summary>
+            <nav aria-label="Months with payroll" class="flex flex-wrap gap-2">
+                @foreach ($months as $month)
+                    <a href="{{ route('payroll.index', ['period' => $month->format('Y-m')]) }}" class="btn btn-sm" @if ($month->format('Y-m') === $current) aria-current="page" @endif>{{ $month->format('F Y') }}</a>
+                @endforeach
+            </nav>
+        </details>
+    @endif
 
     @if ($noRepSales > 0)
         {{-- Sales are confirmed but some customers have no rep, so their incentive goes to nobody --}}

@@ -12,22 +12,25 @@ use App\Modules\Access\Enums\Permission as P;
 class Navigation
 {
     /**
-     * Same groups and order as the approved Skyline board.
      * Each item: [route, label, active route patterns, permission, badge key].
      */
     private const GROUPS = [
-        'Month end' => [
-            ['dashboard', 'Dashboard', ['dashboard'], P::DashboardView, null],
-            // One item for uploading and reviewing: the review opens from each distributor's file on the Imports page.
-            ['imports.index', 'Imports', ['imports.*'], P::ImportsView, 'pending'],
+        'Workspace' => [
+            ['dashboard', 'Home', ['dashboard'], P::DashboardView, null],
+            ['workspace.board', 'Work board', ['workspace.board'], P::DashboardView, null],
+            ['workspace.sales', 'Sales overview', ['workspace.sales'], P::DashboardView, null],
+        ],
+        'Daily work' => [
+            ['invoices.index', 'Invoices', ['invoices.*'], P::InvoicesView, null],
+            ['ledger.index', 'Ledger & payments', ['ledger.*'], P::LedgerView, null],
+            ['tabs:inventory', 'Inventory', ['inventory.*', 'products.*'], null, null],
             ['customers.index', 'Customers', ['customers.*'], P::CustomersView, null],
         ],
-        'Stock & money' => [
-            ['tabs:inventory', 'Inventory', ['inventory.*', 'products.*'], null, null],
+        'Month end' => [
+            ['imports.index', 'Distributor files', ['imports.*'], P::ImportsView, 'pending'],
             ['reports.show', 'Reports', ['reports.*'], P::DashboardView, null],
-            ['invoices.index', 'Invoices', ['invoices.*'], P::InvoicesView, null],
-            ['ledger.index', 'Ledger', ['ledger.*'], P::LedgerView, null],
-            ['payroll.index', 'MR payroll', ['payroll.*'], P::PayrollView, null],
+            ['payroll.index', 'Rep payroll', ['payroll.*'], P::PayrollView, null],
+            ['workspace.close', 'Closing checklist', ['workspace.close'], P::DashboardView, null],
         ],
         'Setup' => [
             ['tabs:distributors', 'Distributors', ['distributors.*', 'aliases.*'], null, null],

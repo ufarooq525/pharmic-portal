@@ -99,6 +99,25 @@ class PortalTest extends TestCase
         $this->assertEqualsWithDelta(0.0, (float) SaleLine::sum('sales_tax'), 0.01);
     }
 
+    public function test_each_workflow_starts_with_only_the_fields_needed(): void
+    {
+        $this->actingAs($this->owner());
+        $distributor = Distributor::where('name', 'Irfan Enterprises')->value('id');
+        $this->get('/dashboard?period=2026-10&distributor='.$distributor)->assertOk()
+            ->assertSee('Create an invoice')->assertSee('Check balances')->assertSee('Check stock')
+            ->assertSee('Working month')->assertDontSee('id="d-period"', false)
+            ->assertSee('0 of 7 files confirmed');
+        $this->get('/imports?period=2026-10')->assertOk()
+            ->assertSee('The report must cover October 2026')->assertDontSee('data-upload-month-select');
+        $this->get('/inventory?period=2026-10&reorder=1')->assertOk()
+            ->assertSee('Rosfer Sachet')->assertSee('data-receipt-mode')
+            ->assertSee('name="lines[0][product_id]"', false)->assertDontSee('name="lines[1][product_id]"', false);
+        $invoice = $this->get('/invoices?new=1&period=2026-10')->assertOk()
+            ->assertSee('name="lines[0][product_id]"', false)
+            ->assertDontSee('name="lines[1][product_id]"', false)->assertDontSee('value="issue"', false);
+        $this->assertMatchesRegularExpression('/id="new-invoice"\s+open\s*>/', $invoice->getContent());
+    }
+
     public function test_every_page_renders_for_the_owner(): void
     {
         app(ConfirmImport::class)->handle($this->import(), $this->owner());
@@ -356,6 +375,8 @@ class PortalTest extends TestCase
         // Checking the figures saves nothing.
         $this->post('/invoices', $line + ['action' => 'preview'])->assertSessionHasNoErrors()->assertSessionHas('invoice_preview');
         $this->assertSame(0, \App\Modules\Billing\Models\Invoice::count());
+        $this->get('/invoices?period=2026-10')->assertOk()
+            ->assertSee('data-invoice-review', false)->assertSee('value="issue"', false);
 
         $this->post('/invoices', $line + ['action' => 'issue'])->assertSessionHasNoErrors();
         $invoice = \App\Modules\Billing\Models\Invoice::firstOrFail();

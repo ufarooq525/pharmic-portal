@@ -10,11 +10,12 @@
     $currentImport = $current ? $imports->get($current->id) : null;
 @endphp
 <x-layouts.app title="Imports" description="Upload and review distributor customer-wise files for {{ $period->format('F Y') }}.">
-    <x-page-header title="Imports" sub="Upload each distributor’s customer-wise PDF. The portal recognises its layout, checks the totals and holds it for review before stock or reports change." />
+    <x-page-header title="Distributor files" sub="Choose a distributor, upload their monthly sales PDF and check the figures before confirming." />
 
     <div class="flex flex-wrap items-start gap-5">
-        <div class="flex w-full max-w-[340px] flex-[1_1_300px] flex-col gap-4">
-        <nav aria-label="Distributors" class="flex flex-col gap-1 rounded-[20px] bg-surface p-2.5 shadow-[var(--sky-shadow)]">
+        <div class="flex w-full flex-col gap-4 xl:max-w-[340px] xl:flex-[1_1_300px]">
+        <nav aria-label="Distributors" class="flex flex-col gap-1 rounded-[20px] bg-surface p-2.5 shadow-[var(--sky-shadow)] max-xl:max-h-56 max-xl:overflow-y-auto">
+            <h2 class="m-0 px-3 py-1 text-sm font-bold">1. Choose a distributor</h2>
             @foreach ($distributors as $d)
                 @php($import = $imports->get($d->id))
                 @php([$label, $tone] = $import ? [$import->status->label(), $import->status->tone()] : ['Not received', 'mute'])
@@ -28,15 +29,15 @@
 
         @if ($recent->isNotEmpty())
             {{-- Last files uploaded, any month --}}
-            <section class="flex flex-col gap-1 rounded-[20px] bg-surface p-2.5 shadow-[var(--sky-shadow)]" aria-labelledby="recent-h">
-                <h2 id="recent-h" class="m-0 px-3 pt-1.5 pb-1 text-[12px] font-extrabold tracking-[0.06em] text-muted uppercase">Recent files</h2>
+            <details class="fold rounded-2xl bg-surface p-3">
+                <summary>Recent files from all months</summary>
                 @foreach ($recent as $r)
                     <a href="{{ route('imports.show', $r) }}" class="flex items-center justify-between gap-2.5 rounded-[12px] px-3 py-2 text-ink no-underline hover:bg-sunk">
                         <span class="flex min-w-0 flex-col"><b class="truncate text-[13.5px]">{{ $r->distributor->name }}</b><span class="text-[12px] text-muted">{{ $r->period->format('M Y') }} · uploaded {{ $r->created_at->format('j M') }}</span></span>
                         <x-chip :tone="$r->status->tone()" class="whitespace-nowrap">{{ $r->status->label() }}</x-chip>
                     </a>
                 @endforeach
-            </section>
+            </details>
         @endif
         </div>
 
@@ -51,7 +52,7 @@
                         <x-chip :tone="$currentImport->status->tone()" class="text-[13px]">{{ $currentImport->status->label() }}</x-chip>
                     </div>
                     <div class="flex flex-wrap gap-2">
-                        <a href="{{ route('imports.show', $currentImport) }}" class="btn btn-primary">{{ $currentImport->status === $confirmed ? 'Open the customer-wise data' : 'Review and confirm' }}</a>
+                        <a href="{{ route('imports.show', $currentImport) }}" class="btn btn-primary">{{ $currentImport->status === $confirmed ? 'View customer sales' : '3. Review sales' }}</a>
                         <a href="{{ route('imports.file', $currentImport) }}" class="btn">Open the PDF</a>
                         @if ($currentImport->status === $confirmed && auth()->user()->can('imports.revert'))
                             <form method="post" data-ajax action="{{ route('imports.reverse', $currentImport) }}" data-confirm="Revert {{ possessive($current->name) }} {{ $period->format('F') }} import and remove the file? Its sales come out of reports and incentive. Invoices and stock are not affected.">
@@ -83,26 +84,20 @@
                 <form id="upload" method="post" action="{{ route('imports.store') }}" enctype="multipart/form-data" class="flex flex-col gap-4" data-upload>
                     @csrf
                     <input type="hidden" name="distributor_id" value="{{ $current->id }}">
-                    {{-- The month the sales are for, chosen first: a file uploaded in November is often October's. --}}
-                    @php($uploadMonth = old('period', $period->format('Y-m')))
-                    @php($monthChoices = collect(range(0, 11))->map(fn ($i) => now()->startOfMonth()->subMonthsNoOverflow($i))->push(\Carbon\Carbon::createFromFormat('!Y-m', $uploadMonth))->unique(fn ($m) => $m->format('Y-m'))->sortByDesc(fn ($m) => $m->format('Y-m')))
-                    <div class="flex flex-wrap items-end gap-3 rounded-[18px] bg-surface px-4 py-3 shadow-[var(--sky-shadow)]">
-                        <div class="flex flex-col gap-1.5">
-                            <label for="month" class="label">Which month are the sales in this file for?</label>
-                            <select id="month" name="period" required class="field w-auto min-w-[220px]" data-upload-month-select>
-                                @foreach ($monthChoices as $m)
-                                    <option value="{{ $m->format('Y-m') }}" @selected($m->format('Y-m') === $uploadMonth)>{{ $m->format('F Y') }}</option>
-                                @endforeach
-                            </select>
+                    <input type="hidden" name="period" value="{{ $period->format('Y-m') }}">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                            <h2 class="card-title">2. {{ $currentImport ? 'Replace the file' : 'Upload sales' }} for {{ $current->name }}</h2>
+                            <p class="m-0 text-muted">The report must cover {{ $period->format('F Y') }}.</p>
                         </div>
-                        <p class="m-0 max-w-[52ch] pb-2 text-[13px] text-muted">The month printed on the distributor’s report, not the month you are uploading in. If it doesn’t match the file, the check will say so.</p>
+                        <button type="button" class="btn btn-sm" data-expand-to-period>Change month</button>
                     </div>
-                    <label for="file" data-dropzone class="relative flex min-h-[260px] cursor-pointer flex-col items-center justify-center gap-2.5 rounded-[20px] border-2 border-dashed border-line2 bg-surface p-6 text-center transition-colors data-[over]:border-accent data-[over]:bg-soft">
+                    <label for="file" data-dropzone class="relative flex focus-within:ring-2 focus-within:ring-accent min-h-[200px] cursor-pointer flex-col items-center justify-center gap-2.5 rounded-[20px] border-2 border-dashed border-line2 bg-surface p-6 text-center transition-colors data-[over]:border-accent data-[over]:bg-soft">
                         <span class="flex size-16 items-center justify-center rounded-[20px] bg-soft text-accent-text">
                             <svg aria-hidden="true" width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4"/><path d="m7 9 5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>
                         </span>
-                        <span class="text-[20px] font-extrabold">Upload {{ possessive($current->name) }} <span data-upload-month>{{ \Carbon\Carbon::createFromFormat('!Y-m', $uploadMonth)->format('F Y') }}</span> PDF</span>
-                        <span class="text-muted">Drop the file here or click to choose · Expected layout: {{ $current->layout?->label() ?? 'not known yet, the portal will detect it' }}</span>
+                        <span class="text-[20px] font-extrabold">Choose a PDF or drop it here</span>
+                        <span class="text-muted">Expected format: {{ $current->layout?->label() ?? 'not known yet, the portal will detect it' }}</span>
                         <span data-file-name class="hidden rounded-full bg-seg px-3 py-1 text-[13px] font-bold"></span>
                         <input id="file" name="file" type="file" accept="application/pdf,.pdf" required class="absolute size-px opacity-0">
                     </label>
@@ -126,7 +121,7 @@
                     <div data-upload-errors class="hidden rounded-[14px] bg-bad-soft px-3.5 py-3 font-semibold text-bad" role="alert"></div>
 
                     <div class="flex flex-wrap items-end gap-3" data-upload-controls>
-                        <button class="btn btn-primary" data-busy-label="Reading…">Read the file</button>
+                        <button class="btn btn-primary" data-busy-label="Reading…">Upload and check PDF</button>
                         <span class="text-[13px] text-muted">Up to 10 MB. Nothing changes reports until it is confirmed.</span>
                     </div>
                 </form>

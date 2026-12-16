@@ -50,6 +50,8 @@ class ReportController
         $rows = array_map(fn ($row) => array_map(fn ($key) => $row[$key] ?? '', $keys), $data['rows']);
         $rows[] = array_map(fn ($key) => $key === $keys[0] ? 'Total' : ($data['totals'][$key] ?? ''), $keys);
 
-        return CsvDownload::make("pharmic-{$report->value}-{$period->format('Y-m')}.csv", array_column($data['columns'], 0), $rows);
+        $brand = str(config('pharmic.brand'))->slug();
+
+        return CsvDownload::make("{$brand}-{$report->value}-{$period->format('Y-m')}.csv", array_column($data['columns'], 0), $rows);
     }
 }

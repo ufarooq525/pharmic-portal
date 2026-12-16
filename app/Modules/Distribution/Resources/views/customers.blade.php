@@ -7,9 +7,9 @@
     };
 @endphp
 <x-layouts.app title="Customers" description="Customer register: distributors' customers from their monthly files, and your own direct customers.">
-    <x-page-header title="Customer register" sub="Distributors’ customers come from their monthly files (added on confirm, never deleted). Direct customers are your own, added here and invoiced directly.">
+    <x-page-header title="Customers" sub="Distributor customers appear when you confirm a file. Add customers you invoice yourself here.">
         @if ($canAddDirect && ! $addingDirect && ! $editingDirect)
-            <a href="{{ route('customers.index', ['add' => 'direct']) }}#direct-form" data-drawer="#direct-form" class="btn btn-primary"><x-icon name="plus" :size="16" /> Direct customer</a>
+            <a href="{{ route('customers.index', ['add' => 'direct']) }}#direct-form" data-drawer="#direct-form" class="btn btn-primary"><x-icon name="plus" :size="16" /> Add direct customer</a>
         @endif
     </x-page-header>
 
@@ -18,7 +18,7 @@
         @php($dcReps = $dc ? $dc->medicalReps->pluck('id')->values() : collect())
         <section id="direct-form" class="card" aria-labelledby="dc-h" @unless ($addingDirect || $dc) data-drawer-source @endunless>
             <h2 id="dc-h" class="card-title">{{ $dc ? 'Edit '.$dc->name : 'Add a direct customer' }}</h2>
-            <p class="m-0 text-[13px] text-muted">Your own customer, invoiced directly rather than through a distributor. Their invoices count in reports and towards the rep’s incentive, and they have their own ledger.</p>
+            <p class="m-0 text-[13px] text-muted">Direct customers have their own ledger. Their invoices count in reports and towards the rep’s incentive.</p>
             <form method="post" action="{{ $dc ? route('customers.direct.update', $dc) : route('customers.direct.store') }}" class="grid gap-4 sm:grid-cols-2">
                 @csrf
                 @if ($dc) @method('put') @endif
@@ -74,7 +74,7 @@
             <input type="hidden" name="period" value="{{ $period->format('Y-m') }}">
             <input type="hidden" name="status" value="{{ $status }}">
             <div class="flex min-w-60 flex-1 flex-col gap-1.5">
-                <label for="q" class="label">Search</label>
+                <label for="q" class="label">Find a customer</label>
                 <input id="q" name="q" type="search" value="{{ $search }}" placeholder="Name, area or customer code" class="field">
             </div>
             <div class="flex flex-col gap-1.5">
@@ -86,7 +86,10 @@
                     @endforeach
                 </select>
             </div>
-            <button class="btn">Search</button>
+            <noscript><button class="btn">Search</button></noscript>
+            @if ($search || $distributorId)
+                <a class="btn" href="{{ route('customers.index', ['period' => $period->format('Y-m'), 'status' => $status]) }}">Clear search</a>
+            @endif
         </form>
 
         <nav class="tabs" aria-label="Customer status">
@@ -135,8 +138,18 @@
                         <td><span class="block font-bold">{{ $c->name }}</span><span class="text-[12px] text-muted">{{ $c->code ? 'Code '.$c->code.' · ' : '' }}{{ $c->area ?: 'No area' }}</span></td>
                         <td>
                             {{ $c->distributor->name }}
-                            @if ($canAddDirect && $c->distributor_id === $directId)
-                                <a href="{{ route('customers.index', ['edit_direct' => $c->id]) }}" class="block text-[12px]">Edit</a>
+                            @if ($c->distributor_id === $directId)
+                                <div class="flex flex-wrap gap-3 text-[12px] font-bold">
+                                    @if (auth()->user()->can('invoices.view') && auth()->user()->can('invoices.issue'))
+                                        <a href="{{ route('invoices.index', ['period' => $period->format('Y-m'), 'account' => 'c:'.$c->id, 'new' => 1]) }}">New invoice</a>
+                                    @endif
+                                    @can('ledger.view')
+                                        <a href="{{ route('ledger.index', ['period' => $period->format('Y-m'), 'account' => 'c:'.$c->id, 'year' => $period->year]) }}">Statement</a>
+                                    @endcan
+                                    @if ($canAddDirect)
+                                        <a href="{{ route('customers.index', ['period' => $period->format('Y-m'), 'edit_direct' => $c->id]) }}">Edit</a>
+                                    @endif
+                                </div>
                             @endif
                         </td>
                         <td class="r">{{ $c->month_units !== null ? fmt_num($c->month_units) : '–' }}</td>

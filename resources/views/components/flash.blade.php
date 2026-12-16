@@ -1,7 +1,7 @@
 @props(['summary' => true]) {{-- summary: false when the page shows each error beside its own field --}}
 
 @if (session('status'))
-    <div role="status" class="rounded-2xl bg-ok-soft px-4 py-3 font-semibold text-ok">{{ session('status') }}</div>
+    <div role="status" data-flash-status class="rounded-2xl bg-ok-soft px-4 py-3 font-semibold text-ok">{{ session('status') }}</div>
 @endif
 
 @if (session('warning'))

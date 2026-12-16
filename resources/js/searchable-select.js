@@ -34,31 +34,50 @@ function wants(select) {
 function enhance(select) {
     sweep();
     const empty = [...select.options].find((o) => o.value === '');
+    const salesFilter = select.closest('.sales-filter');
+    // Auto-sized native selects take their width from the longest option.
+    // Preserve that width when Tom Select renders only the current value.
+    const autoWidth = select.classList.contains('w-auto') && select.getBoundingClientRect().width;
     const ts = new TomSelect(select, {
         plugins: ['dropdown_input'],
         allowEmptyOption: true,
         maxOptions: null,
         create: false,
         closeAfterSelect: true,
-        refreshThrottle: 80,
+        // Apply filter searches immediately so a queued refresh cannot reopen the menu after Escape.
+        refreshThrottle: salesFilter ? 0 : 80,
         // Focus comes back to the box after a pick; don't pop the list open again.
         openOnFocus: false,
         placeholder: empty?.textContent.trim() || 'Choose…',
         searchField: ['text', 'optgroup'],
         lockOptgroupOrder: true,
-        // Keep the list inside the drawer (the page behind it is inert) and above table rows.
-        dropdownParent: select.closest('#drawer') ? null : 'body',
+        // Anchor filter menus to the field. Table menus still need to escape scrolling containers.
+        dropdownParent: salesFilter || select.closest('#drawer') ? null : 'body',
         render: {
             no_results: () => '<div class="no-results">No match. Try fewer letters.</div>',
         },
         onDropdownOpen() {
+            if (salesFilter) return;
             this.dropdown.style.minWidth = `${Math.min(Math.max(this.wrapper.offsetWidth, 260), window.innerWidth - 24)}px`;
         },
     });
     // Tom Select copies the select's classes (size, spacing) to its wrapper; the box itself is drawn by .ts-control.
     ts.wrapper.classList.remove('field');
+    if (autoWidth) ts.wrapper.style.setProperty('--select-width', `${autoWidth}px`);
+    // With openOnFocus disabled, Tom Select's default click only focuses a closed
+    // control. Explicit clicks must still toggle the list after Escape or a pick.
+    ts.hook('instead', 'onClick', () => {
+        if (ts.isLocked) return;
+        if (ts.isOpen) ts.close();
+        else ts.refreshOptions(true);
+    });
     live.add(ts);
-    ts.dropdown.querySelector('.dropdown-input')?.setAttribute('aria-label', 'Type to search');
+    const search = ts.dropdown.querySelector('.dropdown-input');
+    if (search) {
+        const prompt = salesFilter && empty ? 'Search ' + empty.textContent.replace(/^All /, '') : 'Type to search';
+        search.setAttribute('aria-label', prompt);
+        if (salesFilter) search.placeholder = prompt;
+    }
     return ts;
 }
 

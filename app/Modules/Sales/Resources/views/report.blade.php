@@ -7,14 +7,15 @@
         default => $value,
     };
     $numeric = fn ($kind) => in_array($kind, ['num', 'money', 'pct'], true);
-    $tabs = ['sales' => 'Sales', 'customers' => 'Customer-wise', 'bonus' => 'Bonus', 'incentive' => 'Incentive', 'taxes' => 'Sales tax & WHT'];
+    $tabs = ['sales' => 'Sales', 'customers' => 'By customer', 'bonus' => 'Bonus', 'incentive' => 'Incentive', 'taxes' => 'Sales and withholding tax'];
 @endphp
-<x-layouts.app :title="$titles[$type]" description="{{ $titles[$type] }} for {{ $period->format('F Y') }}, confirmed imports only.">
-    <x-page-header title="Reports" sub="{{ $period->format('F Y') }}, confirmed imports only. Money in rupees.">
-        <a href="{{ route('reports.export', ['type' => $type] + request()->query()) }}" class="btn">Export CSV</a>
+<x-layouts.app :title="$titles[$type]" description="{{ $titles[$type] }} for {{ $period->format('F Y') }}, confirmed sales.">
+    <x-page-header title="Reports" sub="{{ $period->format('F Y') }}, confirmed sales in rupees.">
+        <a href="{{ route('reports.export', ['type' => $type] + request()->query()) }}" class="btn btn-primary"><x-icon name="download" :size="16" /> Download report (CSV)</a>
     </x-page-header>
 
-    <nav class="tabs" aria-label="Reports">
+    <div class="report-space">
+    <nav class="tabs report-nav" aria-label="Reports">
         @foreach ($tabs as $key => $label)
             <a href="{{ route('reports.show', ['type' => $key] + request()->query()) }}" class="tab" @if ($type === $key) aria-current="page" @endif>{{ $label }}</a>
         @endforeach
@@ -23,22 +24,28 @@
     <section class="card flex flex-col gap-4" aria-labelledby="rep-h">
         <div class="flex flex-wrap items-end justify-between gap-3">
             <h2 id="rep-h" class="card-title card-title-icon"><span class="card-icon" style="--tone: var(--sky-c2)"><x-icon name="chart" /></span>{{ $titles[$type] }}</h2>
-            <form method="get" class="flex flex-wrap items-end gap-2">
-            <x-keep-page-size />
-                <input type="hidden" name="period" value="{{ $period->format('Y-m') }}">
-                @foreach ([['distributor', 'Distributor', $distributors], ['product', 'Product', $products], ['rep', 'Medical rep', $reps]] as [$name, $label, $options])
-                    <div class="flex flex-col gap-1">
-                        <label for="f-{{ $name }}" class="label">{{ $label }}</label>
-                        <select id="f-{{ $name }}" name="{{ $name }}" class="field min-h-10 w-auto py-1.5" data-autosubmit>
-                            <option value="">All</option>
-                            @foreach ($options as $o)
-                                <option value="{{ $o->id }}" @selected($filters[$name] === $o->id)>{{ $o->name }}</option>
-                            @endforeach
-                        </select>
-                    </div>
-                @endforeach
-                <noscript><button class="btn btn-sm">Apply</button></noscript>
-            </form>
+            <details class="fold" @if (array_filter($filters)) open @endif>
+                <summary>Filter this report</summary>
+                <form method="get" class="flex flex-wrap items-end gap-2">
+                    <x-keep-page-size />
+                    <input type="hidden" name="period" value="{{ $period->format('Y-m') }}">
+                    @foreach ([['distributor', 'Distributor', $distributors], ['product', 'Product', $products], ['rep', 'Medical rep', $reps]] as [$name, $label, $options])
+                        <div class="flex flex-col gap-1">
+                            <label for="f-{{ $name }}" class="label">{{ $label }}</label>
+                            <select id="f-{{ $name }}" name="{{ $name }}" class="field min-h-10 w-auto py-1.5" data-autosubmit>
+                                <option value="">All</option>
+                                @foreach ($options as $o)
+                                    <option value="{{ $o->id }}" @selected($filters[$name] === $o->id)>{{ $o->name }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                    @endforeach
+                    <noscript><button class="btn btn-sm">Apply</button></noscript>
+                    @if (array_filter($filters))
+                        <a class="btn btn-sm" href="{{ route('reports.show', ['type' => $type, 'period' => $period->format('Y-m')]) }}">Clear filters</a>
+                    @endif
+                </form>
+            </details>
         </div>
 
         @if ($rows->isNotEmpty())
@@ -82,4 +89,5 @@
             <p class="text-[12px] text-muted">Both taxes are worked out on the trade-price value at each product’s own rate for the month.</p>
         @endif
     </section>
+    </div>
 </x-layouts.app>

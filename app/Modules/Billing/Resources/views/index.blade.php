@@ -3,15 +3,14 @@
     use App\Modules\Billing\Enums\InvoiceStatus;
     $q = ['period' => $period->format('Y-m')];
     $preview = session('invoice_preview');
-    $oldLines = old('lines') ?: [[], [], []];
-    $chosenKind = InvoiceKind::issuableFrom(old('kind', $kind->value));
-    $chosenAccount = old('account', $filter?->key());
-    $distributorAccounts = $accounts->reject->isDirectCustomer();
-    $directAccounts = $accounts->filter->isDirectCustomer();
+    $creating = request()->boolean('new') || $preview || old('kind') !== null || (! $issued && request()->filled('kind'));
 @endphp
 <x-layouts.app title="Invoices" description="Invoices and return invoices to distributors and direct customers, with sales tax and withholding tax. Stock and the ledger follow them.">
-    <x-page-header title="Invoices" sub="Invoice a distributor or one of your own customers when goods go out; issue a return invoice when goods come back. Stock and the ledger update straight away.">
-        <a href="{{ route('customers.index', ['add' => 'direct']) }}" class="btn"><x-icon name="plus" :size="16" /> Direct customer</a>
+    <x-page-header title="Billing desk" :sub="$filter ? $filter->name().' · '.$period->format('F Y') : $period->format('F Y').' · Invoices, returns and credit notes'">
+        @if ($canIssue)
+            <a class="btn" data-start-bill="return" href="{{ route('invoices.index', $q + ['kind' => 'return', 'account' => $filter?->key()]) }}#new-invoice">New return</a>
+            <a class="btn btn-primary" data-start-bill="invoice" href="{{ route('invoices.index', $q + ['new' => 1, 'account' => $filter?->key()]) }}#new-invoice"><x-icon name="plus" :size="17" />New invoice</a>
+        @endif
     </x-page-header>
 
     @if ($issued)
@@ -31,147 +30,92 @@
     @endif
 
     @if ($canIssue)
-        <section class="card gap-4" aria-labelledby="new-h">
-            <h2 id="new-h" class="card-title card-title-icon"><span class="card-icon" style="--tone: var(--sky-c1)"><x-icon name="receipt" /></span><span data-kind-text data-kind-prefix="New ">New {{ mb_strtolower($chosenKind->label()) }}</span></h2>
-            <form method="post" action="{{ route('invoices.store') }}" class="flex flex-col gap-4" id="invoice-form">
-                @csrf
-                <fieldset class="m-0 flex flex-col gap-1.5 border-0 p-0">
-                    <legend class="label mb-1">What it is</legend>
-                    <div class="flex flex-wrap gap-2">
-                        @foreach (InvoiceKind::issuable() as $k)
-                            <label class="flex cursor-pointer items-center gap-2 rounded-xl border px-3.5 py-2.5 {{ $chosenKind === $k ? 'border-accent bg-soft' : 'border-field-line' }}">
-                                <input type="radio" name="kind" value="{{ $k->value }}" @checked($chosenKind === $k) class="size-4 accent-[var(--sky-accent)]" data-kind-label="{{ mb_strtolower($k->label()) }}">
-                                <span class="flex flex-col leading-tight"><b>{{ $k->label() }}</b><span class="text-[12px] text-muted">{{ $k === InvoiceKind::ReturnInvoice ? 'Goods coming back: stock in, account credited' : 'Goods going out: stock out, account charged' }}</span></span>
-                            </label>
-                        @endforeach
-                    </div>
-                </fieldset>
-
-                <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-[2fr_1fr_1fr]">
-                    <div class="flex min-w-0 flex-col gap-1.5">
-                        <label for="inv-account" class="label">Bill to</label>
-                        <select id="inv-account" name="account" required class="field" data-search>
-                            <option value="">Choose a distributor or direct customer…</option>
-                            <optgroup label="Distributors">
-                                @foreach ($distributorAccounts as $a)
-                                    <option value="{{ $a->key() }}" @selected($chosenAccount === $a->key())>{{ $a->name() }} · {{ $a->sub() }}</option>
-                                @endforeach
-                            </optgroup>
-                            <optgroup label="Direct customers">
-                                @foreach ($directAccounts as $a)
-                                    <option value="{{ $a->key() }}" @selected($chosenAccount === $a->key())>{{ $a->name() }}{{ $a->customer->area ? ' · '.$a->customer->area : '' }}</option>
-                                @endforeach
-                            </optgroup>
-                        </select>
-                        <span class="text-[12px] text-muted">Not in the list? <a href="{{ route('customers.index', ['add' => 'direct']) }}">Add a direct customer</a>.</span>
-                    </div>
-                    <div class="flex flex-col gap-1.5">
-                        <label for="inv-date" class="label">Date</label>
-                        <input id="inv-date" name="issued_on" type="date" required max="{{ now()->toDateString() }}" value="{{ old('issued_on', now()->toDateString()) }}" class="field">
-                    </div>
-                    <div class="flex flex-col gap-1.5">
-                        <label for="inv-ref" class="label">Reference (optional)</label>
-                        <input id="inv-ref" name="reference" maxlength="100" value="{{ old('reference') }}" class="field" placeholder="Order or delivery no.">
-                    </div>
-                </div>
-
-                <div class="flex flex-col gap-2">
-                    <span class="label">Products</span>
-                    <div class="table-wrap">
-                        <table class="data">
-                            <thead><tr><th scope="col">Product</th><th scope="col" class="r">Units</th><th scope="col" class="r">Bonus</th><th scope="col"><span class="sr-only">Remove</span></th></tr></thead>
-                            <tbody id="invoice-lines">
-                                @foreach ($oldLines as $i => $line)
-                                    @include('billing::_line-input', ['i' => $i, 'line' => $line])
-                                @endforeach
-                            </tbody>
-                        </table>
-                    </div>
-                    <template id="invoice-line-template">@include('billing::_line-input', ['i' => '__i__', 'line' => []])</template>
-                    <button type="button" class="btn btn-sm self-start" data-add-row="#invoice-lines" data-template="#invoice-line-template"><x-icon name="plus" :size="15" /> Add line</button>
-                    <span class="text-[12px] text-muted">Prices, sales tax and withholding tax come from each product’s rate on the invoice date. Bonus units leave stock at no charge.</span>
-                </div>
-
-                <div class="flex flex-col gap-1.5">
-                    <label for="inv-note" class="label">Note on the invoice (optional)</label>
-                    <input id="inv-note" name="note" maxlength="255" value="{{ old('note') }}" class="field">
-                </div>
-
-                @if ($preview)
-                    <div class="flex flex-col gap-3 rounded-2xl bg-sunk p-3.5" role="status" aria-live="polite">
-                        <b>Check the figures for {{ $preview['to'] }}</b>
-                        @include('billing::_lines', ['lines' => $preview['lines'], 'totals' => $preview['totals']])
-                        <div class="flex justify-end text-[20px] font-extrabold">Total {{ fmt_rs($preview['totals']['total']) }}</div>
-                    </div>
-                @endif
-
-                <div class="flex flex-wrap gap-2">
-                    <button name="action" value="preview" class="btn">Check figures</button>
-                    <button name="action" value="issue" class="btn btn-primary" data-busy-label="Issuing…" data-confirm="Issue it? It gets a number, stock and the ledger update, and corrections go through a credit note.">Issue <span data-kind-text>{{ mb_strtolower($chosenKind->label()) }}</span></button>
-                </div>
-            </form>
-        </section>
+        @include('billing::_editor')
     @endif
 
-    <section id="issued" class="card scroll-mt-4" aria-labelledby="list-h">
-        <div class="flex flex-wrap items-end justify-between gap-3">
-            <h2 id="list-h" class="card-title card-title-icon"><span class="card-icon" style="--tone: var(--sky-c3)"><x-icon name="receipt" /></span>{{ $period->format('F Y') }}</h2>
-            <form method="get" class="flex flex-wrap items-end gap-2" aria-label="Show one account">
+    @if ($balances !== null)
+        <dl class="billing-summary" aria-label="Monthly balances">
+            @foreach ([
+                ['receipt', 'Net invoices', fmt_rs($balances->sum('invoiced'))],
+                ['wallet', 'Payments received', fmt_rs($balances->sum('received'))],
+                ['book', 'Closing balance', fmt_rs($balances->sum('balance'))],
+                ['file-search', $search !== '' ? 'Matching documents' : 'Documents', fmt_num($month->total())],
+            ] as [$icon, $label, $amount])
+                <div><dt><i><x-icon :name="$icon" /></i>{{ $label }}</dt><dd>{{ $amount }}</dd></div>
+            @endforeach
+        </dl>
+    @endif
+
+    <section id="issued" class="billing-desk" aria-label="Invoice history">
+        <div class="card bill-list">
+            <form method="get" class="bill-lookup" aria-label="Find an invoice">
                 <input type="hidden" name="period" value="{{ $period->format('Y-m') }}">
-                <div class="flex flex-col gap-1">
-                    <label for="f-account" class="label">Account</label>
-                    <select id="f-account" name="account" class="field min-h-10 w-auto min-w-[240px] py-1.5" data-autosubmit>
-                        <option value="">All accounts</option>
-                        @foreach ($accounts as $a)
-                            <option value="{{ $a->key() }}" @selected($filter?->key() === $a->key())>{{ $a->name() }}{{ $a->isDirectCustomer() ? ' (direct)' : '' }}</option>
-                        @endforeach
-                    </select>
-                </div>
-                <noscript><button class="btn btn-sm">Show</button></noscript>
-            </form>
-        </div>
-        @if ($month->isNotEmpty())
-            <div class="table-wrap">
-                <table class="data">
-                    <thead><tr><th scope="col">Date</th><th scope="col">Number</th><th scope="col">Type</th><th scope="col">Bill to</th><th scope="col" class="r">Total Rs</th><th scope="col">Status</th><th scope="col"><span class="sr-only">Actions</span></th></tr></thead>
-                    <tbody>
-                    @foreach ($month as $inv)
-                        <tr>
-                            <td class="whitespace-nowrap text-muted tabular-nums">{{ $inv->issued_on?->format('j M') }}</td>
-                            <td class="num font-semibold">{{ $inv->number }}</td>
-                            <td>{{ $inv->kind->label() }}</td>
-                            <td>{{ $inv->billTo() }}@if ($inv->customer && $inv->distributor->is_direct)<span class="block text-[12px] text-muted">Direct customer</span>@endif</td>
-                            <td class="r">{{ fmt_num($inv->total) }}</td>
-                            <td><x-chip :tone="$inv->status === InvoiceStatus::Cancelled ? 'mute' : $inv->kind->tone()">{{ $inv->status->label() }}</x-chip></td>
-                            <td class="whitespace-nowrap text-right">
-                                <a href="{{ route('invoices.print', $inv) }}" target="_blank" rel="noopener" class="btn btn-sm" aria-label="Open {{ $inv->number }}" data-row-target>Open</a>
-                                @if ($canCancel && $inv->status === InvoiceStatus::Issued && ! $inv->isCreditNote())
-                                    <a href="#cancel-{{ $inv->id }}" data-drawer="#cancel-{{ $inv->id }}" data-drawer-title="Cancel {{ $inv->number }}" class="btn btn-sm">Cancel</a>
-                                    <section id="cancel-{{ $inv->id }}" class="card text-left" aria-labelledby="cn-h-{{ $inv->id }}" data-drawer-source>
-                                        <h2 id="cn-h-{{ $inv->id }}" class="card-title">Cancel {{ $inv->number }} with a credit note</h2>
-                                        <p class="m-0 text-muted">A credit note reverses {{ $inv->number }} ({{ fmt_rs($inv->total) }}) in the ledger and undoes its stock movement{{ $inv->customer && $inv->distributor->is_direct ? ' and its sales' : '' }}. The {{ mb_strtolower($inv->kind->label()) }} stays on record, marked cancelled.</p>
-                                        <form method="post" action="{{ route('invoices.cancel', $inv) }}" class="grid gap-4">
-                                            @csrf
-                                            <div class="flex flex-col gap-1.5">
-                                                <label for="cn-reason-{{ $inv->id }}" class="label">Reason</label>
-                                                <input id="cn-reason-{{ $inv->id }}" name="reason" required maxlength="255" class="field" placeholder="e.g. Wrong quantity">
-                                            </div>
-                                            <div class="flex gap-2">
-                                                <button class="btn border-transparent bg-bad text-surface" data-busy-label="Cancelling…">Cancel {{ mb_strtolower($inv->kind->label()) }}</button>
-                                                <button type="button" class="btn" data-drawer-close>Keep it</button>
-                                            </div>
-                                        </form>
-                                    </section>
-                                @endif
-                            </td>
-                        </tr>
+                <label class="sr-only" for="bill-search">Find account or invoice</label>
+                <input class="field" id="bill-search" type="search" name="search" maxlength="100" value="{{ $search }}" placeholder="Find account or invoice">
+                <label for="f-account" class="sr-only">Filter by account</label>
+                <select id="f-account" name="account" class="field" data-autosubmit data-search>
+                    <option value="">All accounts</option>
+                    @foreach ($accounts as $a)
+                        <option value="{{ $a->key() }}" @selected($filter?->key() === $a->key())>{{ $a->name() }}{{ $a->isDirectCustomer() ? ' (direct)' : '' }}</option>
                     @endforeach
-                    </tbody>
-                </table>
+                </select>
+                <noscript><button class="btn">Search</button></noscript>
+            </form>
+            @if ($search !== '' || $filter)
+                <div class="flex flex-wrap items-center justify-between gap-2 px-4 pb-3 text-sm text-muted">
+                    <span>{{ $month->total() }} results · Balances cover the full month</span>
+                    <a class="workspace-link" href="{{ route('invoices.index', $q) }}">Clear filters</a>
+                </div>
+            @endif
+            <div class="bill-scroll">
+                @forelse ($month as $inv)
+                    <a class="bill-row" data-bill-row href="#document-{{ $inv->id }}" aria-controls="document-{{ $inv->id }}" @if ($loop->first) aria-current="true" @endif>
+                        <span class="bill-avatar">{{ mb_strtoupper(mb_substr($inv->billTo(), 0, 1)) }}</span>
+                        <span class="bill-name"><b>{{ $inv->billTo() }}</b><small>{{ $inv->number }} · {{ $inv->issued_on?->format('j M') }}</small></span>
+                        <strong>{{ fmt_rs($inv->total) }}</strong>
+                        <x-chip :tone="$inv->status === InvoiceStatus::Cancelled ? 'mute' : $inv->kind->tone()">{{ $inv->status === InvoiceStatus::Cancelled ? 'Cancelled' : ($inv->kind === InvoiceKind::Invoice ? 'Issued' : $inv->kind->label()) }}</x-chip>
+                    </a>
+                @empty
+                    <x-empty>{{ $search !== '' || $filter ? 'No matching documents.' : 'No invoices in '.$period->format('F Y').' yet.' }}</x-empty>
+                @endforelse
             </div>
             {{ $month->links() }}
-        @else
-            <x-empty>No invoices in {{ $period->format('F Y') }}{{ $filter ? ' for '.$filter->name() : '' }} yet.</x-empty>
-        @endif
+        </div>
+        @foreach ($month as $inv)
+            <article class="card bill-paper" id="document-{{ $inv->id }}" tabindex="-1" @if ($loop->first) data-selected @endif>
+                <div class="flex items-center justify-between gap-2">
+                    <span class="eyeline">{{ $inv->kind->label() }}</span>
+                    <x-chip :tone="$inv->status->tone()">{{ $inv->status->label() }}</x-chip>
+                </div>
+                <h2 class="num text-2xl font-bold">{{ $inv->number }}</h2>
+                <p class="text-sm text-muted">{{ config('pharmic.company') }} · {{ $inv->issued_on?->format('j F Y') }}</p>
+                <div class="border-t border-line pt-4"><b>{{ $inv->billTo() }}</b>
+                    <small class="block text-muted">{{ $inv->customer && $inv->distributor->is_direct ? 'Direct customer' : 'Distributor' }}</small>
+                </div>
+                @foreach ($inv->lines as $item)
+                    <div class="bill-product">
+                        <div><b>{{ $item->product_name }}</b>
+                            <small>{{ fmt_num(abs($item->units)) }} × {{ fmt_rs($item->rate) }} @if ($item->bonus) · {{ fmt_num(abs($item->bonus)) }} bonus @endif</small>
+                        </div>
+                        <b>{{ fmt_rs($item->value) }}</b>
+                    </div>
+                @endforeach
+                <dl class="bill-prices">
+                    @foreach (['Sales tax' => $inv->sales_tax, 'Withholding tax' => $inv->withholding_tax, 'Total' => $inv->total] as $label => $amount)
+                        <div><dt>{{ $label }}</dt><dd>{{ fmt_rs($amount) }}</dd></div>
+                    @endforeach
+                </dl>
+                @if ($inv->reference)<span>Reference · {{ $inv->reference }}</span>@endif
+                @if ($inv->note)<p class="text-muted">{{ $inv->note }}</p>@endif
+                <div class="flex flex-wrap items-center gap-3">
+                    <a href="{{ route('invoices.print', $inv) }}" target="_blank" rel="noopener" class="btn btn-primary" aria-label="Open {{ $inv->number }}"><x-icon name="printer" :size="16" /> Print / PDF</a>
+                    @can('ledger.view')
+                        <a class="btn" href="{{ route('ledger.index', $q + ['account' => $inv->account(), 'year' => $period->year]) }}">Statement</a>
+                    @endcan
+                    @include('billing::_cancel')
+                    <a class="workspace-link back-to-list" href="#issued">Back to list</a>
+                </div>
+            </article>
+        @endforeach
     </section>
 </x-layouts.app>

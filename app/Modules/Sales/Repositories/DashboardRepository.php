@@ -81,7 +81,7 @@ class DashboardRepository
         // Cached per month, scope and filters; any upload, confirm or stock change (new or edited) produces a new key.
         $stamp = implode('|', [Import::max('updated_at'), json_encode(DB::table('stock_movements')->selectRaw('MAX(id) AS id, MAX(updated_at) AS at')->first()), DB::table('customer_medical_rep')->max('updated_at'), json_encode($scope), json_encode($this->filters)]);
 
-        return Cache::remember('dashboard:'.$period->format('Y-m').':'.md5($stamp), now()->addMinutes(10), fn () => $this->build($period));
+        return Cache::remember('dashboard:month-files:'.$period->format('Y-m').':'.md5($stamp), now()->addMinutes(10), fn () => $this->build($period));
     }
 
     /** Sale lines limited to the viewer's distributors and the dashboard filters. */
@@ -94,12 +94,11 @@ class DashboardRepository
             ->when($this->filters['rep'], fn ($q, $id) => $q->whereHas('customer.medicalReps', fn ($r) => $r->whereKey($id)));
     }
 
-    /** Distributors in the viewer's scope, narrowed to the picked one. */
+    /** File checks cover the whole working month even when sales are filtered. */
     private function distributors()
     {
         return Distributor::query()->sendsFiles()
-            ->when($this->scope, fn ($q, $ids) => $q->whereIn('id', $ids))
-            ->when($this->filters['distributor'], fn ($q, $id) => $q->whereKey($id));
+            ->when($this->scope !== null, fn ($q) => $q->whereIn('id', $this->scope));
     }
 
     private function build(CarbonImmutable $period): array

@@ -18,6 +18,9 @@ Route::middleware('auth')->group(function () {
     // A product's row saved from the table; the request checks the permission each field needs.
     Route::put('inventory/products/{product}', [InventoryController::class, 'correct'])->middleware('permission:products.rates|stock.receive')->name('inventory.products.update');
     Route::middleware('permission:dashboard.view')->group(function () {
+        Route::get('work-board', DashboardPageController::class)->name('workspace.board');
+        Route::get('sales-overview', DashboardPageController::class)->name('workspace.sales');
+        Route::get('month-end', DashboardPageController::class)->name('workspace.close');
         Route::get('reports/{type?}', [ReportController::class, 'show'])->whereIn('type', ReportType::values())->name('reports.show');
         Route::get('reports/{type}/export', [ReportController::class, 'export'])->whereIn('type', ReportType::values())->name('reports.export');
     });
