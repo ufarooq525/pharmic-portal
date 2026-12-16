@@ -62,32 +62,31 @@
 
     <section class="card flex flex-col gap-4" aria-label="Customers" data-select-scope>
         {{-- Search on the left; the shared Distributor / Product / Medical rep bar on the right --}}
-        <div class="flex flex-wrap items-start justify-between gap-3">
-            <form method="get" class="flex min-w-60 flex-1 items-end gap-2" role="search">
+        <div class="customer-filters">
+            <form method="get" class="flex min-w-0 items-end gap-2" role="search">
                 <x-keep-page-size />
                 @foreach (['period' => $period->format('Y-m'), 'status' => $status] + $filters as $k => $v)
                     @if (filled($v))<input type="hidden" name="{{ $k }}" value="{{ $v }}">@endif
                 @endforeach
                 <div class="flex flex-1 flex-col gap-1.5">
                     <label for="q" class="label">Search</label>
-                    <input id="q" name="q" type="search" value="{{ $search }}" placeholder="Name, area or customer code" class="field">
+                    <x-search-box id="q" :value="$search" placeholder="Name, area or customer code" />
                 </div>
                 <button class="btn">Search</button>
             </form>
             <x-filter-bar :filters="$filters" :keep="['period' => $period->format('Y-m'), 'status' => $status, 'q' => $search]" :options="['distributor' => ['Distributor', $distributors], 'product' => ['Product', $products], 'rep' => ['Medical rep', $repOptions]]" />
         </div>
 
-        {{-- Needs a rep first (the job to do); empty chips hidden; "Bought this month" only once it differs from All --}}
-        @php($chips = collect(['needs_rep' => $statuses['needs_rep']])->merge(collect($statuses)->except('needs_rep'))->filter(fn ($label, $key) => $key === $status || $key === 'all' || ($counts[$key] > 0 && ! ($key === 'active' && $counts['active'] === $counts['all']))))
+        @php($chips = collect(['needs_rep' => $statuses['needs_rep']])->merge(collect($statuses)->except('needs_rep')))
         <nav class="tabs" aria-label="Customer status">
             @foreach ($chips as $key => $label)
                 <a href="{{ request()->fullUrlWithQuery(['status' => $key, 'page' => null]) }}" class="tab {{ $key === 'needs_rep' && $counts[$key] > 0 ? 'tab-attention' : '' }}" @if ($status === $key) aria-current="page" @endif>{{ $label }} · {{ $counts[$key] }}</a>
             @endforeach
         </nav>
 
-        @if ($canAssign && $customers->count())
+        @if ($canAssign)
             {{-- Tick customers, choose a rep once, assign to all of them --}}
-            <form id="bulk-reps" method="post" action="{{ route('customers.reps.bulk') }}" data-ajax class="bulk-bar flex flex-wrap items-center gap-2 rounded-2xl bg-sunk px-3.5 py-2.5" aria-label="Assign a rep to the ticked customers">
+            <form id="bulk-reps" @if (! $customers->count()) inert data-empty-selection @endif method="post" action="{{ route('customers.reps.bulk') }}" data-ajax class="bulk-bar flex flex-wrap items-center gap-2 rounded-2xl bg-sunk px-3.5 py-2.5" aria-label="Assign a rep to the ticked customers">
                 @csrf @method('put')
                 <span class="min-w-28 text-[13px] font-bold" data-selected-count data-empty="Tick customers" aria-live="polite">Tick customers</span>
                 <label for="bulk-rep1" class="sr-only">Rep for the ticked customers</label>
@@ -111,7 +110,11 @@
         @endif
 
         <div class="table-wrap">
-            <table class="data">
+            <table class="data customer-table">
+                <colgroup>
+                    @if ($canAssign)<col style="width:46px">@endif
+                    @foreach ([180,145,80,76,138,108,126,212] as $width)<col style="width:{{ $width }}px">@endforeach
+                </colgroup>
                 <thead>
                 <tr>
                     @if ($canAssign)<th scope="col" class="w-10"><label class="sr-only" for="select-all">Tick every customer on this page</label><input id="select-all" type="checkbox" class="size-4 accent-[var(--sky-accent)]" data-select-all></th>@endif

@@ -31,11 +31,11 @@
             <div class="flex flex-wrap items-center justify-between gap-3">
                 <div>
                     <h2 id="roles-h" class="card-title card-title-icon"><span class="card-icon" style="--tone: var(--sky-c4)"><x-icon name="shield" /></span>Roles</h2>
-                    <p class="m-0 text-[13px] text-muted">Changing a role changes it for everyone who has it, from their next page.</p>
                 </div>
                 <a href="#role-form" data-drawer="#role-form" data-drawer-title="Add a role" class="btn btn-primary btn-sm">+ Add role</a>
             </div>
             @include('access::_list-search', ['tabValue' => 'roles', 'placeholder' => 'Role name or what it’s for'])
+            <p class="text-[13px] text-muted">Changing a role changes it for everyone who has it, from their next page.</p>
             <div class="table-wrap">
                 <table class="data">
                     <thead><tr><th scope="col">Role</th><th scope="col" class="r">People</th><th scope="col">What it can do</th><th scope="col"><span class="sr-only">Actions</span></th></tr></thead>

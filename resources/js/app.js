@@ -969,7 +969,7 @@ function isSoftTarget(url, from) {
 let softRequest = 0;
 
 // Show the new page: scroll to its #hash, keep the place on the same page, start at the top of a new one.
-function showSoftPage(doc, url, push, quiet = false) {
+function showSoftPage(doc, url, push, quiet = false, pager = null) {
     // Tabs, page numbers and filters (quiet) keep your place; a new page starts at the top.
     const samePage = quiet || url.pathname === location.pathname;
     // Filters, search, tabs and page numbers stay out of the address bar; the history entry keeps them.
@@ -980,7 +980,12 @@ function showSoftPage(doc, url, push, quiet = false) {
     setSidebar(false);
     swapPage(doc, url.href, (main) => {
         const target = url.hash && main.querySelector('#' + CSS.escape(url.hash.slice(1)));
-        if (target) {
+        const nav = pager && main.querySelector('[data-pager="' + CSS.escape(pager) + '"]');
+        const results = nav?.parentElement.querySelector('.table-wrap, .bill-scroll, [data-results]');
+        if (results) {
+            results.scrollTop = 0;
+            results.scrollIntoView({ block: 'start' });
+        } else if (target) {
             target.setAttribute('tabindex', '-1');
             target.focus({ preventScroll: true });
             target.scrollIntoView({ block: 'start' });
@@ -991,7 +996,7 @@ function showSoftPage(doc, url, push, quiet = false) {
     }, !quiet);
 }
 
-async function softNavigate(url, push = true, quiet = false) {
+async function softNavigate(url, push = true, quiet = false, pager = null) {
     const id = ++softRequest;
     showLoader(quiet);
     try {
@@ -1000,7 +1005,7 @@ async function softNavigate(url, push = true, quiet = false) {
         if (!response.ok || !doc.getElementById('main')) { location.assign(response.ok ? response.url : url.href); return; }
         const final = new URL(response.url);
         final.hash = url.hash;
-        showSoftPage(doc, final, push, quiet);
+        showSoftPage(doc, final, push, quiet, pager);
     } catch (e) {
         location.assign(url.href);
     } finally {
@@ -1022,13 +1027,13 @@ document.addEventListener('click', (event) => {
     event.preventDefault();
     // Tabs, page numbers and links to the same page update the content in place: no fade, no jump.
     const inPlace = url.pathname === location.pathname || Boolean(a.closest('#main .tabs, #main nav[aria-label="Pages"]'));
-    softNavigate(url, true, inPlace);
+    softNavigate(url, true, inPlace, a.closest('[data-pager]')?.dataset.pager);
 });
 
 document.addEventListener('submit', (event) => {
     const form = event.target;
     if (event.defaultPrevented || (form.getAttribute('method') || 'get').toLowerCase() !== 'get' || form.hasAttribute('data-upload')) return;
-    const url = new URL(form.action || location.href);
+    const url = new URL(form.getAttribute('action') || location.href, location.href);
     if (!isSoftTarget(url, form)) return;
     event.preventDefault();
     url.search = new URLSearchParams(new FormData(form, event.submitter)).toString();
@@ -1057,6 +1062,15 @@ window.addEventListener('popstate', (event) => {
     const url = new URL(fetchUrl);
     url.hash = location.hash;
     softNavigate(url, false);
+});
+
+document.addEventListener('click', event => {
+    const clear = event.target.closest('[data-reset-search]');
+    if (!clear) return;
+    const input = clear.previousElementSibling;
+    input.value = '';
+    input.focus();
+    input.dispatchEvent(new Event('input', { bubbles: true }));
 });
 
 /* Live search: results update while you type (after a short pause), without a reload. The box keeps
