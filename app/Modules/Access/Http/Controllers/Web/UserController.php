@@ -4,13 +4,16 @@ namespace App\Modules\Access\Http\Controllers\Web;
 
 use App\Models\User;
 use App\Modules\Access\Actions\SaveUser;
+use App\Modules\Access\Actions\SetUserStatus;
 use App\Modules\Access\Enums\LoginType;
 use App\Modules\Access\Enums\Permission;
 use App\Modules\Access\Http\Requests\SaveUserRequest;
+use App\Modules\Access\Http\Requests\UserStatusRequest;
 use App\Modules\Access\Repositories\RoleRepository;
 use App\Modules\Access\Repositories\UserRepository;
 use App\Modules\Distribution\Repositories\DistributorRepository;
 use App\Modules\Distribution\Repositories\MedicalRepRepository;
+use App\Modules\Access\Support\AccessGuard;
 use App\Support\Paginate;
 use DomainException;
 use Illuminate\Http\RedirectResponse;
@@ -21,7 +24,7 @@ use Illuminate\View\View;
 /** "Users & roles": the People tab (logins) and the Roles tab (see RoleController for saving roles). */
 class UserController
 {
-    public function index(Request $request, UserRepository $users, RoleRepository $roles, DistributorRepository $distributors, MedicalRepRepository $reps): View
+    public function index(Request $request, UserRepository $users, RoleRepository $roles, DistributorRepository $distributors, MedicalRepRepository $reps, AccessGuard $guard): View
     {
         $roleList = $roles->forAdmin();
         $editingRole = $request->integer('role') ?: null;
@@ -48,6 +51,7 @@ class UserController
             'distributors' => $distributors->visible(null, ['id', 'name'], withDirect: true),
             'reps' => $reps->withTerritory(activeOnly: true),
             'actor' => $request->user(),
+            'canManage' => fn (User $person) => $guard->canManagePerson($request->user(), $person),
         ]);
     }
 
@@ -64,6 +68,14 @@ class UserController
         $this->save(fn () => $save->handle($attributes, $request->user(), $user));
 
         return redirect()->route('users.index')->with('status', "{$user->name} updated.");
+    }
+
+    public function status(UserStatusRequest $request, User $user, SetUserStatus $change): RedirectResponse
+    {
+        $active = $request->boolean('active');
+        $this->save(fn () => $change->handle($user, $request->user(), $active));
+
+        return back()->with('status', $user->name.($active ? ' can sign in again.' : ' deactivated. All records kept.'));
     }
 
     /** A broken rule (last owner, giving more than you have) is shown at the top of the form. */

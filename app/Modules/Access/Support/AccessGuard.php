@@ -40,6 +40,18 @@ class AccessGuard
         }
     }
 
+    public function canManagePerson(User $actor, User $person): bool
+    {
+        try {
+            $this->assertCanManagePerson($actor, $person, $person->role);
+            $this->assertScopeWithin($actor, $person->distributor_ids, ! $person->isMedicalRep());
+
+            return true;
+        } catch (DomainException) {
+            return false;
+        }
+    }
+
     public function assertCanManagePerson(User $actor, ?User $person, ?Role $newRole): void
     {
         if ($actor->isOwner()) {

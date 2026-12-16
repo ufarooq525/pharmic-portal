@@ -22,6 +22,7 @@ Route::middleware(['auth', 'permission:users.manage'])->prefix('users')->name('u
     Route::get('/', [UserController::class, 'index'])->name('index');
     Route::post('/', [UserController::class, 'store'])->name('store');
     Route::put('{user}', [UserController::class, 'update'])->whereNumber('user')->name('update');
+    Route::patch('{user}/status', [UserController::class, 'status'])->whereNumber('user')->name('status');
 
     Route::post('roles', [RoleController::class, 'store'])->name('roles.store');
     Route::put('roles/{role}', [RoleController::class, 'update'])->name('roles.update');

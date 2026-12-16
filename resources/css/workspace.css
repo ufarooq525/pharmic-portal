@@ -1,4 +1,14 @@
 /* Shared Lotvia workspace. Keep the app's existing colour tokens and user theme. */
+.btn.row-icon { min-width:36px; width:36px; padding:0; color:var(--sky-softfg); }
+.btn.row-icon[aria-disabled] svg { display:none; }
+.btn.row-icon[aria-disabled]::before { content:''; width:16px; height:16px; border:2px solid currentColor; border-right-color:transparent; border-radius:50%; animation:spin .75s linear infinite; }
+.btn.row-icon.is-delete { color:var(--sky-bad-fg); }
+.btn.row-icon.is-restore { color:var(--sky-ok-fg); }
+.btn.row-icon:hover, .btn.row-icon:focus-visible { border-color:currentColor; background:var(--sky-sunk); }
+@media (max-width:639px) {
+    .btn.row-icon { width:42px; min-height:42px; }
+}
+
 .sidebar {
     background: #10243e;
     border-color: #10243e;

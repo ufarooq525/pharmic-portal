@@ -132,7 +132,16 @@
                     @php([$label, $tone] = $c->distributor_id === $directId ? ($c->ledger_active ? ['Active', 'ok'] : ['Inactive', 'mute']) : $state($c))
                     <tr>
                         @if ($canAssign)<td><label class="sr-only" for="pick-{{ $c->id }}">Tick {{ $c->distributor_id === $directId ? $c->name : imported_name($c->name) }}</label><input id="pick-{{ $c->id }}" type="checkbox" name="customers[]" value="{{ $c->id }}" form="bulk-reps" class="size-4 accent-[var(--sky-accent)]" data-select-row></td>@endif
-                        <td><span class="block font-bold" data-source-name="{{ $c->name }}">{{ $c->distributor_id === $directId ? $c->name : imported_name($c->name) }}</span><span class="text-[13px] text-muted">{{ $c->code ? 'Code '.$c->code.' · ' : '' }}{{ $c->area ?: 'No area' }}</span></td>
+                        <td><span class="block font-bold" data-source-name="{{ $c->name }}">{{ $c->distributor_id === $directId ? $c->name : imported_name($c->name) }}</span><span class="text-[13px] text-muted">{{ $c->code ? 'Code '.$c->code.' · ' : '' }}{{ $c->area ?: 'No area' }}</span>
+                            @if ($c->distributor_id === $directId && ($canAddDirect || auth()->user()->can('customers.delete')))
+                                <div class="mt-2 flex items-center gap-2">
+                                    @if ($canAddDirect)
+                                        <a class="btn btn-sm row-icon" title="Edit {{ $c->name }}" aria-label="Edit {{ $c->name }}" data-force-drawer data-drawer="#direct-form" href="{{ route('customers.index', ['period' => $period->format('Y-m'), 'edit_direct' => $c->id]) }}#direct-form"><x-icon name="pencil" :size="17" /></a>
+                                    @endif
+                                    @include('distribution::_status', ['model' => $c, 'permission' => 'customers.delete', 'statusUrl' => route('customers.status', $c)])
+                                </div>
+                            @endif
+                        </td>
                         <td>
                             {{ $c->distributor->name }}
                             @if ($c->distributor_id === $directId)
@@ -143,10 +152,6 @@
                                     @can('ledger.view')
                                         <a href="{{ route('ledger.index', ['period' => $period->format('Y-m'), 'account' => 'c:'.$c->id, 'year' => $period->year]) }}">Statement</a>
                                     @endcan
-                                    @if ($canAddDirect)
-                                        <a class="link-btn" data-force-drawer data-drawer="#direct-form" href="{{ route('customers.index', ['period' => $period->format('Y-m'), 'edit_direct' => $c->id]) }}#direct-form">Edit</a>
-                                    @endif
-                                    @include('distribution::_status', ['model' => $c, 'permission' => 'customers.delete', 'statusUrl' => route('customers.status', $c)])
                                 </div>
                             @endif
                         </td>

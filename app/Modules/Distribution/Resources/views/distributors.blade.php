@@ -48,7 +48,7 @@
 
                     <div class="flex flex-wrap items-center gap-3">
                         @if ($canEdit)
-                            <a href="#profile-form" data-drawer="#profile-form" class="btn btn-sm">Edit distributor</a>
+                            <a href="#profile-form" data-drawer="#profile-form" class="btn btn-sm row-icon" title="Edit distributor" aria-label="Edit distributor {{ $current->name }}"><x-icon name="pencil" :size="17" /></a>
                         @endif
                         @can('ledger.view')
                             <a class="btn btn-sm" href="{{ route('ledger.index', ['account' => 'd:'.$current->id]) }}">Statement</a>

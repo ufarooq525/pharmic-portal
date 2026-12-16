@@ -66,6 +66,12 @@ document.addEventListener('click', (event) => {
  * and screen reader users lose their place and never hear the busy label. */
 function lockButtons(form, busy) {
     form.querySelectorAll('button:not([type="button"]), input[type="submit"]').forEach((button) => {
+        // Icon actions keep their SVG and accessible label through errors and retries.
+        if (button.classList.contains('row-icon')) {
+            if (busy) button.setAttribute('aria-disabled', 'true');
+            else button.removeAttribute('aria-disabled');
+            return;
+        }
         if (busy) {
             button.dataset.idleLabel ??= button.textContent;
             const label = button.dataset.busyLabel || button.textContent.trim();

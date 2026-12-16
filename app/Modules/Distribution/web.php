@@ -31,6 +31,7 @@ Route::middleware('auth')->controller(MasterDataController::class)->group(functi
     Route::get('medical-reps', 'reps')->middleware('permission:reps.view')->name('reps.index');
     Route::post('medical-reps', 'storeRep')->middleware('permission:reps.edit')->name('reps.store');
     Route::put('medical-reps/{rep}', 'updateRep')->middleware('permission:reps.edit')->name('reps.update');
+    Route::patch('medical-reps/{rep}/status', 'repStatus')->middleware('permission:reps.edit')->name('reps.status');
     Route::get('distributors/name-matching', 'aliases')->middleware('permission:distributors.view')->name('aliases.index');
 });
 
