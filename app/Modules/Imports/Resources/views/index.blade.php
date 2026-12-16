@@ -20,8 +20,12 @@
                 @php($import = $imports->get($d->id))
                 @php([$label, $tone] = $import ? [$import->status->label(), $import->status->tone()] : ['Not received', 'mute'])
                 <a href="{{ route('imports.index', $q + ['distributor' => $d->id]) }}" @if ($current?->id === $d->id) aria-current="page" @endif
-                   class="flex min-h-14 items-center justify-between gap-2.5 rounded-[14px] border-2 px-3 py-2.5 text-ink no-underline {{ $current?->id === $d->id ? 'border-accent bg-soft' : 'border-transparent hover:bg-sunk' }}">
-                    <span class="flex min-w-0 flex-col"><b class="font-bold">{{ $d->name }}</b><span class="text-[13px] text-muted">{{ $d->city }}</span></span>
+                   class="flex min-h-14 shrink-0 items-center justify-between gap-2.5 rounded-[14px] border-2 px-3 py-2.5 text-ink no-underline {{ $current?->id === $d->id ? 'border-accent bg-soft' : 'border-transparent hover:bg-sunk' }}">
+                    <span class="flex min-w-0 flex-col"><b class="font-bold">{{ $d->name }}</b><span class="text-[13px] text-muted">{{ $d->city }}</span>
+                        @if ($import)
+                            <span class="text-[12px] text-muted">Uploaded {{ fmt_timestamp($import->created_at) }}</span>
+                        @endif
+                    </span>
                     <x-chip :tone="$tone" class="whitespace-nowrap">{{ $label }}</x-chip>
                 </a>
             @endforeach
@@ -47,7 +51,7 @@
                     <div class="flex flex-wrap items-start justify-between gap-3">
                         <div class="flex flex-col gap-1">
                             <h2 id="cur-h" class="m-0 text-[22px] font-extrabold tracking-[-0.015em]">{{ $current->name }} · {{ $period->format('F Y') }}</h2>
-                            <span class="text-muted">{{ $currentImport->original_name }} · Uploaded {{ fmt_timestamp($currentImport->created_at) }} · {{ $currentImport->layout?->label() }} · {{ fmt_num($currentImport->parsed_units) }} units · {{ count($currentImport->customers) }} customers</span>
+                            <span class="text-muted"><span class="block font-semibold">Uploaded {{ fmt_timestamp($currentImport->created_at) }}</span>{{ $currentImport->original_name }} · {{ $currentImport->layout?->label() }} · {{ fmt_num($currentImport->parsed_units) }} units · {{ count($currentImport->customers) }} customers</span>
                         </div>
                         <x-chip :tone="$currentImport->status->tone()" class="text-[13px]">{{ $currentImport->status->label() }}</x-chip>
                     </div>
