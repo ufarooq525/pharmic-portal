@@ -1,5 +1,10 @@
 {{-- A report table: $columns (key => [label, kind]), $rows (a paginator), $totals, $empty (message). --}}
 @php
+    // Keep Created as a separate CSV field, but stack both dates on screen and in print.
+    $pairedDates = isset($columns['date'], $columns['created']);
+    if ($pairedDates) {
+        unset($columns['created']);
+    }
     $format = fn ($value, $kind) => match (true) {
         $value === null || $value === '' => '',
         $kind === 'diff' => ($value > 0 ? '+' : ($value < 0 ? '−' : '')).fmt_num(abs($value)),
@@ -13,7 +18,7 @@
 @endphp
         @if ($rows->isNotEmpty())
             <div class="table-wrap">
-                <table class="data" data-cards="1 2 last">
+                <table @class(['data', 'sm:[&_th]:px-1.5 sm:[&_td]:px-1.5' => $pairedDates]) data-cards="1 2 last">
                     <thead>
                     <tr>
                         @foreach ($columns as [$label, $kind])
@@ -25,7 +30,12 @@
                     @foreach ($rows as $row)
                         <tr>
                             @foreach ($columns as $key => [$label, $kind])
-                                @if ($note = $missing($row, $key, $kind))
+                                @if ($key === 'date' && isset($row['created']))
+                                    <td class="whitespace-nowrap font-semibold">
+                                        {{ $row['date'] }}
+                                        <span class="block text-[12px] font-normal text-muted">Created<br class="hidden sm:block"> {{ $row['created'] }}</span>
+                                    </td>
+                                @elseif ($note = $missing($row, $key, $kind))
                                     <td class="r text-[13px] text-muted">{{ $note }}</td>
                                 @else
                                     <td @class(['r' => $numeric($kind), 'font-semibold' => $loop->first, 'text-bad' => $kind === 'diff' && ($row[$key] ?? 0) < 0])>{{ $format($row[$key] ?? null, $kind) }}</td>

@@ -125,7 +125,7 @@
             @include('access::_list-search', ['tabValue' => null, 'placeholder' => 'Name, email or role'])
             <div class="table-wrap">
                 <table class="data" data-cards="1 3 5 6">
-                    <thead><tr><th scope="col">Name</th><th scope="col">Login</th><th scope="col">Role</th><th scope="col">Sees</th><th scope="col">Status</th><th scope="col"><span class="sr-only">Edit</span></th></tr></thead>
+                    <thead><tr><th scope="col">Name</th><th scope="col">Login</th><th scope="col">Role</th><th scope="col">Sees</th><th scope="col">Status</th><th scope="col"><span class="sr-only">Actions</span></th></tr></thead>
                     <tbody>
                     @if ($users->isEmpty() && $search !== '')
                         <tr><td colspan="6" class="py-6 text-center text-muted">Nobody matches “{{ $search }}”. <a href="{{ route('users.index') }}" class="font-bold text-accent hover:underline">Clear the search</a></td></tr>
@@ -140,8 +140,15 @@
                             <td class="text-[13px]">{{ $dataOf($u) }}</td>
                             <td><x-chip :tone="$u->is_active ? 'ok' : 'mute'">{{ $u->is_active ? 'Active' : 'Deactivated' }}</x-chip></td>
                             <td class="text-right">
-                                @if ($actor->isOwner() || ! $u->isOwner())
-                                    <a href="{{ route('users.index', ['edit' => $u->id]) }}#user-form" data-drawer="#user-form" data-drawer-title="Edit {{ $u->name }}" class="btn btn-sm" aria-label="Edit {{ $u->name }}" data-row-target>Edit</a>
+                                @if ($canManage($u))
+                                    <div class="inline-flex items-center gap-2">
+                                        <a href="{{ route('users.index', ['edit' => $u->id]) }}#user-form" data-drawer="#user-form" data-drawer-title="Edit {{ $u->name }}" class="btn btn-sm row-icon" title="Edit {{ $u->name }}" aria-label="Edit {{ $u->name }}" data-row-target><x-icon name="pencil" :size="17" /></a>
+                                        @unless ($u->is($actor))
+                                            <x-status-action :url="route('users.status', $u)" :name="$u->name" :active="$u->is_active"
+                                                effect="This prevents sign-in and keeps the user’s records and role. You can restore access here."
+                                                restore-effect="This user can sign in again with the same role and access." />
+                                        @endunless
+                                    </div>
                                 @endif
                             </td>
                         </tr>

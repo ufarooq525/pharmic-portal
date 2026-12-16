@@ -6,21 +6,32 @@
         <h2 id="rcpt-h" class="card-title card-title-icon"><span class="card-icon" style="--tone: var(--sky-c2)"><x-icon name="truck" /></span>Stock received</h2>
         @if ($receipts->isNotEmpty())
             <div class="table-wrap">
-                <table class="data" data-cards="1 3 5">
-                    <thead><tr><th scope="col">Date</th><th scope="col">Receipt</th><th scope="col" class="r">Products</th><th scope="col" class="r">Units</th><th scope="col">By</th><th scope="col">Status</th>@if ($canRevert)<th scope="col"><span class="sr-only">Actions</span></th>@endif</tr></thead>
+                <table class="data" data-cards="1 2 3 4 5 6">
+                    <thead><tr><th scope="col">Received</th><th scope="col">Receipt</th><th scope="col">Products</th><th scope="col" class="r">Units</th><th scope="col">Recorded by</th><th scope="col">Status</th>@if ($canRevert)<th scope="col"><span class="sr-only">Actions</span></th>@endif</tr></thead>
                     <tbody>
                     @foreach ($receipts as $rc)
                         <tr>
                             <td class="whitespace-nowrap text-muted tabular-nums">{{ $rc->received_on->format('j M Y') }}</td>
                             <td><span class="block font-semibold">#{{ $rc->id }}{{ $rc->reference ? ' · '.$rc->reference : '' }}</span><span class="text-[13px] text-muted">{{ collect([$rc->supplier, $rc->original_name, $rc->note])->filter()->join(' · ') ?: 'Entered by hand' }}</span></td>
-                            <td class="r">{{ $rc->line_count }}</td>
+                            <td>
+                                @forelse ($rc->movements as $movement)
+                                    <span class="block">{{ $movement->product?->name ?? 'Unknown product' }} <span class="text-muted">× {{ fmt_num($movement->units) }}</span></span>
+                                @empty
+                                    {{ $rc->line_count }} {{ Str::plural('product', $rc->line_count) }}
+                                    <span class="block text-[13px] text-muted">Product details unavailable</span>
+                                @endforelse
+                            </td>
                             <td class="r">{{ fmt_num($rc->total_units) }}</td>
-                            <td class="whitespace-nowrap">{{ $rc->createdBy?->name }}</td>
+                            <td>
+                                {{ $rc->createdBy?->name }}
+                                <span class="block text-[13px] text-muted">{{ $rc->original_name ? 'Uploaded' : 'Entered' }} {{ fmt_timestamp($rc->created_at) }}</span>
+                            </td>
                             <td>
                                 @if ($rc->isPosted())
                                     <x-chip tone="ok">Posted</x-chip>
                                 @else
-                                    <x-chip tone="mute">Reverted {{ $rc->reverted_at?->format('j M') }}</x-chip>
+                                    <x-chip tone="mute">Reverted</x-chip>
+                                    <span class="block text-[13px] text-muted">{{ fmt_timestamp($rc->reverted_at) }}</span>
                                 @endif
                             </td>
                             @if ($canRevert)

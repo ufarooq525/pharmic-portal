@@ -16,6 +16,7 @@
 <body class="mx-auto flex max-w-[1000px] flex-col gap-5 p-6">
 <section id="customer-card" class="card flex flex-col gap-4">
     <h2 class="card-title">{{ $c['name'] }}</h2>
+    <p class="m-0 text-[13px] text-muted">File uploaded {{ fmt_timestamp($import->created_at) }}</p>
 
     <div class="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[13px] text-muted">
         <x-chip :tone="$c['tone']">{{ $c['status'] }}</x-chip>

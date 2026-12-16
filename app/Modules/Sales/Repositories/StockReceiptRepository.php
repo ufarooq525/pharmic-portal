@@ -17,7 +17,11 @@ class StockReceiptRepository extends Repository
 
     public function latest(int $perPage = 10): LengthAwarePaginator
     {
-        return $this->paginate($perPage, fn ($q) => $q->with(['createdBy:id,name', 'revertedBy:id,name'])->latest('received_on')->latest('id'), 'receipts')
+        return $this->paginate($perPage, fn ($q) => $q->with([
+            'createdBy:id,name',
+            'movements:id,receipt_id,product_id,units',
+            'movements.product:id,name',
+        ])->latest('received_on')->latest('id'), 'receipts')
             ->fragment('receipts');
     }
 
