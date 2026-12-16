@@ -242,7 +242,7 @@ class DashboardRepository
     public function invoiceMonths(CarbonImmutable $period, ?array $scope): array
     {
         $end = $period->startOfMonth();
-        $first = $end->subMonths(5)->max($end->setDate(2026, 9, 1));
+        $first = $end->subMonths(5)->max(CarbonImmutable::parse(config('pharmic.go_live'))->startOfMonth());
         if ($first->gt($end)) {
             return [];
         }

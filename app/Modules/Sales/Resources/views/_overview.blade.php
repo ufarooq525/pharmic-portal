@@ -89,7 +89,7 @@
                     <li class="flex items-center gap-3 border-b border-hair py-2.5 last:border-0">
                         <span class="rank {{ $i === 0 ? 'bg-accent text-white' : '' }}">{{ $i + 1 }}</span>
                         <span class="flex min-w-0 flex-1 flex-col">
-                            <b class="truncate">{{ $c['name'] }}</b>
+                            <b class="truncate">{{ imported_name($c['name']) }}</b>
                             <span class="truncate text-[12px] text-muted">{{ $c['area'] ?: 'No area' }} · {{ str($c['distributor'])->before(' ') }} · {{ fmt_num($c['units']) }} units</span>
                         </span>
                         <span class="num text-right font-medium">{{ fmt_num($c['value']) }}</span>

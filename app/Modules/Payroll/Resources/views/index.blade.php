@@ -13,8 +13,8 @@
     $allMissing = $r->isNotEmpty() && $noSalary->count() === $r->count();
     $setUpUrl = auth()->user()->can('reps.edit') ? route('reps.index') : null;
 @endphp
-<x-layouts.app title="MR payroll" description="Base salary plus the percentage incentive each medical rep earned on the company's invoices.">
-    <x-page-header title="MR payroll" sub="Base salary plus the percentage incentive each medical rep earned on {{ $period->format('F') }} invoices. Each invoice counts for the medical rep chosen on it; returns and cancellations take it back." />
+<x-layouts.app title="Rep payroll" description="Base salary plus the percentage incentive each medical rep earned on the company's invoices.">
+    <x-page-header title="Rep payroll" sub="Base salary plus the percentage incentive each medical rep earned on {{ $period->format('F') }} invoices. Each invoice counts for the medical rep chosen on it; returns and cancellations take it back." />
 
     {{-- The month is the working month (sidebar); previous and next step through it --}}
     <nav class="flex flex-wrap items-center gap-2" aria-label="Payroll month">
@@ -100,10 +100,14 @@
                         <td class="r font-extrabold">@if ($missing)<span class="text-[13px] font-semibold text-muted">Set salary</span>@else{{ fmt_num($row['net']) }}@endif</td>
                         <td class="whitespace-nowrap text-right">
                             <a href="{{ route('payroll.payslip', [$rep] + $q) }}" data-drawer="#payslip" data-drawer-title="Payslip · {{ $rep->name }}" class="btn btn-sm" aria-label="Payslip for {{ $rep->name }}" data-row-target>Payslip</a>
-                            @unless ($missing)
-                            <a href="{{ whatsapp_url($rep->phone, \App\Support\Company::get()->name." payslip, {$period->format('F Y')}\n{$rep->name} · {$rep->territory->name}\nBase ".fmt_rs($row['base']).' + incentive '.fmt_rs($row['incentive']).($row['allowance'] ? ' + allowance '.fmt_rs($row['allowance']) : '').($row['deductions'] ? ' − deductions '.fmt_rs($row['deductions']) : '')."\nNet pay: ".fmt_rs($row['net'])) }}" target="_blank" rel="noopener" class="btn btn-sm">WhatsApp</a>
-                            @endunless
-                            @if ($canEdit)<a href="{{ route('payroll.index', $q + ['edit' => $rep->id]) }}#adjust" data-drawer="#adjust" class="btn btn-sm">Adjust</a>@endif
+                            @if (! $missing || $canEdit)
+                                <x-row-menu id="pay-actions-{{ $rep->id }}" label="More actions for {{ $rep->name }}">
+                                    @unless ($missing)
+                                        <a href="{{ whatsapp_url($rep->phone, \App\Support\Company::get()->name." payslip, {$period->format('F Y')}\n{$rep->name} · {$rep->territory->name}\nBase ".fmt_rs($row['base']).' + incentive '.fmt_rs($row['incentive']).($row['allowance'] ? ' + allowance '.fmt_rs($row['allowance']) : '').($row['deductions'] ? ' − deductions '.fmt_rs($row['deductions']) : '')."\nNet pay: ".fmt_rs($row['net'])) }}" target="_blank" rel="noopener" class="menu-item">Share on WhatsApp</a>
+                                    @endunless
+                                    @if ($canEdit)<a href="{{ route('payroll.index', $q + ['edit' => $rep->id]) }}#adjust" data-drawer="#adjust" class="menu-item">Adjust</a>@endif
+                                </x-row-menu>
+                            @endif
                         </td>
                     </tr>
                 @endforeach

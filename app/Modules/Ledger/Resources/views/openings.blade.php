@@ -57,7 +57,11 @@
         </section>
     </div>
 
+    <p class="text-[13px] text-muted">Reopen closed months before correcting balances or opening stock. Each upload appears in the activity log.</p>
+
     @if (auth()->user()->isOwner())
+        <details class="rounded-xl border border-bad/30 p-3" @if ($errors->has('confirm')) open @endif>
+            <summary class="font-bold text-bad">Danger zone</summary>
         <section class="card flex flex-col gap-3 border border-bad/30" aria-labelledby="ct-h">
             <div>
                 <h2 id="ct-h" class="card-title">Clear test data</h2>
@@ -75,7 +79,6 @@
             </form>
             <p class="m-0 text-[13px] text-muted">This can’t be undone. Only a Super admin sees this, and it is written to the activity log.</p>
         </section>
+        </details>
     @endif
-
-    <p class="text-[13px] text-muted">Opening balances can’t be changed once any month is closed, and starting stock can’t be changed in or before a closed month: reopen the month first. Every upload is written to the activity log.</p>
 </x-layouts.app>

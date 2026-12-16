@@ -84,3 +84,9 @@ if (! function_exists('amount_in_words')) {
         return ucfirst($words);
     }
 }
+
+/** Preserve the spelling on file. Only format all-caps names from distributor lists. */
+function imported_name(string $name): string
+{
+    return mb_strtoupper($name) === $name ? mb_convert_case($name, MB_CASE_TITLE, 'UTF-8') : $name;
+}

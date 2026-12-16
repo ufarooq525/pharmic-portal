@@ -6,8 +6,8 @@
         return ['Inactive', 'bad'];
     };
 @endphp
-<x-layouts.app title="Distributor customers" description="Customer register: distributors' customers from their monthly files, and your own direct customers.">
-    <x-page-header title="Distributor customers" sub="Each distributor’s customers, added from their customer-wise files (never deleted). Assign each one a medical rep here. Your own direct customers are listed too, and invoiced directly.">
+<x-layouts.app title="Customers" description="Customer register: distributors' customers from their monthly files, and your own direct customers.">
+    <x-page-header title="Customers" sub="Each distributor’s customers, added from their customer-wise files (never deleted). Assign each one a medical rep here. Your own direct customers are listed too, and invoiced directly.">
         @if ($canAddDirect && ! $addingDirect && ! $editingDirect)
             <a href="{{ route('customers.index', ['add' => 'direct']) }}#direct-form" data-drawer="#direct-form" class="btn btn-primary"><x-icon name="plus" :size="16" /> New direct customer</a>
         @endif
@@ -126,8 +126,8 @@
                 @forelse ($customers as $c)
                     @php([$label, $tone] = $state($c))
                     <tr>
-                        @if ($canAssign)<td><label class="sr-only" for="pick-{{ $c->id }}">Tick {{ $c->name }}</label><input id="pick-{{ $c->id }}" type="checkbox" name="customers[]" value="{{ $c->id }}" form="bulk-reps" class="size-4 accent-[var(--sky-accent)]" data-select-row></td>@endif
-                        <td><span class="block font-bold">{{ $c->name }}</span><span class="text-[13px] text-muted">{{ $c->code ? 'Code '.$c->code.' · ' : '' }}{{ $c->area ?: 'No area' }}</span></td>
+                        @if ($canAssign)<td><label class="sr-only" for="pick-{{ $c->id }}">Tick {{ $c->distributor_id === $directId ? $c->name : imported_name($c->name) }}</label><input id="pick-{{ $c->id }}" type="checkbox" name="customers[]" value="{{ $c->id }}" form="bulk-reps" class="size-4 accent-[var(--sky-accent)]" data-select-row></td>@endif
+                        <td><span class="block font-bold" data-source-name="{{ $c->name }}">{{ $c->distributor_id === $directId ? $c->name : imported_name($c->name) }}</span><span class="text-[13px] text-muted">{{ $c->code ? 'Code '.$c->code.' · ' : '' }}{{ $c->area ?: 'No area' }}</span></td>
                         <td>
                             {{ $c->distributor->name }}
                             @if ($c->distributor_id === $directId)
@@ -155,7 +155,7 @@
                                 <form method="post" action="{{ route('customers.reps', $c) }}" data-ajax data-saved-mark="rep-{{ $c->id }}" class="flex flex-wrap items-center gap-1.5">
                                     @csrf @method('put')
                                     @php($current = $c->medicalReps->first()?->id)
-                                    <label for="rep-{{ $c->id }}" class="sr-only">Medical rep for {{ $c->name }}</label>
+                                    <label for="rep-{{ $c->id }}" class="sr-only">Medical rep for {{ $c->distributor_id === $directId ? $c->name : imported_name($c->name) }}</label>
                                     <select id="rep-{{ $c->id }}" name="rep" data-autosubmit class="field min-h-9 w-auto max-w-48 py-1 text-[13px] {{ $current ? '' : 'border-warn' }}">
                                         <option value="">No rep</option>
                                         @foreach ($reps as $r)

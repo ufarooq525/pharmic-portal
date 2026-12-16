@@ -78,6 +78,20 @@ function enhance(select) {
     live.add(ts);
     const search = ts.dropdown.querySelector('.dropdown-input');
     if (search) {
+        if (select.id === 'inv-account') {
+            const label = document.getElementById('bill-to-label');
+            if (label) {
+                search.id = 'bill-to-search';
+                label.htmlFor = search.id;
+                search.setAttribute('aria-labelledby', label.id);
+                ts.control.setAttribute('aria-labelledby', label.id);
+                label.addEventListener('click', event => {
+                    event.preventDefault();
+                    ts.open();
+                    search.focus();
+                });
+            }
+        }
         const prompt = salesFilter && empty ? 'Search ' + empty.textContent.replace(/^All /, '') : 'Type to search';
         search.setAttribute('aria-label', prompt);
         if (salesFilter) search.placeholder = prompt;
