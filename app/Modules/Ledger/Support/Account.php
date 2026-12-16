@@ -26,6 +26,11 @@ final class Account
         return $this->customer !== null;
     }
 
+    public function statusPermission(): string
+    {
+        return $this->customer ? 'customers.delete' : 'distributors.delete';
+    }
+
     public function profilePermission(): string
     {
         return $this->customer ? 'customers.add' : 'distributors.edit';

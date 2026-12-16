@@ -19,14 +19,15 @@ class UpdateLedgerProfileRequest extends FormRequest
 
     public function authorize(): bool
     {
-        return parent::authorize() && $this->user()->can($this->account()->profilePermission());
+        return parent::authorize() && $this->user()->can($this->account()->profilePermission())
+            && (! $this->has('active') || $this->user()->can($this->account()->statusPermission()));
     }
 
     public function rules(): array
     {
         return [
             'categories' => ['nullable', 'string', 'max:500'],
-            'active' => ['required', 'boolean'],
+            'active' => ['sometimes', 'required', 'boolean'],
         ];
     }
 
