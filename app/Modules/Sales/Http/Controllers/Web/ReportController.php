@@ -62,7 +62,10 @@ class ReportController
         $rows = array_map(fn ($row) => array_map(fn ($key) => $row[$key] ?? '', $keys), $data['rows']);
         $rows[] = array_map(fn ($key) => $key === $keys[0] ? ($data['totalsLabel'] ?? 'Total') : ($data['totals'][$key] ?? ''), $keys);
 
-        return CsvDownload::make("pharmic-{$report->value}-{$range->slug()}.csv", array_map(fn ($c) => $c[0] ?: ' ', $data['columns']), $rows);
+        // Retain the Lotvia monthly export name and main's range-based filenames.
+        $brand = $range->preset === 'month' ? str(config('pharmic.brand'))->slug() : 'pharmic';
+
+        return CsvDownload::make("{$brand}-{$report->value}-{$range->slug()}.csv", array_map(fn ($c) => $c[0] ?: ' ', $data['columns']), $rows);
     }
 
     private function report(ReportRequest $request, string $type): ReportType

@@ -14,7 +14,7 @@
         <h2 id="my-h" class="card-title card-title-icon"><span class="card-icon" style="--tone: var(--sky-c1)"><x-icon name="store" /></span>My customers</h2>
         @if ($customers->isNotEmpty())
             <div class="table-wrap">
-                <table class="data">
+                <table class="data territory-table">
                     <thead><tr><th scope="col">Customer</th><th scope="col">Distributor</th><th scope="col" class="r">Units</th><th scope="col" class="r">Bonus</th><th scope="col" class="r">Sales Rs</th></tr></thead>
                     <tbody>
                     @foreach ($customersPage = \App\Support\Paginate::collection($customers, 25) as $c)

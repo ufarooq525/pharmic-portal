@@ -19,6 +19,9 @@ Route::middleware('auth')->group(function () {
     // A product's row saved from the table; the request checks the permission each field needs.
     Route::put('inventory/products/{product}', [InventoryController::class, 'correct'])->middleware('permission:products.rates|stock.receive')->name('inventory.products.update');
     Route::middleware('permission:dashboard.view')->group(function () {
+        Route::get('work-board', DashboardPageController::class)->name('workspace.board');
+        Route::get('sales-overview', [SalesOverviewController::class, 'index'])->name('workspace.sales');
+        Route::get('month-end', DashboardPageController::class)->name('workspace.close');
         Route::get('sales', [SalesOverviewController::class, 'index'])->name('sales.index');
         Route::get('sales/export', [SalesOverviewController::class, 'export'])->name('sales.export');
         // Customer-wise sales now live on Distributor customers (one home for that list); old addresses go there.

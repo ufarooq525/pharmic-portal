@@ -10,8 +10,9 @@ use App\Modules\Ledger\Support\Account;
 use App\Support\Period;
 use App\Support\Repositories\Repository;
 use Carbon\CarbonImmutable;
-use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use DomainException;
+use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Database\Eloquent\Collection;
 
 /** Invoice queries: pricing the typed lines, a month's documents, totals, numbering. */
 class InvoiceRepository extends Repository
@@ -97,7 +98,15 @@ class InvoiceRepository extends Repository
         return ['units' => $sum('units'), 'bonus' => $sum('bonus'), 'value' => $sum('value'), 'sales_tax' => $sum('sales_tax'), 'withholding_tax' => $sum('withholding_tax'), 'total' => $sum('total')];
     }
 
-    /** Invoices, return invoices and credit notes of a month, newest first; optionally one account's. */
+    /** Home and the work board always show the five newest documents. */
+    public function recent(CarbonImmutable $period, ?array $distributorIds): Collection
+    {
+        return $this->scopeToDistributors($this->query(), $distributorIds)
+            ->with(['distributor:id,name,city,is_direct', 'customer:id,name,area'])
+            ->whereBetween('period', [Period::start($period), Period::end($period)])
+            ->orderByDesc('issued_on')->orderByDesc('id')->limit(5)->get();
+    }
+
     /**
      * The medical rep on each distributor's latest invoice (distributor id => rep id), so a new invoice to
      * that distributor starts with the same rep. A suggestion only: the form can change it.
@@ -113,10 +122,14 @@ class InvoiceRepository extends Repository
         return Invoice::query()->joinSub($latest, 'l', 'l.id', '=', 'invoices.id')->pluck('invoices.medical_rep_id', 'invoices.distributor_id')->map(fn ($v) => (int) $v)->all();
     }
 
-    public function forMonth(CarbonImmutable $period, ?array $distributorIds, int $perPage = 25, ?Account $account = null): LengthAwarePaginator
+    public function forMonth(CarbonImmutable $period, ?array $distributorIds, int $perPage = 25, ?Account $account = null, string $search = ''): LengthAwarePaginator
     {
         return $this->paginate($perPage, fn ($q) => $this->scopeToDistributors(
-            $q->with(['distributor:id,name,city,is_direct', 'customer:id,name,area', 'medicalRep:id,name'])
+            $q->with(['distributor:id,name,city,is_direct', 'customer:id,name,area', 'lines', 'medicalRep:id,name'])
+                ->when($search !== '', fn ($query) => $query->where(fn ($match) => $match
+                    ->whereLike('number', "%{$search}%")
+                    ->orWhereHas('distributor', fn ($d) => $d->whereLike('name', "%{$search}%"))
+                    ->orWhereHas('customer', fn ($c) => $c->whereLike('name', "%{$search}%"))))
                 ->when($account, fn ($w) => $account->invoices($w))
                 ->whereBetween('period', [Period::start($period), Period::end($period)])->orderByDesc('issued_on')->orderByDesc('id'),
             $distributorIds,

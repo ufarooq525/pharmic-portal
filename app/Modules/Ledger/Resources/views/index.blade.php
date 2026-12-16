@@ -59,7 +59,7 @@
                             <a href="{{ route('ledger.balances.export', ['period' => $period->format('Y-m')]) }}" class="menu-item" role="menuitem"><x-icon name="download" :size="15" /> All balances, {{ $period->format('F Y') }} (Excel)</a>
                         </x-print-export>
                         @can('invoices.issue')
-                            <a href="{{ route('invoices.index', ['account' => $current->key(), 'period' => $period->format('Y-m')]) }}#new-invoice" class="btn btn-sm"><x-icon name="receipt" :size="15" /> New invoice</a>
+                            <a href="{{ route('invoices.index', ['period' => $period->format('Y-m'), 'account' => $current->key(), 'new' => 1]) }}#new-invoice" class="btn btn-sm"><x-icon name="receipt" :size="15" /> New invoice</a>
                         @endcan
                         @if ($canRecord)<a href="#pay-form" data-drawer="#pay-form" class="btn btn-primary btn-sm"><x-icon name="plus" :size="15" /> Record payment or claim</a>@endif
                     </div>

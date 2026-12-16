@@ -1,0 +1,32 @@
+@php
+    use App\Modules\Billing\Enums\InvoiceKind;
+
+    $amounts = $preview['totals'];
+    $invoiceKind = InvoiceKind::from($preview['kind']);
+    $transfer = $invoiceKind === InvoiceKind::TransferOut;
+    $isReturn = $invoiceKind === InvoiceKind::ReturnInvoice;
+    $document = mb_strtolower($invoiceKind->label());
+@endphp
+<div data-invoice-review class="grid gap-3">
+    <div class="bill-recipient">
+        <strong>{{ $preview['to'] }}</strong>
+        <small>{{ $preview['date'] }} · {{ fmt_num(abs($amounts['units'])) }} {{ $transfer ? 'units transferred' : 'paid + '.fmt_num(abs($amounts['bonus'])).' '.(collect($preview['lines'])->contains(fn ($line) => $line['bonus_price'] > 0) ? 'bonus' : 'free') }}</small>
+    </div>
+    <dl class="bill-prices">
+        <div><dt>Products</dt><dd>{{ fmt_rs($amounts['value'], 2) }}</dd></div>
+        <div><dt>Sales tax</dt><dd>{{ fmt_rs($amounts['sales_tax'], 2) }}</dd></div>
+        <div><dt>Withholding tax</dt><dd>{{ fmt_rs($amounts['withholding_tax'], 2) }}</dd></div>
+        <div><dt>Total</dt><dd>{{ fmt_rs($amounts['total'], 2) }}</dd></div>
+    </dl>
+    @unless ($transfer)
+        @if (! $preview['hasRep'])
+            <span class="text-sm text-warn">No medical rep · No incentive</span>
+        @elseif (auth()->user()->can('payroll.view') && auth()->user()->visibleDistributorIds() === null)
+            <div class="flex justify-between text-sm"><span>MR incentive</span><b>{{ fmt_rs($preview['incentive'], 2) }}</b></div>
+        @endif
+    @endunless
+    <button type="submit" name="action" value="issue" class="btn btn-primary" data-busy-label="Issuing…"
+        data-confirm="Issue this {{ $document }} for {{ fmt_rs($amounts['total'], 2) }}? {{ $preview['to'] }} · {{ $preview['date'] }}. {{ $transfer ? 'Stock will decrease. No ledger entry.' : ($isReturn ? 'Stock will increase and the balance will decrease.' : 'Stock will decrease and the balance will increase.') }} Corrections require a credit note.">
+        Issue {{ $document }}
+    </button>
+</div>

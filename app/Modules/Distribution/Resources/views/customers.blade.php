@@ -127,8 +127,18 @@
                         <td><span class="block font-bold">{{ $c->name }}</span><span class="text-[13px] text-muted">{{ $c->code ? 'Code '.$c->code.' · ' : '' }}{{ $c->area ?: 'No area' }}</span></td>
                         <td>
                             {{ $c->distributor->name }}
-                            @if ($canAddDirect && $c->distributor_id === $directId)
-                                <a href="{{ route('customers.index', ['edit_direct' => $c->id]) }}" class="block text-[13px]">Edit</a>
+                            @if ($c->distributor_id === $directId)
+                                <div class="flex flex-wrap gap-3 text-[12px] font-bold">
+                                    @if (auth()->user()->can('invoices.view') && auth()->user()->can('invoices.issue'))
+                                        <a href="{{ route('invoices.index', ['period' => $period->format('Y-m'), 'account' => 'c:'.$c->id, 'new' => 1]) }}">New invoice</a>
+                                    @endif
+                                    @can('ledger.view')
+                                        <a href="{{ route('ledger.index', ['period' => $period->format('Y-m'), 'account' => 'c:'.$c->id, 'year' => $period->year]) }}">Statement</a>
+                                    @endcan
+                                    @if ($canAddDirect)
+                                        <a href="{{ route('customers.index', ['period' => $period->format('Y-m'), 'edit_direct' => $c->id]) }}">Edit</a>
+                                    @endif
+                                </div>
                             @endif
                         </td>
                         <td class="r">{{ $c->month_units !== null ? fmt_num($c->month_units) : '' }}</td>

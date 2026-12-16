@@ -5,6 +5,7 @@
  */
 
 import './searchable-select.js';
+import { focusPicker, priceInvoice, setupInvoice } from './invoice.js';
 import './date-fields.js';
 import './inline-validation.js';
 
@@ -125,7 +126,8 @@ document.addEventListener('submit', (event) => {
     const form = event.target;
 
     // A busy form ignores further submits (button clicks, Enter in a field, requestSubmit).
-    if (form.hasAttribute('aria-busy')) {
+    const unavailable = form.id === 'invoice-form' && (!event.submitter?.value || event.submitter.hidden);
+    if (unavailable || form.hasAttribute('aria-busy')) {
         event.preventDefault();
         event.stopImmediatePropagation();
         return;
@@ -141,7 +143,7 @@ document.addEventListener('submit', (event) => {
     const submitter = event.submitter;
     const label = submitter?.textContent.trim() || 'Confirm';
     askConfirm({ ...splitQuestion(question), ok: label }).then((yes) => {
-        if (!yes) return;
+        if (!yes || !form.isConnected || (submitter && submitter.form !== form)) return;
         form.dataset.confirmed = '1';
         submitter && submitter.form === form ? form.requestSubmit(submitter) : form.requestSubmit();
     });
@@ -362,14 +364,11 @@ function syncCollapseButton() {
 }
 document.addEventListener('click', (event) => {
     const toggle = event.target.closest('[data-sidebar-collapse]');
-    const toPeriod = event.target.closest('[data-expand-to-period]');
-    if (!toggle && !toPeriod) return;
+    if (!toggle) return;
     event.preventDefault();
-    const collapsed = toPeriod ? false : !document.documentElement.classList.contains('sb-collapsed');
-    document.documentElement.classList.toggle('sb-collapsed', collapsed);
+    const collapsed = document.documentElement.classList.toggle('sb-collapsed');
     try { localStorage.setItem('pharmic-sidebar', collapsed ? 'collapsed' : 'open'); } catch (e) {}
     syncCollapseButton();
-    if (toPeriod) setTimeout(() => document.getElementById('period')?.showPicker?.(), 220);
 });
 syncCollapseButton();
 
@@ -501,6 +500,7 @@ function openDrawer(section, title) {
     drawerBody.classList.remove('drawer-enter');
     void drawerBody.offsetWidth; // restart the fade-in when content replaces the skeleton
     drawerBody.classList.add('drawer-enter');
+    drawerBody.querySelectorAll('[data-receipt-mode]').forEach(mode => syncReceipt(mode.closest('form')));
     drawerBody.querySelectorAll('[data-permission-form]').forEach(refreshPermissions);
     drawerBody.querySelector('input:not([type=hidden]), select, textarea')?.focus({ preventScroll: true });
 }
@@ -533,13 +533,53 @@ async function fetchPage(url, options = {}) {
     return { response, doc: new DOMParser().parseFromString(await response.text(), 'text/html') };
 }
 
+// The top menu and billing list are replaced on background navigation.
+document.addEventListener('keydown', event => {
+    const menu = document.querySelector('.quick-menu[open]');
+    if (menu && event.key === 'Escape') {
+        menu.open = false;
+        menu.querySelector('summary').focus();
+    }
+});
+document.addEventListener('click', event => {
+    const menu = document.querySelector('.quick-menu[open]');
+    if (menu && !event.target.closest('.quick-menu summary')) menu.open = false;
+    if (event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    const action = event.target.closest('[data-start-bill]');
+    const editor = document.getElementById('new-invoice');
+    if (action && editor) {
+        event.preventDefault();
+        editor.open = true;
+        const kind = editor.querySelector('input[name="kind"][value="' + action.dataset.startBill + '"]');
+        if (!kind.checked) kind.click();
+        editor.scrollIntoView({block:'start'});
+        const account = editor.querySelector('#inv-account');
+        const field = kind.dataset.transfer === '1' || account.value ? editor.querySelector('#invoice-lines select') : account;
+        focusPicker(field);
+    }
+    const row = event.target.closest('[data-bill-row]');
+    if (!row) return;
+    const paper = document.getElementById(row.getAttribute('aria-controls'));
+    if (!paper) return;
+    event.preventDefault();
+    const desk = row.closest('.billing-desk');
+    desk.querySelector('[data-selected]')?.removeAttribute('data-selected');
+    desk.querySelector('[data-bill-row][aria-current]')?.removeAttribute('aria-current');
+    row.setAttribute('aria-current', 'true');
+    paper.setAttribute('data-selected', '');
+    if (window.matchMedia('(max-width: 1150px)').matches) {
+        paper.scrollIntoView({block:'start'});
+        paper.focus({preventScroll:true});
+    }
+});
+
 // Swap in the main content (and sidebar badges) from a freshly loaded page, without a full reload.
 // Where the browser supports view transitions the old and new content cross-fade instead of jumping.
 function swapPage(doc, url, afterApply, animate = true) {
     const main = doc.getElementById('main');
     if (!main) { location.assign(url); return; }
 
-    const status = main.querySelector('[role=status]');
+    const status = main.querySelector('[data-flash-status]');
     const message = status?.textContent.trim();
     status?.remove();
 
@@ -547,17 +587,16 @@ function swapPage(doc, url, afterApply, animate = true) {
         document.getElementById('main').replaceWith(main);
         const nav = doc.querySelector('#sidebar nav');
         if (nav) document.querySelector('#sidebar nav')?.replaceWith(nav);
-        // The month picker and month labels outside the content (sidebar, phone header).
+        // Keep working month and shortcuts in sync after background navigation.
         doc.querySelectorAll('[data-swap]').forEach((el) => document.querySelector(`[data-swap="${el.dataset.swap}"]`)?.replaceWith(el));
         document.title = doc.title;
         main.querySelectorAll('form[data-upload]').forEach(setupUpload);
+        setupInvoice(main);
         applyStatementDetails(main);
         if (savedMark) {
             main.querySelector(`[data-saved-mark="${CSS.escape(savedMark)}"]`)?.insertAdjacentHTML('beforeend', '<span class="saved-tick" role="status">✓ Saved</span>');
             savedMark = null;
         }
-        const strip = main.querySelector('[data-invoice-total]');
-        if (strip) invoiceTotal(strip.closest('form'));
         afterApply?.(main);
         // The focused button or link may have been replaced; keep keyboard users on the page.
         if (!document.activeElement || document.activeElement === document.body || !document.activeElement.isConnected) {
@@ -740,7 +779,7 @@ async function backgroundSubmit(form, inDrawer = false) {
 
         // A business-rule error comes back as the page with an error box and no success message.
         const problem = doc.querySelector('#main [role=alert]');
-        if (problem && !doc.querySelector('#main [role=status]')) return fail(problem.textContent.trim().replace(/\s+/g, ' '));
+        if (problem && !doc.querySelector('#main [data-flash-status]')) return fail(problem.textContent.trim().replace(/\s+/g, ' '));
 
         if (inDrawer) closeDrawer({ force: true });
         hideLoader();
@@ -972,6 +1011,7 @@ async function softNavigate(url, push = true, quiet = false) {
 document.addEventListener('click', (event) => {
     if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     const a = event.target.closest('a[href]');
+    if (a?.getAttribute('href')?.startsWith('#')) return;
     if (!a || a.getAttribute('target') || a.hasAttribute('download') || a.hasAttribute('data-drawer')) return;
     // getAttribute, not .href: links inside SVG charts have no string .href.
     const url = new URL(a.getAttribute('href'), location.href);
@@ -1059,14 +1099,6 @@ document.addEventListener('click', (event) => {
     softNavigate(new URL(currentFetch), false);
 });
 
-/* Upload form: the drop area's title follows the month picked ("Upload Irfan Enterprises' October 2026 PDF"). */
-document.addEventListener('change', (event) => {
-    const select = event.target.closest?.('[data-upload-month-select]');
-    if (!select) return;
-    const label = select.form?.querySelector('[data-upload-month]');
-    if (label) label.textContent = select.selectedOptions[0]?.textContent.trim() || '';
-});
-
 /*
  * Ticking rows for a bulk action (customers: assign a rep to many at once). Inside [data-select-scope]:
  * [data-select-all] ticks every [data-select-row] on the page, [data-selected-count] says how many are
@@ -1102,8 +1134,41 @@ document.addEventListener('click', (event) => {
     target.focus();
 });
 
+document.addEventListener('input', (event) => {
+    const date = event.target;
+    if (date.matches('[data-working-month]')) {
+        date.nextElementSibling.hidden = !date.value || date.value.startsWith(date.dataset.workingMonth);
+    }
+});
+
+// Filter the account list locally, leaving the open statement unchanged until an account is chosen.
+document.addEventListener('input', (event) => {
+    const input = event.target;
+    if (!input.matches('[data-find-account]')) return;
+    const list = input.closest('nav').querySelector('[data-account-list]');
+    const term = input.value.trim().toLowerCase();
+    for (const item of list.querySelectorAll('[data-account-name]')) {
+        item.hidden = !item.dataset.accountName.toLowerCase().includes(term);
+    }
+    list.querySelector('[data-account-empty]').hidden = Boolean(list.querySelector('[data-account-name]:not([hidden])'));
+});
+
+// Keep the unused method out of validation and submission, preserving entries if the user switches back.
+function syncReceipt(form) {
+    const csv = form.elements.entry.value === 'csv';
+    const upload = form.querySelector('[data-receipt-file]');
+    const lines = form.querySelector('[data-receipt-lines]');
+    upload.disabled = upload.hidden = !csv;
+    lines.disabled = lines.hidden = csv;
+    upload.querySelector('input').required = csv;
+    lines.querySelectorAll('[data-required]').forEach(field => field.required = !csv);
+}
+document.addEventListener('change', (event) => {
+    if (event.target.matches('[data-receipt-mode] input')) syncReceipt(event.target.form);
+});
+
 /*
- * Rows added and removed in a form (invoice lines): data-add-row="#tbody" data-template="#template" copies
+ * Rows added and removed in a form (invoices and deliveries): data-add-row="#tbody" data-template="#template" copies
  * the template, numbering its fields with a fresh index; data-remove-row takes its row out (the last
  * row is emptied instead, so there is always one to type in).
  */
@@ -1111,24 +1176,35 @@ let rowIndex = 1000;
 document.addEventListener('click', (event) => {
     const add = event.target.closest('[data-add-row]');
     if (add) {
-        const body = document.querySelector(add.dataset.addRow);
-        const template = document.querySelector(add.dataset.template);
+        const body = add.form.querySelector(add.dataset.addRow);
+        const template = add.form.querySelector(add.dataset.template);
         if (!body || !template) return;
+        while (document.getElementById('l-' + rowIndex + '-p')) rowIndex++;
         const index = String(rowIndex++);
         const html = template.innerHTML.replaceAll('__i__', index);
         body.insertAdjacentHTML('beforeend', html);
-        body.lastElementChild?.querySelector('select, input')?.focus();
+        body.lastElementChild.querySelectorAll('[data-required]').forEach(field => field.required = true);
+        applyInvoiceKind(add.form);
+        priceInvoice(add.form);
+        if (add.hasAttribute('data-auto-line')) return;
+        const field = body.lastElementChild?.querySelector('select, input');
+        if (add.form.id === 'invoice-form') focusPicker(field);
+        else field?.focus();
         return;
     }
     const remove = event.target.closest('[data-remove-row]');
     if (remove) {
         const row = remove.closest('[data-row]');
         if (!row) return;
+        const form = remove.form;
         if (row.parentElement.querySelectorAll('[data-row]').length > 1) row.remove();
         else row.querySelectorAll('input, select').forEach((f) => { f.value = ''; f.tomselect?.clear(); });
+        priceInvoice(form);
     }
 });
 
+document.documentElement.classList.add('bill-enhanced');
+setupInvoice(document);
 // Invoice, return invoice or transfer out: the heading and the Issue button say which one is being made.
 // A transfer out posts to its own address and has no "Bill to" or bonus, and its comment is required.
 function applyInvoiceKind(form) {
@@ -1147,10 +1223,6 @@ function applyInvoiceKind(form) {
     });
     form.querySelectorAll('[data-confirm-transfer]').forEach((b) => { b.dataset.confirm = transfer ? b.dataset.confirmTransfer : b.dataset.confirmAccount; });
 }
-document.addEventListener('click', (event) => {
-    const add = event.target.closest?.('[data-add-row]');
-    if (add?.form || add?.closest('form')) setTimeout(() => applyInvoiceKind(add.closest('form')), 0);
-});
 // Invoice form: picking a direct customer fills in their own medical rep (it can still be changed).
 document.addEventListener('change', (event) => {
     const account = event.target;
@@ -1158,13 +1230,14 @@ document.addEventListener('change', (event) => {
     const rep = account.form.querySelector('[data-invoice-rep]');
     // A direct customer's own rep, or the rep on the distributor's last invoice (it can still be changed).
     const own = account.selectedOptions?.[0]?.dataset.rep;
-    if (rep && own) { rep.tomselect ? rep.tomselect.setValue(own, true) : (rep.value = own); rep.dispatchEvent(new Event('change', { bubbles: true })); }
+    if (rep) { rep.tomselect ? rep.tomselect.setValue(own || '', true) : (rep.value = own || ''); rep.dispatchEvent(new Event('change', { bubbles: true })); }
 });
 document.addEventListener('change', (event) => {
     const radio = event.target.closest?.('input[data-kind-label]');
     if (!radio) return;
     const form = radio.form;
     applyInvoiceKind(form);
+    priceInvoice(form);
     form?.closest('section')?.querySelectorAll('[data-kind-text]').forEach((el) => { el.textContent = (el.dataset.kindPrefix || '') + radio.dataset.kindLabel; });
     form?.querySelectorAll('input[data-kind-label]').forEach((r) => {
         const box = r.closest('label');
@@ -1240,36 +1313,12 @@ document.addEventListener('change', (event) => {
     const add = body.closest('form')?.querySelector('[data-add-row="#invoice-lines"]');
     if (!add) return;
     const keep = document.activeElement;
+    add.setAttribute('data-auto-line', '');
     add.click();
+    add.removeAttribute('data-auto-line');
     // Stay on the line being filled: Units is next, not the new empty line.
     (select.closest('[data-row]').querySelector('input[name$="[units]"]') ?? keep)?.focus();
 });
-
-// New invoice: a live strip of lines, units and value at trade price, before taxes (M2).
-function invoiceTotal(form) {
-    const strip = form?.querySelector('[data-invoice-total]');
-    if (!strip) return;
-    let lines = 0, units = 0, bonus = 0, value = 0;
-    form.querySelectorAll('#invoice-lines [data-row]').forEach((row) => {
-        const option = row.querySelector('select')?.selectedOptions?.[0];
-        if (!option?.value) return;
-        const u = parseFloat(row.querySelector('input[name$="[units]"]')?.value) || 0;
-        const b = parseFloat(row.querySelector('input[name$="[bonus]"]')?.value) || 0;
-        const bp = parseFloat(row.querySelector('input[name$="[bonus_price]"]')?.value) || 0;
-        if (!u && !b) return;
-        lines += 1; units += u; bonus += b;
-        value += u * (parseFloat(option.dataset.tp) || 0) + b * bp;
-    });
-    strip.hidden = lines === 0;
-    const n = (x) => x.toLocaleString('en-US', { maximumFractionDigits: 0 });
-    strip.innerHTML = `${lines} ${lines === 1 ? 'line' : 'lines'} · ${n(units)} units${bonus ? ` + ${n(bonus)} bonus` : ''} · <b>Rs ${n(value)}</b> <span class="text-muted">at trade price, before taxes</span>`;
-}
-document.addEventListener('input', (event) => { if (event.target.closest?.('#invoice-lines')) invoiceTotal(event.target.form ?? event.target.closest('form')); });
-document.addEventListener('change', (event) => { if (event.target.closest?.('#invoice-lines')) invoiceTotal(event.target.form ?? event.target.closest('form')); });
-document.addEventListener('click', (event) => { if (event.target.closest?.('[data-remove-row]')) setTimeout(() => invoiceTotal(document.querySelector('[data-invoice-total]')?.closest('form')), 0); });
-const firstStrip = document.querySelector('[data-invoice-total]');
-if (firstStrip) invoiceTotal(firstStrip.closest('form'));
-
 
 // Distributor customers: tick every customer that matches the filters, not just this page (M7).
 document.addEventListener('click', (event) => {
