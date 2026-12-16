@@ -7,11 +7,11 @@
             @if ($canEdit)<a href="#rep-form" data-drawer="#rep-form" data-drawer-title="Add a medical rep" class="btn btn-primary btn-sm">+ Add rep</a>@endif
         </div>
         <div class="table-wrap">
-            <table class="data" data-cards="1 4 7">
+            <table class="data" data-cards="1 4 6 7">
                 <thead>
                 <tr>
                     <th scope="col">Medical rep</th><th scope="col">Territory</th><th scope="col">Phone</th><th scope="col" class="r">Base salary</th>
-                    <th scope="col" class="r">Customers linked</th><th scope="col">Status</th>@if ($canEdit)<th scope="col"><span class="sr-only">Edit</span></th>@endif
+                    <th scope="col" class="r">Customers linked</th><th scope="col">Status</th>@if ($canEdit)<th scope="col"><span class="sr-only">Actions</span></th>@endif
                 </tr>
                 </thead>
                 <tbody>
@@ -25,7 +25,14 @@
                         <td class="r">{{ fmt_num($linked[$rep->id] ?? 0) }}</td>
                         <td><x-chip :tone="$rep->is_active ? 'ok' : 'mute'">{{ $rep->is_active ? 'Active' : 'Inactive' }}</x-chip></td>
                         @if ($canEdit)
-                            <td class="text-right"><a href="{{ route('reps.index', ['edit' => $rep->id]) }}#rep-form" data-drawer="#rep-form" class="btn btn-sm" aria-label="Edit {{ $rep->name }}" data-row-target>Edit</a></td>
+                            <td class="text-right">
+                                <div class="inline-flex items-center gap-2">
+                                    <a href="{{ route('reps.index', ['edit' => $rep->id]) }}#rep-form" data-drawer="#rep-form" class="btn btn-sm row-icon" title="Edit {{ $rep->name }}" aria-label="Edit {{ $rep->name }}" data-row-target><x-icon name="pencil" :size="17" /></a>
+                                    <x-status-action :url="route('reps.status', $rep)" :name="$rep->name" :active="$rep->is_active"
+                                        effect="This hides the rep from payroll and new assignments. Customer links, invoices and login settings stay unchanged. You can restore the rep here."
+                                        restore-effect="The rep will appear in payroll and assignment lists again." />
+                                </div>
+                            </td>
                         @endif
                     </tr>
                 @endforeach

@@ -9,7 +9,11 @@ class AccountStatusRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        $permission = $this->routeIs('customers.status') ? Permission::CustomersDelete : Permission::DistributorsDelete;
+        $permission = match ($this->route()->getName()) {
+            'customers.status' => Permission::CustomersDelete,
+            'distributors.status' => Permission::DistributorsDelete,
+            'reps.status' => Permission::RepsEdit,
+        };
 
         return $this->user()->hasPermission($permission);
     }
