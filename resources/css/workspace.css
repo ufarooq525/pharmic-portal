@@ -119,7 +119,11 @@
 .home-grid { display: grid; grid-template-columns: minmax(0,1.4fr) minmax(360px,1fr); gap: 20px; }
 .home-grid figure { max-height: 250px; }
 .home-grid .trend-chart { max-height: 235px; }
-.card.home-profit { display: grid; grid-template-columns: minmax(210px, 1fr) minmax(0, 2fr); align-items: center; gap: 24px; }
+.card.home-profit { display: grid; grid-template-columns: minmax(290px, 1fr) minmax(0, 1.7fr); align-items: center; gap: 24px; }
+.profit-basis { margin: 7px 0; padding: 8px 0; border-block: 1px solid var(--sky-hair); }
+.profit-basis div { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; padding: 4px 0; font-size: 13px; }
+.profit-basis dt { color: var(--sky-muted); }
+.profit-basis dd { font-weight: 700; margin-left: auto; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .profit-intro { display: grid; gap: 5px; }
 .profit-intro p { margin: 0; }
 .profit-intro .workspace-link { justify-self: start; min-height: 40px; }

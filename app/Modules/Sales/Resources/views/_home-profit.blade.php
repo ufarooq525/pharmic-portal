@@ -25,7 +25,18 @@
         @elseif ($current['margin'] !== null)
             <p class="text-sm font-semibold">{{ fmt_pct($current['margin'], 2) }} margin</p>
         @endif
-        <p class="text-sm text-muted">Ex-FP less cost on billed packs, after returns and credit notes.</p>
+        @if ($current['documents'])
+            <dl class="profit-basis">
+                @if ((float) $current['discount'] !== 0.0)
+                    <div><dt>Gross trade value</dt><dd>{{ fmt_rs($current['gross_tp'], 2) }}</dd></div>
+                    <div><dt>Trade discount</dt><dd>{{ fmt_rs($current['discount'], 2) }}</dd></div>
+                @endif
+                <div><dt>Net trade value (DP)</dt><dd>{{ fmt_rs($current['value'], 2) }}</dd></div>
+                <div><dt>Cost of billed packs</dt><dd>{{ $current['cost'] === null ? 'Review cost' : fmt_rs($current['cost'], 2) }}</dd></div>
+                <div><dt>Ex-FP value</dt><dd>{{ $current['value_exfp'] === null ? 'Review Ex-FP' : fmt_rs($current['value_exfp'], 2) }}</dd></div>
+            </dl>
+        @endif
+        <p class="text-sm text-muted">Gross profit = Ex-FP value − billed cost.</p>
         <a class="workspace-link" href="{{ $reportUrl($current) }}">{{ $current['flagged'] ? 'Review invoice lines' : 'View profit report' }} <x-icon name="arrow" :size="15" /></a>
     </div>
     <figure class="m-0 min-w-0">

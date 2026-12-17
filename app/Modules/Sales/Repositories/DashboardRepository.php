@@ -258,6 +258,9 @@ class DashboardRepository
             $result[] = [
                 'month' => $key, 'label' => $date->format('M'), 'name' => $date->format('F Y'),
                 'documents' => (int) ($row['documents'] ?? 0), 'value' => round((float) ($row['value_tp'] ?? 0), 2),
+                'gross_tp' => $row['gross_tp'] ?? null, 'discount' => $row['discount'] ?? null,
+                'cost' => empty($row['missing_cost']) ? ($row['cost'] ?? null) : null,
+                'value_exfp' => empty($row['missing_rate']) ? ($row['value_exfp'] ?? null) : null,
                 'profit' => $row['profit'] ?? null, 'margin' => $row['margin'] ?? null,
                 'flagged' => (int) ($row['flagged'] ?? 0),
             ];
