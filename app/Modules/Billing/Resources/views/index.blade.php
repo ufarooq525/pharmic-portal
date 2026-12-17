@@ -5,7 +5,9 @@
     $preview = session('invoice_preview');
     // One line to start; the next appears when the last one gets a product (M2). A duplicate starts with its lines.
     // Numbered 0, 1, 2… in the order typed: the server numbers lines the same way, so "Line 3" is this third row.
-    $oldLines = old('lines') ? array_replace(array_fill(0, max(array_keys(old('lines'))) + 1, []), old('lines')) : ($duplicate ? $duplicate->lines->map(fn ($l) => ['product_id' => $l->product_id, 'units' => (float) $l->units ?: '', 'bonus' => (float) $l->bonus ?: '', 'bonus_price' => (float) $l->bonus_price ?: ''])->all() : [[]]);
+    $oldLines = old('lines') ? array_replace(array_fill(0, max(array_keys(old('lines'))) + 1, []), old('lines')) : ($duplicate ? $duplicate->lines->map(fn ($l) => [
+        'product_id' => $l->product_id, 'units' => (float) $l->units ?: '', 'bonus' => (float) $l->bonus ?: '', 'bonus_price' => (float) $l->bonus_price ?: '',
+    ] + ($correcting ? $l->only(['batch_number', 'expiry_date']) : []))->all() : [[]]);
     $kinds = array_merge($canIssue ? InvoiceKind::issuable() : [], $canTransferOut ? [InvoiceKind::TransferOut] : []);
     $chosenKind = InvoiceKind::tryFrom((string) old('kind', $kind->value));
     $chosenKind = in_array($chosenKind, $kinds, true) ? $chosenKind : ($kinds[0] ?? InvoiceKind::Invoice);

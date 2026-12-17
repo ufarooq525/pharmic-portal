@@ -25,6 +25,9 @@
     small { display:block; color:#43545c; font-size:.9em }
     .amounts p { display:flex; justify-content:space-between; gap:10px; margin-bottom:3px }
     .amounts .grand { font-size:1.16em; border-top:2px solid; padding-top:4px; font-weight:700 }
+    .issue-balance { border-top:1px solid; margin-top:10px; padding-top:8px }
+    .issue-balance p:last-child { font-weight:700 }
+    .item small { overflow-wrap:anywhere }
     footer { border-top:1px solid; padding-top:10px; font-size:.92em; margin-top:35px }
     .terms { white-space:pre-line; margin:4px 0 12px }
     .signatures { margin-top:40px; gap:22%; text-align:center }

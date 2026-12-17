@@ -99,6 +99,7 @@ class InvoiceRepository extends Repository
 
             return [
                 'product_id' => $product->id, 'product_name' => $product->name,
+                'batch_number' => $line['batch_number'] ?? null, 'expiry_date' => $line['expiry_date'] ?? null,
                 'retail_price' => $rate->retail_price, 'pack_incentive' => $rate->pack_incentive ?? $packDefault,
                 'units' => $units, 'bonus' => $bonus, 'bonus_price' => $bonusPrice, 'rate' => (float) $tradePrice,
                 'discount_amount' => $discount, 'value' => $value, 'sales_tax_rate' => (float) $rate->sales_tax_rate, 'sales_tax' => $st,
