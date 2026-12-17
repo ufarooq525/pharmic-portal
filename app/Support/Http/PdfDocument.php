@@ -19,7 +19,7 @@ final class PdfDocument
         $rows = collect($rows)->map(fn ($row) => array_values($row));
         $columns = array_keys($headings);
         // Repeat identifying columns and row numbers across wide financial reports.
-        $groups = count($columns) > 10
+        $groups = count($columns) > 13
             ? array_map(fn ($part) => [...array_slice($columns, 0, 4), ...$part], array_chunk(array_slice($columns, 4), 6))
             : [$columns];
 

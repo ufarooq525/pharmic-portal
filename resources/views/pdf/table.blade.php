@@ -7,9 +7,9 @@
         <img src="{{ $logo }}" alt="" style="float:right;width:86pt">
         <b>{{ $company->name }}</b>
         <h1>{{ $title }}</h1>
-        <p>Amounts in Rs · {{ $rows->count() }} rows @if(count($groups)>1) · Column group {{ $part+1 }} of {{ count($groups) }} · Match rows by number @endif</p>
+        <p>Currency · Rs &nbsp; · {{ $rows->count() }} rows @if(count($groups)>1) · Column group {{ $part+1 }} of {{ count($groups) }} · Match rows by number @endif</p>
     </div>
-    <table class="report"><thead><tr><th style="width:24pt">#</th>
+    <table class="report" @if(count($fields)>10) style="font-size:7pt" @endif><thead><tr><th style="width:24pt">#</th>
         @foreach($fields as $i)<th>{{ $headings[$i] }}</th>@endforeach
     </tr></thead><tbody>
     @forelse($rows as $row)
