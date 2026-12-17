@@ -68,7 +68,7 @@
                     <strong>{{ $line['customer'] }}</strong>
                     <span class="block text-muted">{{ $line['source'] === 'Direct' ? 'Direct' : $line['distributor'] }} · {{ $line['reference'] }}</span>
                 </div>
-                <div><b>{{ $line['product'] }}</b><span class="block text-muted">{{ $line['rep'] }} · DP {{ fmt_price($line['exfp_price']) }}</span></div>
+                <div><b>{{ $line['product'] }}</b><span class="block text-muted">{{ $line['rep'] }} · Ex-FP {{ fmt_price($line['exfp_price']) }}</span></div>
                 <div>
                     {{ $count($line['units']) }} packs × {{ fmt_rs($line['rate'],2) }}
                     <small class="block text-muted">{{ $line['estimated'] ? 'Estimated rate' : 'Saved rate' }} · {{ fmt_rs($line['exfp'],2) }} Ex-FP</small>

@@ -128,7 +128,7 @@ class InvoiceTermsTest extends TestCase
 
     public function test_letter_print_and_inventory_show_only_the_appropriate_prices(): void
     {
-        $this->get('/inventory/products?period=2026-11')->assertOk()->assertSee('DP / Ex-FP')->assertSee('Incentive / pack')->assertSee('Rs 25.00');
+        $this->get('/inventory/products?period=2026-11')->assertOk()->assertSee('Trade price (DP)')->assertSee('Ex-FP')->assertSee('Incentive / pack')->assertSee('Rs 25.00');
         $this->post('/invoices', $this->draft)->assertSessionHasNoErrors();
         $invoice = Invoice::sole();
         $this->get("/invoices/{$invoice->id}/print")->assertOk()

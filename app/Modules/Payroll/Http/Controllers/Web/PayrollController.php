@@ -64,7 +64,7 @@ class PayrollController
         $lines = $preview->month($month)['lines'];
 
         return CsvDownload::make('pack-preview-'.$month->format('Y-m').'.csv',
-            ['Source', 'Distributor', 'Reference', 'Customer', 'Product', 'Rep', 'Signed packs', 'Bonus', 'DP / Ex-FP', 'Sales at Ex-FP', 'Rs per pack', 'Rate source', 'Reason held', 'Preview Rs'],
+            ['Source', 'Distributor', 'Reference', 'Customer', 'Product', 'Rep', 'Signed packs', 'Bonus', 'Ex-FP per pack', 'Sales at Ex-FP', 'Rs per pack', 'Rate source', 'Reason held', 'Preview Rs'],
             $lines->lazy()->map(fn ($line) => [
                 $line['source'], $line['distributor'], $line['reference'], $line['customer'], $line['product'], $line['rep'],
                 $line['units'], $line['bonus'], $line['exfp_price'], $line['exfp'], $line['rate'],
