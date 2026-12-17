@@ -25,6 +25,7 @@ class Navigation
             ['ledger.index', 'Accounts ledger', ['ledger.*'], P::LedgerView, null],
             ['tabs:inventory', 'Inventory', ['inventory.*', 'products.*'], null, null],
             ['customers.index', 'Customers', ['customers.*'], P::CustomersView, null],
+            ['tabs:distributors', 'Distributors', ['distributors.*', 'aliases.*'], null, null],
         ],
         'Month end' => [
             ['imports.index', 'Distributor files', ['imports.*'], P::ImportsView, 'pending'],
@@ -33,7 +34,6 @@ class Navigation
             ['workspace.close', 'Closing checklist', ['workspace.close'], P::DashboardView, null],
         ],
         'Setup' => [
-            ['tabs:distributors', 'Distributors', ['distributors.*', 'aliases.*'], null, null],
             ['reps.index', 'Medical reps', ['reps.*'], P::RepsView, null],
             ['openings.index', 'Opening balances', ['openings.*'], P::MonthsOpenings, null],
             ['company.edit', 'Company settings', ['company.*'], P::UsersManage, null],

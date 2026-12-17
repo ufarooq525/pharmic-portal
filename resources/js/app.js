@@ -1340,7 +1340,7 @@ document.addEventListener('change', (event) => {
 
 
 document.addEventListener('click', event => {
-    const toggle = event.target.closest('.book-filter-toggle');
+    const toggle = event.target.closest('.book-filter-toggle, .register-filter-toggle');
     if (toggle) toggle.setAttribute('aria-expanded', String(toggle.getAttribute('aria-expanded') !== 'true'));
 });
 

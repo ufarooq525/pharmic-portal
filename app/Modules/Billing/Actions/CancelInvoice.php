@@ -3,13 +3,13 @@
 namespace App\Modules\Billing\Actions;
 
 use App\Models\User;
-use App\Modules\Sales\Support\MonthLock;
 use App\Modules\Billing\Enums\InvoiceKind;
 use App\Modules\Billing\Enums\InvoiceStatus;
 use App\Modules\Billing\Models\Invoice;
 use App\Modules\Billing\Repositories\InvoiceRepository;
 use App\Modules\Sales\Models\SaleLine;
 use App\Modules\Sales\Models\StockMovement;
+use App\Modules\Sales\Support\MonthLock;
 use App\Support\Actions\Action;
 use Carbon\CarbonImmutable;
 use DomainException;
@@ -34,6 +34,7 @@ class CancelInvoice extends Action
                 'kind' => InvoiceKind::CreditNote,
                 'distributor_id' => $invoice->distributor_id,
                 'customer_id' => $invoice->customer_id,
+                'bill_to_snapshot' => $invoice->billTo(),
                 'medical_rep_id' => $invoice->medical_rep_id,   // takes the incentive back from the same rep
                 'period' => $invoice->period,
                 'issued_on' => now()->toDateString(),

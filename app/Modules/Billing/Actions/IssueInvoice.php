@@ -32,9 +32,10 @@ class IssueInvoice extends Action
     public function __construct(private readonly InvoiceRepository $invoices) {}
 
     /**
+     * Omit medical_rep_id to use the direct customer's rep. Explicit null means no rep.
+     *
      * @param  list<array{product_id: int, units: float, bonus: ?float}>  $lines
      * @param  array{reference?: ?string, note?: ?string, medical_rep_id?: ?int}  $details
-     *   medical_rep_id: the rep the invoice counts for; null for none. Left out, a direct customer's own rep.
      */
     public function handle(Account $account, CarbonImmutable $date, InvoiceKind $kind, array $lines, User $user, array $details = []): Invoice
     {
@@ -58,6 +59,7 @@ class IssueInvoice extends Action
                 'kind' => $kind,
                 'distributor_id' => $account->distributor->id,
                 'customer_id' => $account->customer?->id,
+                'bill_to_snapshot' => $account->customer?->billingLabel() ?? $account->distributor->name.', '.$account->distributor->city,
                 'medical_rep_id' => $repId,
                 'period' => $period->toDateString(),
                 'issued_on' => $date->toDateString(),

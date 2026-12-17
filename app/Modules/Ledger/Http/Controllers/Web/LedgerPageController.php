@@ -38,7 +38,7 @@ class LedgerPageController
                 $request->query->set('type', 'customer');
             }
             $accounts = $directory->page($allowed, ['type' => $request->query('type')] + $request->validated(), PerPage::resolve('page', 25));
-            $summary = $directory->summary($allowed);
+            $summary = $directory->summary($allowed, $request->query('type'));
 
             return view('ledger::accounts', compact('period', 'accounts', 'summary', 'canRecord'));
         }
@@ -96,10 +96,15 @@ class LedgerPageController
     public function exportBalances(Request $request): StreamedResponse
     {
         $period = Period::fromRequest($request);
+        $type = $request->validate(['type' => ['nullable', 'in:customer,distributor']])['type'] ?? null;
+        $accounts = $this->ledger->month($period, $request->user()->visibleDistributorIds());
+        if ($type) {
+            $accounts = array_filter($accounts, fn ($r) => $r['account']->isDirectCustomer() === ($type === 'customer'));
+        }
         $rows = array_map(fn ($r) => [$r['account']->name(), $r['account']->sub(), $r['opening'], $r['invoiced'], $r['due'], $r['received'], $r['balance'], fmt_timestamp(($r['account']->customer ?? $r['account']->distributor)->created_at)],
-            $this->ledger->month($period, $request->user()->visibleDistributorIds()));
+            $accounts);
 
-        return CsvDownload::make('balances-'.$period->format('Y-m').'.csv',
+        return CsvDownload::make(($type ? $type.'-' : '').'balances-'.$period->format('Y-m').'.csv',
             ['Account', 'City / area', 'Opening', 'Invoiced '.$period->format('M Y').' (less returns)', 'Total due', 'Received '.$period->format('M Y'), 'Balance at '.$period->endOfMonth()->format('j M Y'), 'Account created'], $rows);
     }
 

@@ -5,6 +5,7 @@ namespace App\Modules\Distribution\Http\Controllers\Web;
 use App\Modules\Catalog\Repositories\ProductRepository;
 use App\Modules\Distribution\Actions\AssignCustomerGroup;
 use App\Modules\Distribution\Actions\AssignCustomerRep;
+use App\Modules\Distribution\Actions\RenameImportedCustomer;
 use App\Modules\Distribution\Actions\SaveDirectCustomer;
 use App\Modules\Distribution\Actions\SetAccountStatus;
 use App\Modules\Distribution\Actions\UndoCustomerAssignment;
@@ -12,6 +13,7 @@ use App\Modules\Distribution\Enums\CustomerFilter;
 use App\Modules\Distribution\Http\Requests\AccountStatusRequest;
 use App\Modules\Distribution\Http\Requests\AssignRepsRequest;
 use App\Modules\Distribution\Http\Requests\AssignRepsToManyRequest;
+use App\Modules\Distribution\Http\Requests\RenameImportedCustomerRequest;
 use App\Modules\Distribution\Http\Requests\SaveDirectCustomerRequest;
 use App\Modules\Distribution\Http\Requests\UndoAssignmentRequest;
 use App\Modules\Distribution\Models\Customer;
@@ -19,6 +21,7 @@ use App\Modules\Distribution\Models\Distributor;
 use App\Modules\Distribution\Repositories\CustomerRepository;
 use App\Modules\Distribution\Repositories\DistributorRepository;
 use App\Modules\Distribution\Repositories\MedicalRepRepository;
+use App\Modules\Ledger\Repositories\AccountDirectory;
 use App\Support\Http\CsvDownload;
 use App\Support\Period;
 use Carbon\CarbonImmutable;
@@ -31,8 +34,7 @@ use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
- * The customer register. Customers come from the distributors' monthly files and are never
- * deleted: one that stops buying shows as "no purchase", and after three empty months as inactive.
+ * The two registers share controls but their customer queries, counts and exports stay separate.
  */
 class CustomerPageController
 {
@@ -46,26 +48,30 @@ class CustomerPageController
     /** The list as a CSV that opens in Excel: every customer matching the filters, with the month's figures. */
     public function export(Request $request): StreamedResponse
     {
-        [$period, $filter, $base, $filters] = $this->query($request);
+        [$period, $filter, $base, $filters, $direct] = $this->query($request);
         $rows = collect($this->customers->list($base, $filter, $period, productId: $filters['product'], all: true)->items())->map(fn (Customer $c) => [
-            $c->name, $c->code, $c->area, $c->distributor->name, $c->medicalReps->first()?->name ?? 'Not assigned',
+            $c->name, $c->code, $c->area, $direct ? $c->phone : $c->distributor->name, $c->medicalReps->first()?->name ?? 'Not assigned',
             (float) $c->month_units, (float) $c->month_bonus, (float) $c->month_value, (float) $c->month_sales_tax, (float) $c->month_wht, $c->last_seen->format('M Y'),
         ])->all();
 
-        return CsvDownload::make('distributor-customers-'.$period->format('Y-m').'.csv',
-            ['Customer', 'Code', 'Area', 'Distributor', 'Medical rep', 'Units', 'Bonus', 'Sales at trade price', 'Sales tax', 'WHT', 'Last bought'], $rows);
+        return CsvDownload::make(($direct ? 'direct-customers-' : 'distributor-customers-').$period->format('Y-m').'.csv',
+            ['Customer', 'Code', 'Area', $direct ? 'Phone' : 'Distributor', 'Medical rep', 'Units', 'Bonus', 'Sales at trade price', 'Sales tax', 'WHT', $direct ? 'Last recorded month' : 'Last bought'], $rows);
     }
 
-    /** @return array{0: CarbonImmutable, 1: CustomerFilter, 2: Builder, 3: array{distributor: ?int, product: ?int, rep: ?int}} */
+    /** @return array{0: CarbonImmutable, 1: CustomerFilter, 2: Builder, 3: array{distributor: ?int, product: ?int, rep: ?int}, 4: bool, 5: int} */
     private function query(Request $request): array
     {
+        $directId = Distributor::direct()->id;
+        $direct = $this->customers->isDirectRegister($request, $directId);
+        abort_if($direct && ! $request->user()->canSeeDistributor($directId), 403);
         $filters = [
-            'distributor' => $request->integer('distributor') ?: null,
+            'distributor' => $direct ? null : ($request->integer('distributor') ?: null),
             'product' => $request->integer('product') ?: null,
             'rep' => $request->integer('rep') ?: null,
         ];
         $period = Period::fromRequest($request);
         $base = $this->customers->base($request->user()->visibleDistributorIds(), $filters['distributor'], trim((string) $request->query('q')), $filters['rep']);
+        $base->where('distributor_id', $direct ? '=' : '!=', $directId);
         if ($request->integer('focus')) {
             $base->whereKey($request->integer('focus'));
         }
@@ -74,19 +80,34 @@ class CustomerPageController
             $base->whereHas('saleLines', fn ($q) => $q->where('product_id', $filters['product'])->whereDate('period', $period));
         }
 
-        return [$period, CustomerFilter::tryFrom((string) $request->query('status')) ?? CustomerFilter::All, $base, $filters];
+        $filter = CustomerFilter::tryFrom((string) $request->query('status')) ?? CustomerFilter::All;
+        if ($direct && ! in_array($filter, [CustomerFilter::All, CustomerFilter::NeedsRep, CustomerFilter::New], true)) {
+            $filter = CustomerFilter::All;
+        }
+
+        return [$period, $filter, $base, $filters, $direct, $directId];
     }
 
-    public function index(Request $request): View
+    public function index(Request $request, AccountDirectory $directory): View
     {
-        [$period, $filter, $base, $filters] = $this->query($request);
-
-        $directId = Distributor::direct()->id;
-        $canAddDirect = $request->user()->can('customers.add') && $request->user()->canSeeDistributor($directId);
+        [$period, $filter, $base, $filters, $direct, $directId] = $this->query($request);
+        $canAddDirect = $direct && $request->user()->can('customers.add');
+        $canLedger = $direct && $request->user()->can('ledger.view');
+        $statuses = CustomerFilter::options();
+        if ($direct) {
+            $statuses = array_intersect_key($statuses, array_flip(['all', 'needs_rep', 'new']));
+        }
 
         return view('distribution::customers', [
             'period' => $period,
             'customers' => $customers = $this->customers->list($base, $filter, $period, productId: $filters['product'], all: $request->boolean('print'), byArea: $request->query('sort') === 'area'),
+            'direct' => $direct,
+            'canSeeDirect' => $request->user()->canSeeDistributor($directId),
+            'canRename' => ! $direct && $request->user()->can('imports.upload'),
+            'canLedger' => $canLedger,
+            'lastInvoices' => $direct && $request->user()->can('invoices.view')
+                ? $this->customers->lastInvoices($directId, $customers->getCollection()->modelKeys()) : [],
+            'balances' => $canLedger ? $directory->customerBalances($directId, $customers->getCollection()->modelKeys()) : [],
             'matchingIds' => $request->user()->can('customers.assign') && $customers->hasPages() ? $this->customers->matchingIds($base, $filter, $period) : [],
             'sort' => $request->query('sort') === 'area' ? 'area' : 'name',
             'totals' => $this->customers->totals($base, $filter, $period, $filters['product']),
@@ -94,9 +115,9 @@ class CustomerPageController
             'products' => $this->products->all(['id', 'name'], orderBy: 'name'),
             'repOptions' => $this->reps->all(['id', 'name'], orderBy: 'name'),
             'status' => $filter->value,
-            'statuses' => CustomerFilter::options(),
+            'statuses' => $statuses,
             'counts' => $this->customers->counts($base, $period),
-            'distributors' => $this->distributors->visible($request->user()->visibleDistributorIds(), ['id', 'name'], withDirect: true),
+            'distributors' => $this->distributors->visible($request->user()->visibleDistributorIds(), ['id', 'name']),
             'reps' => $this->reps->withTerritory(activeOnly: true),
             'distributorId' => $filters['distributor'],
             'search' => trim((string) $request->query('q')),
@@ -117,7 +138,7 @@ class CustomerPageController
             return back()->withInput()->withErrors(['name' => $e->getMessage()]);
         }
 
-        return redirect()->route('customers.index', ['distributor' => $customer->distributor_id, 'q' => $customer->name])
+        return redirect()->route('customers.direct.index', ['q' => $customer->name])
             ->with('status', "{$customer->name} is added as a direct customer. Invoice them from Invoices → Bill to → Direct customers.");
     }
 
@@ -130,6 +151,17 @@ class CustomerPageController
         }
 
         return back()->with('status', "{$customer->fresh()->name} is saved.");
+    }
+
+    public function renameImported(RenameImportedCustomerRequest $request, Customer $customer, RenameImportedCustomer $rename): RedirectResponse
+    {
+        try {
+            $rename->handle($customer, $request->validated('display_name'));
+        } catch (DomainException $e) {
+            return back()->withInput()->withErrors(['display_name' => $e->getMessage()]);
+        }
+
+        return back()->with('status', 'Customer name saved. The original file and customer code are unchanged.');
     }
 
     public function status(AccountStatusRequest $request, Customer $customer, SetAccountStatus $change): RedirectResponse

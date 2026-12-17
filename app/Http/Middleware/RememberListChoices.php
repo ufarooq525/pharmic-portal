@@ -15,7 +15,7 @@ class RememberListChoices
     {
         $user = $request->user();
         if (! $user || ! $request->isMethod('GET') || ! $request->routeIs(
-            'customers.index', 'sales.index', 'workspace.sales', 'inventory.*', 'users.index', 'activity.index',
+            'customers.index', 'customers.direct.index', 'customers.distributor.index', 'sales.index', 'workspace.sales', 'inventory.*', 'users.index', 'activity.index',
             'ledger.index', 'reports.show', 'products.index', 'invoices.index', 'payroll.index', 'reps.index',
             'distributors.index', 'aliases.index', 'my.index', 'imports.review'
         )) {
@@ -25,6 +25,15 @@ class RememberListChoices
         $page = $request->routeIs('workspace.sales') ? 'sales' : $request->path();
         if ($request->routeIs('users.index') && $request->query('tab') === 'roles') {
             $page .= '/roles';
+        }
+        $directCustomers = $request->routeIs('customers.index') && ($request->query('register') === 'direct'
+            || $request->query('add') === 'direct' || $request->filled('edit_direct'));
+        if ($request->routeIs('customers.distributor.index')) {
+            $page = 'customers';
+        }
+        if ($directCustomers) {
+            $page .= '/direct';
+            $request->query->remove('distributor');
         }
         $key = 'list_'.substr(sha1($user->id.'|'.$page), 0, 16);
         $saved = json_decode((string) $request->cookie($key), true) ?: [];
@@ -38,12 +47,15 @@ class RememberListChoices
                 $choices[$name] = (int) $value;
             }
         }
-        if ($request->routeIs('customers.index', 'sales.index', 'workspace.sales')) {
+        if ($request->routeIs('customers.index', 'customers.distributor.index', 'sales.index', 'workspace.sales')) {
             if ($request->query->has('distributor')) {
                 $choices['distributor'] = $request->integer('distributor');
             }
             $id = $choices['distributor'] ?? null;
-            if (! $id || ! $user->canSeeDistributor($id) || ! Distributor::whereKey($id)->exists()) {
+            $filesOnly = $request->routeIs('customers.distributor.index')
+                || ($request->routeIs('customers.index') && $request->query('register') === 'distributor');
+            if (! $id || ! $user->canSeeDistributor($id)
+                || ! Distributor::whereKey($id)->when($filesOnly, fn ($q) => $q->sendsFiles())->exists()) {
                 unset($choices['distributor']);
             }
         }

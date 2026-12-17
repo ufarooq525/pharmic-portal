@@ -2,11 +2,12 @@
 
 namespace App\Modules\Billing\Models;
 
+use App\Models\User;
 use App\Modules\Billing\Enums\InvoiceKind;
 use App\Modules\Billing\Enums\InvoiceStatus;
-use App\Models\User;
 use App\Modules\Distribution\Models\Customer;
 use App\Modules\Distribution\Models\Distributor;
+use App\Modules\Distribution\Models\MedicalRep;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -42,7 +43,7 @@ class Invoice extends Model
     /** The medical rep whose incentive this invoice counts for (none for a transfer out). */
     public function medicalRep(): BelongsTo
     {
-        return $this->belongsTo(\App\Modules\Distribution\Models\MedicalRep::class);
+        return $this->belongsTo(MedicalRep::class);
     }
 
     public function issuedBy(): BelongsTo
@@ -79,12 +80,16 @@ class Invoice extends Model
 
     public function billTo(): string
     {
+        if ($this->bill_to_snapshot !== null) {
+            return $this->bill_to_snapshot;
+        }
+
         if (! $this->distributor_id) {
             return 'Transfer out (no account)';
         }
 
         return $this->customer
-            ? $this->customer->name.($this->customer->area ? ', '.$this->customer->area : '')
+            ? $this->customer->billingLabel()
             : $this->distributor->name.', '.$this->distributor->city;
     }
 }

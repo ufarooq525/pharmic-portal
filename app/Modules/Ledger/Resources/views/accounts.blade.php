@@ -1,7 +1,6 @@
 @php
     $month = ['period' => $period->format('Y-m')];
     $filters = [
-        'type' => ['Account type', 'All accounts', ['distributor' => 'Distributors', 'customer' => 'Customers']],
         'balance' => ['Balance', 'All balances', ['outstanding' => 'Outstanding', 'advance' => 'In advance', 'settled' => 'Settled']],
         'status' => ['Status', 'Any status', ['active' => 'Active', 'inactive' => 'Inactive']],
     ];
@@ -11,12 +10,17 @@
 @endphp
 <x-layouts.app title="Accounts ledger">
     <x-page-header title="Accounts ledger" sub="Current balances across all months · {{ today()->format('j M Y') }}">
-        <a class="btn" href="{{ route('ledger.balances.export', $month) }}" data-no-soft><x-icon name="download" :size="16" /> {{ $period->format('M Y') }} balances (CSV)</a>
+        <a class="btn" href="{{ route('ledger.balances.export', $month + ['type' => request('type')]) }}" data-no-soft><x-icon name="download" :size="16" /> {{ $period->format('M Y') }} balances (CSV)</a>
     </x-page-header>
-    <section class="book-stats" aria-label="All visible accounts">
+    <nav class="tabs" aria-label="Ledger accounts">
+        @foreach (['' => 'All accounts', 'customer' => 'Direct customers', 'distributor' => 'Distributors'] as $key => $label)
+            <a class="tab" href="{{ route('ledger.index', $month + ['type' => $key ?: null]) }}" @if ((string) request('type') === $key) aria-current="page" @endif>{{ $label }}</a>
+        @endforeach
+    </nav>
+    <section class="book-stats" aria-label="Balances for the selected account type">
         <div class="book-focus"><span>Total outstanding</span><strong>{{ fmt_rs($summary->due, 2) }}</strong></div>
         @foreach (['accounts' => 'Total accounts', 'outstanding' => 'Outstanding', 'advance' => 'In advance', 'settled' => 'Settled'] as $key => $label)
-            <a class="flex" href="{{ route('ledger.index', $month + ['balance' => $key === 'accounts' ? null : $key]) }}">
+            <a class="flex" href="{{ route('ledger.index', $month + ['type' => request('type'), 'balance' => $key === 'accounts' ? null : $key]) }}">
                 <span>{{ $label }}</span><strong>{{ fmt_num($summary->$key) }}</strong>
             </a>
         @endforeach
@@ -24,10 +28,11 @@
     <section class="card book-register" aria-label="Account directory">
         <form method="get" action="{{ route('ledger.index') }}" class="book-filters">
             <input type="hidden" name="period" value="{{ $period->format('Y-m') }}">
+            @if (request('type'))<input type="hidden" name="type" value="{{ request('type') }}">@endif
             <label class="book-search">Find account
                 <input id="ledger-search" class="field" type="search" name="search" maxlength="255" placeholder="Name, code, phone, city" value="{{ request('search') }}">
             </label>
-            <button class="btn book-filter-toggle" type="button" aria-expanded="{{ request()->anyFilled(['balance','type','category','status','sort']) ? 'true' : 'false' }}" aria-controls="book-options">Filters &amp; sort</button>
+            <button class="btn book-filter-toggle" type="button" aria-expanded="{{ request()->anyFilled(['balance','category','status','sort']) ? 'true' : 'false' }}" aria-controls="book-options">Filters &amp; sort</button>
             <div class="book-options" id="book-options">
                 @foreach ($filters as $key => [$label, $all, $choices])
                     <label>{{ $label }}
@@ -54,7 +59,7 @@
                     <input type="hidden" name="direction" value="{{ $direction }}">
                     <a class="btn" aria-label="Sort {{ $direction === 'asc' ? 'descending' : 'ascending' }}" href="{{ request()->fullUrlWithQuery(['direction' => $direction === 'asc' ? 'desc' : 'asc', 'page' => null]) }}">{{ $direction === 'asc' ? '↑' : '↓' }}</a>
                 </div>
-                <a class="btn" href="{{ route('ledger.index', $month) }}">Clear</a>
+                <a class="btn" href="{{ route('ledger.index', $month + ['type' => request('type')]) }}">Clear</a>
             </div>
             <noscript><button class="btn">Apply</button></noscript>
         </form>

@@ -33,7 +33,7 @@
                             @endforeach
                         </optgroup>
                     </select>
-                    @if ($canAddDirect)<a class="text-xs font-bold" href="{{ route('customers.index', $q + ['add' => 'direct']) }}#direct-form">New direct customer</a>@endif
+                    @if ($canAddDirect)<a class="text-xs font-bold" href="{{ route('customers.direct.index', $q + ['add' => 'direct']) }}#direct-form">New direct customer</a>@endif
                 </div>
                 <div class="flex min-w-0 flex-col gap-1.5" data-account-only @if ($isTransfer) hidden @endif>
                     <label for="inv-rep" class="label">Medical rep</label>

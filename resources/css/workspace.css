@@ -328,7 +328,18 @@ html { scrollbar-gutter:stable; }
 .list-search input::-webkit-search-cancel-button { display:none; }
 .list-search input:placeholder-shown + button { visibility:hidden; }
 .list-search button { position:absolute; inset:0 0 0 auto; width:40px; font-size:20px; color:var(--sky-accent-text); }
-.customer-table { table-layout:fixed; min-width:1111px; }
+.register-filter-toggle.btn { display:none; }
+@media(max-width:639px) {
+    .js .register-filter-toggle.btn { display:flex; justify-content:space-between; }
+    .register-filter-toggle[aria-expanded=true] span { transform:rotate(180deg); }
+    .js .register-filter-toggle[aria-expanded=false] + #register-filters,
+    .js .customer-filters:has(.register-filter-toggle[aria-expanded=false]) + #register-status { display:none; }
+}
+.customer-table { table-layout:fixed; min-width:969px; }
+.customer-table :is(th, td) { padding-inline:8px; }
+@media (min-width:640px) {
+    .direct-filters .list-filters form { grid-template-columns:repeat(2,minmax(0,1fr)); }
+}
 .customer-table th { white-space:normal; }
 .customer-table td { overflow-wrap:anywhere; }
 .customer-table td select { max-width:100%; }

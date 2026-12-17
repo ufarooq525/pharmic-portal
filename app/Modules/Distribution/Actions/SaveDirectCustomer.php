@@ -34,6 +34,10 @@ class SaveDirectCustomer extends Action
         }
 
         $saved = $this->transaction(function () use ($data, $repId, $customer, $direct, $key, $opening) {
+            if ($customer) {
+                $customer = Customer::lockForUpdate()->findOrFail($customer->id);
+                PreserveCustomerName::run($customer, $data['name'], $data['area'] ?? null);
+            }
             $attributes = ['code' => $data['code'] ?? null, 'name' => $data['name'], 'area' => $data['area'] ?? null, 'phone' => $data['phone'] ?? null, 'match_key' => $key];
             $month = now()->startOfMonth()->toDateString();
             $saved = $customer

@@ -210,7 +210,7 @@ class DashboardRepository
         // The distributors' customers that still need an MR: one row, opening the list already filtered.
         $needRep = $this->distributorData($period)['needRep'];
         if ($needRep) {
-            $actions[] = ['what' => "{$needRep} distributor ".str('customer')->plural($needRep).' need a medical rep', 'detail' => 'Customers from the '.$month.' files with no MR yet', 'cta' => 'Assign', 'tone' => 'warn', 'url' => route('customers.index', $q + ['status' => 'needs_rep'])];
+            $actions[] = ['what' => "{$needRep} distributor ".str('customer')->plural($needRep).' need a medical rep', 'detail' => 'Customers from the '.$month.' files with no MR yet', 'cta' => 'Assign', 'tone' => 'warn', 'url' => route('customers.distributor.index', $q + ['status' => 'needs_rep', 'distributor' => 0])];
         }
 
         // Medical reps missing set-up (base salary or phone): payroll and WhatsApp payslips need both (M12).
