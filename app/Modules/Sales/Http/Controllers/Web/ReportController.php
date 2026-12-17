@@ -67,6 +67,9 @@ class ReportController
         }
         $rows[] = array_map(fn ($key) => $key === $keys[0] ? ($data['totalsLabel'] ?? 'Total') : ($data['totals'][$key] ?? ''), $keys);
 
+        if ($request->query('format') === 'pdf') {
+            return \App\Support\Http\PdfDocument::table($report->value.'-'.$range->slug(), array_column($data['columns'], 0), $rows, $report->label().' · '.$range->label());
+        }
         if ($report === ReportType::Profit) {
             $columns = array_map(fn ($column) => $column[0], $data['columns']);
             $dates = [$range->from->toDateString(), $range->to->toDateString()];

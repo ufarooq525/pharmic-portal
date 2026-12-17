@@ -13,9 +13,26 @@ use Illuminate\Support\Facades\DB;
 /** Direct sales only. Calculate account balances before narrowing activity to a person. */
 class DirectStatement
 {
+    public function exportRows(array $data): iterable
+    {
+        foreach ($data['activity'] as $line) {
+            $bill = (int)$line->source === 0;
+            $parts = $data[$bill ? 'sales' : 'cash']->get($line->entry_id, collect());
+            $shares = $parts->map(fn ($part) => $data['reps']->get($part->rep_id,'Unassigned').' '.fmt_price($bill ? $part->amount : $part->paisa / 100));
+            $unmatched = $line->entry_type === 'payment' ? round(-$line->amount-$parts->sum('paisa')/100,2) : 0;
+            if ($unmatched > 0) {
+                $shares->push('Unmatched '.fmt_price($unmatched));
+            }
+            yield [$line->name, substr($line->posted,0,10), LedgerRepository::TYPES[$line->entry_type].' '.($line->reference ?: '#'.$line->entry_id),
+                $shares->join(', ') ?: 'Account only', $line->entry_type === 'payment' ? $data['collectors']->get($line->collector_id,'Unknown') : '',
+                $line->amount > 0 ? $line->amount : '', $line->amount < 0 ? -$line->amount : '', abs($line->balance).($line->balance < 0 ? ' Cr' : ' Dr')];
+        }
+    }
+
+
     public function __construct(private readonly AccountDirectory $directory, private readonly AllocationRepository $allocations) {}
 
-    public function page(?array $allowed, StatementRange $range, array $filters, int $perPage): array
+    public function page(?array $allowed, StatementRange $range, array $filters, ?int $perPage): array
     {
         $direct = $this->directory->visibleDirectId($allowed) ?? abort(404);
         $from = $range->from->toDateString();
@@ -60,7 +77,7 @@ class DirectStatement
             $rows->where('entry_type', 'payment')->whereRaw('COALESCE(collector_id,0)=?', [$collector]);
         }
         $activity = $rows->orderByDesc('posted')->orderByDesc('source')->orderByDesc('entry_id')
-            ->paginate($perPage)->withQueryString()->fragment('direct-activity');
+            ->paginate($perPage ?? max(1, (clone $rows)->count()), ['*'], 'page', $perPage === null ? 1 : null)->withQueryString()->fragment('direct-activity');
 
         $bills = $activity->getCollection()->where('source', 0)->pluck('entry_id');
         $payments = $activity->getCollection()->where('source', 1)->pluck('entry_id');

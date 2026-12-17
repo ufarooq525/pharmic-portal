@@ -7,6 +7,7 @@
 <x-layouts.app title="Per-pack preview" description="Compare current incentives with direct and distributor customer sales.">
     <x-page-header title="Per-pack preview" :sub="$period->format('F Y').' · '.($closed ? 'Closed month. ' : '').'Preview only. Payslips stay unchanged.'">
         <a class="btn" href="{{ route('payroll.packs.export', $q) }}" download>All sales CSV</a>
+        <x-pdf-actions :url="route('payroll.packs.export', $q)" />
     </x-page-header>
     <nav class="tabs" aria-label="Pay calculation">
         <a class="tab" href="{{ route('payroll.index', $q) }}">Payroll</a>

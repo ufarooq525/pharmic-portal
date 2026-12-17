@@ -7,7 +7,7 @@
 @php($c = \App\Support\Company::get())
 <header class="letterhead flex flex-wrap items-start justify-between gap-4 border-b-2 border-ink pb-4">
     <div class="flex items-start gap-3.5">
-        <img src="{{ $c->logoUrl() }}" alt="{{ $c->name }} logo" class="h-16 w-auto max-w-[220px] object-contain">
+        <img src="{{ $image ?? $c->logoUrl() }}" alt="{{ $c->name }} logo" class="h-16 w-auto max-w-[220px] object-contain">
         <div class="flex flex-col gap-0.5">
             <span class="text-[20px] font-extrabold leading-tight">{{ $c->name }}</span>
             <span>@if (filled($c->address)){{ $c->address }}@else<span class="placeholder">Company address</span>@endif</span>

@@ -9,13 +9,15 @@ use App\Modules\Sales\Http\Requests\DistributorOpeningRequest;
 use App\Modules\Sales\Http\Requests\SalesOverviewRequest;
 use App\Modules\Sales\Repositories\DistributorStockRepository;
 use App\Modules\Sales\Support\MonthLock;
+use App\Support\Http\PdfDocument;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class DistributorStockController
 {
-    public function index(SalesOverviewRequest $request, DistributorRepository $accounts, DistributorStockRepository $stock): View
+    public function index(SalesOverviewRequest $request, DistributorRepository $accounts, DistributorStockRepository $stock): View|StreamedResponse
     {
         $distributors = $accounts->visible($request->user()->visibleDistributorIds(), ['id', 'name']);
         $distributor = $request->filled('distributor')
@@ -24,8 +26,16 @@ class DistributorStockController
         $period = $request->period();
         $locked = MonthLock::isClosed($period);
 
+        $data = $distributor ? $stock->month($distributor, $period) : [];
+        if ($distributor && $request->query('format') === 'pdf') {
+            return PdfDocument::table('distributor-stock-'.$period->format('Y-m'),
+                ['Product', 'Opening', 'Net deliveries', 'Sold', 'Expected closing', 'Reported closing', 'Difference'],
+                collect($data['rows'])->map(fn ($row) => array_map(fn ($key) => $row[$key] ?? 'Unknown', ['name', 'opening', 'incoming', 'sold', 'closing', 'actual', 'gap'])),
+                $distributor->name.' · Stock in packs including bonus · '.$period->format('F Y'));
+        }
+
         return view('sales::distributor-stock', compact('distributors', 'distributor', 'period', 'locked')
-            + ($distributor ? $stock->month($distributor, $period) : []));
+            + $data);
     }
 
     public function store(DistributorOpeningRequest $request, Distributor $distributor, SaveDistributorOpening $save): RedirectResponse

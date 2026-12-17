@@ -32,6 +32,7 @@
         {"prefetch": [{"where": {"and": [{"href_matches": "/*"}, {"not": {"or": [{"href_matches": "/*/file"}, {"href_matches": "/*/export"}, {"href_matches": "/*/print"}, {"href_matches": "/*/payslip"}, {"href_matches": "/*/template"}, {"href_matches": "/logout"}]}}, {"not": {"selector_matches": "[data-drawer], [download], [target]"}}]}, "eagerness": "moderate"}]}
     </script>
     @vite(['resources/css/app.css', 'resources/js/app.js'])
+    <script src="{{ asset('document-share.js') }}" defer></script>
 </head>
 <body @if (request()->boolean('print')) data-print @endif>
 <div id="page-loader" class="page-loader" role="progressbar" aria-label="Loading" aria-hidden="true"></div>

@@ -6,6 +6,7 @@
 <x-layouts.app title="Distributor stock" description="Compare monthly deliveries and reported sales.">
     <x-page-header title="Distributor stock" :sub="$period->format('F Y').' · Counts include bonus packs. Company inventory and balances stay unchanged.'">
         <a class="btn" href="{{ route('sales.index', ['period' => $month, 'distributor' => $distributor?->id]) }}">Sales overview</a>
+        @if($distributor)<x-pdf-actions :url="route('sales.stock', ['distributor'=>$distributor->id, 'period'=>$month])" />@endif
     </x-page-header>
     @if ($distributor)
         <section class="card flex flex-col gap-4">
