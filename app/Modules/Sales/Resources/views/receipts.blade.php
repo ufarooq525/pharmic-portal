@@ -15,7 +15,8 @@
                             <td><span class="block font-semibold">#{{ $rc->id }}{{ $rc->reference ? ' · '.$rc->reference : '' }}</span><span class="text-[13px] text-muted">{{ collect([$rc->supplier, $rc->original_name, $rc->note])->filter()->join(' · ') ?: 'Entered by hand' }}</span></td>
                             <td>
                                 @forelse ($rc->movements as $movement)
-                                    <span class="block">{{ $movement->product?->name ?? 'Unknown product' }} <span class="text-muted">× {{ fmt_num($movement->units) }}</span></span>
+                                    <span class="block">{{ $movement->product?->name ?? 'Unknown product' }} <span class="text-muted">× {{ fmt_num($movement->units) }}</span>
+                                    @can('stock.receive')<small class="block text-muted">{{ $movement->unit_cost === null ? 'No saved rate' : fmt_rs($movement->unit_cost,2).' per unit' }}</small>@endcan</span>
                                 @empty
                                     {{ $rc->line_count }} {{ Str::plural('product', $rc->line_count) }}
                                     <span class="block text-[13px] text-muted">Product details unavailable</span>
@@ -29,6 +30,25 @@
                             <td>
                                 @if ($rc->isPosted())
                                     <x-chip tone="ok">Posted</x-chip>
+                                    @can('stock.receive')
+                                        @if($rc->supplier_account_id)
+                                            <span class="block text-sm">{{ $suppliers->get($rc->supplier_account_id) }} · Linked</span>
+                                        @elseif($suppliers->isNotEmpty())
+                                            <details class="fold">
+                                                <summary>Link supplier</summary>
+                                                <form method="post" action="{{ route('suppliers.link',$rc) }}" class="grid gap-2">
+                                                    @csrf
+                                                    <label>Confirm the company owed for this receipt
+                                                        <select name="supplier_account_id" class="field" required>
+                                                            <option value="">Select supplier</option>
+                                                            @foreach($suppliers as $id=>$name)<option value="{{ $id }}">{{ $name }}</option>@endforeach
+                                                        </select>
+                                                    </label>
+                                                    <button class="btn">Link receipt once</button>
+                                                </form>
+                                            </details>
+                                        @endif
+                                    @endcan
                                 @else
                                     <x-chip tone="mute">Reverted</x-chip>
                                     <span class="block text-[13px] text-muted">{{ fmt_timestamp($rc->reverted_at) }}</span>

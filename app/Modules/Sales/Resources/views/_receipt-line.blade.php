@@ -10,7 +10,7 @@
     <label class="grid gap-1 text-sm">Units received
         <input name="lines[{{ $i }}][units]" type="number" min="1" step="1" data-required value="{{ $line['units'] ?? '' }}" class="field num">
     </label>
-    <label class="grid gap-1 text-sm">Unit cost (optional)
+    <label class="grid gap-1 text-sm">Purchase rate (Rs)
         <input name="lines[{{ $i }}][unit_cost]" type="number" min="0" step="0.01" value="{{ $line['unit_cost'] ?? '' }}" class="field num">
     </label>
     <button type="button" class="link-btn justify-self-start" data-remove-row>Remove product</button>

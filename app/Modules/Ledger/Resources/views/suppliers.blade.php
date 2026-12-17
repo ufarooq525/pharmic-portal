@@ -1,0 +1,82 @@
+@php
+    $month = ['period'=>$period->format('Y-m')];
+    $csv = $supplier ? route('suppliers.index', [$supplier,'from'=>$from,'to'=>$to,'export'=>1]) : '';
+@endphp
+<x-layouts.app title="Supplier ledger">
+    <x-page-header title="Supplier ledger" sub="Stock received adds to what we owe. Payments reduce it. Brackets show an advance.">
+        <a class="btn" href="{{ route('ledger.index',$month) }}">Customer & distributor accounts</a>
+        @can('stock.receive')
+            <a class="btn" href="{{ route('inventory.index',$month+['supplier_account_id'=>$supplier?->id]) }}#receive" data-drawer="#receive">Receive stock</a>
+        @endcan
+        @if($supplier)
+            <x-print-export :export="$csv" />
+        @endif
+    </x-page-header>
+    @can('stock.receive')
+        <details class="card no-print" @if(!$supplier || old('name')) open @endif>
+            <summary class="font-bold cursor-pointer">Add supplier</summary>
+            <form class="mt-3 flex flex-wrap items-end gap-3" method="post" action="{{ route('suppliers.store',$month) }}">
+                @csrf
+                <label class="grid gap-1">Company name<input class="field" name="name" value="{{ old('name') }}" maxlength="150" required></label>
+                @can('months.openings')
+                    <label class="grid gap-1">Opening amount (Rs)<input class="field num" type="number" min="0" step="0.01" name="opening_balance" value="{{ old('opening_balance') }}"></label>
+                    <label class="grid gap-1">Opening type<select class="field" name="direction"><option value="due">We owe them</option><option value="advance" @selected(old('direction')==='advance')>We paid in advance</option></select></label>
+                    <label class="grid gap-1">Opening date<input class="field" type="date" name="opening_on" max="{{ today()->toDateString() }}" value="{{ old('opening_on') }}"></label>
+                @endcan
+                <button class="btn btn-primary">Add supplier</button>
+            </form>
+        </details>
+    @endcan
+    @if($supplier)
+        <section class="card gap-4">
+            <nav class="tabs no-print" aria-label="Suppliers">
+                @foreach($suppliers as $item)
+                    <a class="tab" @if($supplier->is($item)) aria-current="page" @endif href="{{ route('suppliers.index',[$item,'from'=>$from,'to'=>$to]+$month) }}">{{ $item->name }}</a>
+                @endforeach
+            </nav>
+            <div class="flex flex-wrap items-center justify-between gap-3">
+                <h2 class="card-title">{{ $supplier->name }} · Account statement</h2>
+                <form class="flex flex-wrap items-end gap-2 no-print" method="get" action="{{ route('suppliers.index',$supplier) }}">
+                    <label class="grid gap-1">From<input name="from" type="date" class="field" value="{{ $from }}" required></label>
+                    <label class="grid gap-1">To<input name="to" type="date" class="field" value="{{ $to }}" required></label>
+                    <button class="btn">Apply dates</button>
+                    <a class="btn" href="{{ route('suppliers.index',[$supplier]+$month) }}">Working month</a>
+                </form>
+            </div>
+            <div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
+                <x-kpi label="Opening" :value="'Rs '.$opening" />
+                <x-kpi label="Stock received" :value="'Rs '.$debit" />
+                <x-kpi label="Paid to supplier" :value="'Rs '.$credit" />
+                <x-kpi label="Closing balance" :value="'Rs '.$closing" />
+            </div>
+            @can('ledger.record')
+                <details class="fold no-print" @if(old('amount')) open @endif>
+                    <summary class="font-bold cursor-pointer">Record supplier payment</summary>
+                    <form class="mt-3 flex flex-wrap gap-3 items-end" method="post" action="{{ route('suppliers.pay',$supplier) }}">
+                        @csrf
+                        <x-transaction-date id="supplier-paid" name="paid_on" label="Date paid" :period="$period" />
+                        <label class="grid gap-1">Paid (Rs)<input class="field num" type="number" min="0.01" step="0.01" name="amount" value="{{ old('amount') }}" required></label>
+                        <label class="grid gap-1">Reference<input class="field" name="reference" maxlength="100" value="{{ old('reference') }}"></label>
+                        <button class="btn btn-primary">Save payment</button>
+                    </form>
+                </details>
+            @endcan
+            @if($rows)
+                <div class="table-wrap">
+                    <table class="data" data-cards="2 8 1 3 4 5 6 7 9">
+                        <thead><tr>@foreach($headings as $key=>$heading)<th @class(['r'=>$key>=3 && $key<=7])>{{ $heading }}</th>@endforeach</tr></thead>
+                        <tbody>
+                        @foreach($rows as $row)
+                            <tr>@foreach($row as $key=>$value)<td @class(['r'=>$key>=3 && $key<=7,'font-bold'=>$key===7])>{{ $value }}</td>@endforeach</tr>
+                        @endforeach
+                        </tbody>
+                    </table>
+                </div>
+            @else
+                <p class="text-muted">No linked deliveries or payments for these dates. Check Stock received for unlinked receipts.</p>
+            @endif
+        </section>
+    @else
+        <p class="card">No supplier accounts yet. Add the company that supplies your stock to start its statement.</p>
+    @endif
+</x-layouts.app>
