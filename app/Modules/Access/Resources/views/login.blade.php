@@ -7,7 +7,7 @@
     <meta name="description" content="Sign in to the {{ config('pharmic.brand') }} distribution portal.">
     <meta name="robots" content="noindex, nofollow, noarchive">
     <meta name="color-scheme" content="light dark">
-    <link rel="icon" href="{{ asset('favicon.svg') }}" type="image/svg+xml">
+    @include('partials.icons')
     <script>
         (function () {
             var t = null;

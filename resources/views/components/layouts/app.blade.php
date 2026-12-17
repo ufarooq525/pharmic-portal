@@ -13,7 +13,7 @@
     <meta name="theme-color" content="#10243e" media="(prefers-color-scheme: dark)">
     <meta name="portal-user" content="{{ auth()->id() }}">
     <meta name="csrf-token" content="{{ csrf_token() }}">
-    <link rel="icon" href="{{ asset('favicon.svg') }}" type="image/svg+xml">
+    @include('partials.icons')
     <script>
         {{-- Set the theme before first paint so dark mode never flashes white. --}}
         (function () {
