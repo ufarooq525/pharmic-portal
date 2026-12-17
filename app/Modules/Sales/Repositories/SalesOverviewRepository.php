@@ -11,7 +11,7 @@ use Illuminate\Support\Facades\DB;
 /**
  * Every sale of a month in one place, at trade price:
  *  - distributors: what we invoiced each distributor, next to what that distributor reports selling
- *    on to its customers (their customer-wise file). The difference is roughly what is still with them;
+ *    on to its customers (their customer-wise file). This is a monthly comparison only;
  *  - direct: what we invoiced our own direct customers.
  * Invoices less return invoices and credit notes; transfers out are not sales.
  */
@@ -82,7 +82,7 @@ class SalesOverviewRepository
             'distributor' => ['Distributor', 'text'], 'city' => ['City', 'text'],
             'invoiced_units' => ['We invoiced (units)', 'num'], 'invoiced_value' => ['We invoiced (Rs TP)', 'money'],
             'sold_units' => ['They sold on (units)', 'num'], 'sold_value' => ['They sold on (Rs TP)', 'money'],
-            'customers' => ['Their customers', 'num'], 'difference' => ['Difference (units)', 'diff'],
+            'customers' => ['Their customers', 'num'], 'difference' => ['Monthly difference (units)', 'diff'],
         ], $rows);
     }
 

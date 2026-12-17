@@ -2,6 +2,7 @@
 
 use App\Modules\Sales\Enums\ReportType;
 use App\Modules\Sales\Http\Controllers\Web\DashboardPageController;
+use App\Modules\Sales\Http\Controllers\Web\DistributorStockController;
 use App\Modules\Sales\Http\Controllers\Web\InventoryController;
 use App\Modules\Sales\Http\Controllers\Web\MonthLockController;
 use App\Modules\Sales\Http\Controllers\Web\ReportController;
@@ -25,6 +26,10 @@ Route::middleware('auth')->group(function () {
         Route::get('sales-overview', [SalesOverviewController::class, 'index'])->name('workspace.sales');
         Route::get('month-end', DashboardPageController::class)->name('workspace.close');
         Route::get('sales', [SalesOverviewController::class, 'index'])->name('sales.index');
+        Route::middleware('permission:imports.view')->group(function () {
+            Route::get('sales/distributor-stock', [DistributorStockController::class, 'index'])->name('sales.stock');
+            Route::post('sales/distributor-stock/{distributor}', [DistributorStockController::class, 'store'])->middleware('permission:imports.upload')->name('sales.stock.save');
+        });
         Route::get('sales/export', [SalesOverviewController::class, 'export'])->name('sales.export');
         // Customer-wise sales now live on Distributor customers (one home for that list); old addresses go there.
         Route::get('customer-wise', fn (Request $r) => redirect()->to('/customers'.($r->getQueryString() ? '?'.$r->getQueryString() : ''), 301))->name('customer-wise.index');

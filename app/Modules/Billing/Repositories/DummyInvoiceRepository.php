@@ -31,6 +31,7 @@ class DummyInvoiceRepository
         $items = $this->invoices->price($input, $date, InvoiceKind::Invoice, $discount, dummy: true);
         $lines = array_map(fn ($item) => Arr::only($item, [
             'product_id', 'product_name', 'units', 'bonus', 'bonus_price', 'rate', 'retail_price',
+            'batch_number', 'expiry_date',
             'discount_amount', 'value', 'sales_tax_rate', 'sales_tax', 'withholding_tax_rate', 'withholding_tax', 'total',
         ]), $items);
 

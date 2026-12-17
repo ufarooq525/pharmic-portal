@@ -40,7 +40,7 @@ class CancelInvoice extends Action
                 'customer_id' => $invoice->customer_id,
                 'bill_to_snapshot' => $invoice->billTo(),
                 'discount_percent' => $invoice->discount_percent,
-                'print_snapshot' => $invoice->print_snapshot,
+                'print_snapshot' => $invoice->print_snapshot === null ? null : array_diff_key($invoice->print_snapshot, ['balance_at_issue' => true]),
                 'medical_rep_id' => $invoice->medical_rep_id,   // takes the incentive back from the same rep
                 'period' => $invoice->period,
                 'issued_on' => $correction ? $invoice->issued_on->toDateString() : now()->toDateString(),
@@ -50,7 +50,7 @@ class CancelInvoice extends Action
                 'issued_at' => now(),
                 'cancel_reason' => $reason,
             ]);
-            $note->lines()->createMany($invoice->loadMissing('lines')->lines->map(fn ($l) => ['incentive' => -1 * (float) $l->incentive] + $this->negate(
+            $note->lines()->createMany($invoice->loadMissing('lines')->lines->map(fn ($l) => $l->only(['batch_number', 'expiry_date']) + ['incentive' => -1 * (float) $l->incentive] + $this->negate(
                 $l->only(['discount_amount', 'credited_rep_id', 'rep_source', 'retail_price', 'pack_incentive', 'product_id', 'product_name', 'units', 'bonus', 'rate', 'value', 'sales_tax_rate', 'sales_tax', 'withholding_tax_rate', 'withholding_tax', 'total', 'exfp_price', 'cost_price', 'incentive_rate', 'bonus_price']),
             ))->all());
 

@@ -8,6 +8,8 @@ use App\Modules\Billing\Enums\InvoiceStatus;
 use App\Modules\Billing\Models\Invoice;
 use App\Modules\Billing\Repositories\InvoiceRepository;
 use App\Modules\Distribution\Repositories\ProductRepRepository;
+use App\Modules\Ledger\Repositories\AllocationRepository;
+use App\Modules\Ledger\Repositories\LedgerRepository;
 use App\Modules\Ledger\Support\Account;
 use App\Modules\Sales\Enums\StockMovementType;
 use App\Modules\Sales\Models\SaleLine;
@@ -30,7 +32,12 @@ use DomainException;
  */
 class IssueInvoice extends Action
 {
-    public function __construct(private readonly InvoiceRepository $invoices, private readonly ProductRepRepository $assignments) {}
+    public function __construct(
+        private readonly InvoiceRepository $invoices,
+        private readonly ProductRepRepository $assignments,
+        private readonly AllocationRepository $allocations,
+        private readonly LedgerRepository $ledger,
+    ) {}
 
     /**
      * Omit medical_rep_id to use the direct customer's rep. Explicit null means no rep.
@@ -53,13 +60,19 @@ class IssueInvoice extends Action
         $period = $date->startOfMonth();
 
         $invoice = $this->transaction(function () use ($account, $date, $period, $kind, $priced, $user, $details, $repId) {
-            $invoice = $this->invoices->create($this->invoices->totals($priced) + [
+            $this->allocations->lockAccount($account);
+            $totals = $this->invoices->totals($priced);
+            $snapshot = InvoicePrintDetails::snapshot($account, (bool) ($details['warranty'] ?? false));
+            // The account as it stood at issue, including earlier receipts. No cash is posted by this action.
+            $previous = $this->ledger->currentBalance($account);
+            $snapshot['balance_at_issue'] = ['previous' => $previous, 'closing' => round($previous + $totals['total'], 2)];
+            $invoice = $this->invoices->create($totals + [
                 'number' => $this->invoices->nextNumber($kind, $period),
                 'kind' => $kind,
                 'distributor_id' => $account->distributor->id,
                 'customer_id' => $account->customer?->id,
                 'discount_percent' => $details['discount_percent'] ?? 0,
-                'print_snapshot' => InvoicePrintDetails::snapshot($account, (bool) ($details['warranty'] ?? false)),
+                'print_snapshot' => $snapshot,
                 'replaces_id' => $details['replaces_id'] ?? null,
                 'bill_to_snapshot' => $account->customer?->billingLabel() ?? $account->distributor->name.', '.$account->distributor->city,
                 'medical_rep_id' => $repId,

@@ -77,6 +77,9 @@
                 @foreach ($printedLines as $line)
                     <tr>
                         <td class="item"><b>{{ $loop->iteration }}. {{ $line->product_name }}</b>
+                            @if (filled($line->batch_number ?? null))<small>Batch {{ $line->batch_number }}</small>@endif
+                            @if (!empty($line->expiry_date))<small>Expiry {{ \Carbon\CarbonImmutable::parse($line->expiry_date)->format('d-m-Y') }}</small>@endif
+                            @if (isset($line->retail_price) && !$isTransfer)<small>Retail {{ fmt_rs($line->retail_price, 2) }}</small>@endif
                             @if (! $line->units && $line->bonus)<small>Bonus item</small>@endif
                             @if (! $dummy && $line->rep_source && $invoice->customer)<small>{{ $line->creditedRep?->name ?? 'No medical rep' }}</small>@endif
                         </td>
@@ -115,6 +118,19 @@
                 @endunless
                 <p class="grand">Total <span>{{ fmt_rs($invoice->total, 2) }}</span></p>
                 <b>{{ amount_in_words($invoice->total) }}</b>
+                @can('ledger.view')
+                    @if (!$dummy && !$isTransfer && !$invoice->isCreditNote() && isset($seller['balance_at_issue']))
+                        <div class="issue-balance">
+                            <p class="label">Account at issue</p>
+                            @foreach (['previous' => 'Previous balance', 'closing' => 'Net balance'] as $key => $label)
+                                @php
+                                    $balance = $seller['balance_at_issue'][$key];
+                                @endphp
+                                <p>{{ $label }} <span>{{ fmt_rs(abs($balance), 2) }}{{ $balance < 0 ? ' in advance' : '' }}</span></p>
+                            @endforeach
+                        </div>
+                    @endif
+                @endcan
             </div>
         </section>
         <footer>

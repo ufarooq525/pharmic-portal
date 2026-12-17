@@ -2,7 +2,7 @@
 @php
     $q = request()->except(['view', 'page']);
     $notes = [
-        'distributors' => 'What you invoiced each distributor (less returns and credit notes), next to what that distributor reports selling on in its customer-wise file. Difference = we invoiced minus they sold on: roughly what is still with the distributor; a minus (in red) means they report selling more than you invoiced. "No file" means their file for the month is not confirmed yet.',
+        'distributors' => 'Monthly difference compares invoiced units after returns and credit notes with units reported sold. It excludes opening stock and bonus packs. A negative number can mean the distributor sold earlier stock.',
         'direct' => 'Your own direct customers, from the invoices you issued them, less returns and credit notes. The medical rep is the one chosen on the invoice.',
     ];
 @endphp
@@ -22,6 +22,9 @@
         @foreach ($views as $key => $label)
             <a href="{{ route('sales.index', ['view' => $key] + ($key === 'direct' ? \Illuminate\Support\Arr::except($q, 'distributor') : $q)) }}" class="tab" @if ($view === $key) aria-current="page" @endif>{{ $label }}</a>
         @endforeach
+        @can('imports.view')
+            <a class="tab" href="{{ route('sales.stock', ['period' => $period->format('Y-m'), 'distributor' => $filters['distributor'] ?: null]) }}">Distributor stock</a>
+        @endcan
     </nav>
 
     <section class="card flex flex-col gap-4" aria-labelledby="ov-h">
@@ -30,9 +33,8 @@
             <x-filter-bar :filters="$filters" :keep="['period' => $period->format('Y-m'), 'view' => $view]" :options="array_filter(['distributor' => $view === 'direct' ? null : ['Distributor', $distributors], 'product' => ['Product', $products], 'rep' => ['Medical rep', $reps]])" />
         </div>
 
-        @include('sales::_report-table', ['empty' => 'No sales match these filters for '.$period->format('F Y').'.'])
-
         <p class="text-[13px] text-muted">{{ $notes[$view] }}</p>
+        @include('sales::_report-table', ['empty' => 'No sales match these filters for '.$period->format('F Y').'.'])
     </section>
     @include('sales::_overview', $analytics)
 </x-layouts.app>

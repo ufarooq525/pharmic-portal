@@ -48,6 +48,8 @@ class IssueInvoiceRequest extends FormRequest
             'note' => ['nullable', 'string', 'max:255'],
             'lines' => ['required', 'array', 'min:1', 'max:100'],
             'lines.*.product_id' => ['required', 'integer', 'exists:products,id'],
+            'lines.*.batch_number' => ['nullable', 'string', 'max:50'],
+            'lines.*.expiry_date' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:1000-01-01'],
             'lines.*.units' => ['numeric', 'min:0', 'max:1000000'],
             'lines.*.bonus' => ['nullable', 'numeric', 'min:0', 'max:1000000'],
             'lines.*.trade_price' => ['prohibited'],
@@ -64,6 +66,8 @@ class IssueInvoiceRequest extends FormRequest
             'issued_on.before_or_equal' => 'The invoice date can’t be in the future.',
             // Line messages in plain words, numbered like the form (:position is the line number).
             'lines.*.product_id.exists' => 'Line :position: choose a product from the list.',
+            'lines.*.batch_number.*' => 'Line :position: enter up to 50 characters for the batch.',
+            'lines.*.expiry_date.*' => 'Line :position: enter a valid expiry date.',
             'lines.*.units.numeric' => 'Line :position: units must be a number.',
             'lines.*.units.min' => 'Line :position: units can’t be below 0.',
             'lines.*.units.max' => 'Line :position: that is too many units.',
@@ -140,6 +144,7 @@ class IssueInvoiceRequest extends FormRequest
     {
         return array_map(fn ($l) => [
             'product_id' => (int) $l['product_id'], 'units' => (float) $l['units'],
+            'batch_number' => $l['batch_number'] ?? null, 'expiry_date' => $l['expiry_date'] ?? null,
             'bonus' => isset($l['bonus']) && $l['bonus'] !== '' ? (float) $l['bonus'] : null,
             'bonus_price' => isset($l['bonus_price']) && $l['bonus_price'] !== '' ? (float) $l['bonus_price'] : 0.0,
         ], array_values($this->validated('lines')));
