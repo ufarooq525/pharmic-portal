@@ -15,7 +15,7 @@ use Illuminate\Support\Facades\Cookie;
  */
 class ReportRequest extends FormRequest
 {
-    private const CHOICES = ['range', 'from', 'to', 'account', 'product', 'rep'];
+    private const CHOICES = ['range', 'from', 'to', 'account', 'product', 'rep', 'channel', 'group'];
 
     private const COOKIE = 'report_choices';
 
@@ -48,11 +48,13 @@ class ReportRequest extends FormRequest
             'account' => ['nullable', 'regex:/^[dc]:\d+$/'],
             'distributor' => ['nullable', 'integer'],
             'product' => ['nullable', 'integer'],
+            'channel' => ['nullable', 'in:direct,distributor'],
+            'group' => ['nullable', 'in:product,account,month,items'],
             'rep' => ['nullable', 'integer'],
         ];
     }
 
-    /** @return array{account: ?string, product: ?int, rep: ?int, scope: ?list<int>} */
+    /** @return array{account: ?string, product: ?int, rep: ?int, scope: ?list<int>, channel: ?string, group: string} */
     public function filters(): array
     {
         // Older links say ?distributor=12: the same as the distributor's account.
@@ -63,6 +65,8 @@ class ReportRequest extends FormRequest
             'product' => $this->integer('product') ?: null,
             'rep' => $this->integer('rep') ?: null,
             'scope' => $this->visibleDistributorIds(),
+            'channel' => $this->validated('channel'),
+            'group' => $this->validated('group') ?: 'product',
         ];
     }
 

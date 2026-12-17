@@ -38,7 +38,7 @@ class ReportRepository
         COALESCE(SUM(il.units), 0) AS units, COALESCE(SUM(il.bonus), 0) AS bonus, COALESCE(SUM(il.value), 0) AS value_tp,
         COALESCE(SUM(il.sales_tax), 0) AS sales_tax, COALESCE(SUM(il.withholding_tax), 0) AS withholding_tax, COALESCE(SUM(il.total), 0) AS gross';
 
-    public function __construct(private readonly InvoiceLineRepository $invoiceLines) {}
+    public function __construct(private readonly InvoiceLineRepository $invoiceLines, private readonly ProfitRepository $profit) {}
 
     /**
      * @param  CarbonImmutable|ReportRange  $when  a month, or any range
@@ -55,6 +55,7 @@ class ReportRepository
 
         return match ($type) {
             ReportType::Summary => $this->summary($lines(), $range, $filters),
+            ReportType::Profit => $this->profit->build($lines(), $filters),
             ReportType::Sales => $this->sales($lines()),
             ReportType::Accounts => $this->accounts($lines()),
             ReportType::Incentive => $this->incentive($range, $filters),
@@ -88,6 +89,7 @@ class ReportRepository
             'value_tp' => ['Sales at trade price', 'money'], 'sales_tax' => ['Sales tax', 'money'], 'withholding_tax' => ['WHT', 'money'], 'gross' => ['Invoiced incl. taxes', 'money'],
         ], $rows, ['docs' => fn () => null]);
         $table['totalsLabel'] = 'Net';
+        $table['channels'] = $this->profit->channels(clone $lines);
 
         // Money in during the same dates: payments and claims of the chosen customer (not split by product or rep).
         $paid = empty($filters['product']) && empty($filters['rep']) ? (float) Payment::query()

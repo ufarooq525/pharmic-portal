@@ -4,6 +4,7 @@
 @import '@fontsource/roboto-mono/500.css';
 @import 'tailwindcss';
 @import './workspace.css';
+@import './profit.css';
 
 @source '../views';
 @source '../../app/Modules';

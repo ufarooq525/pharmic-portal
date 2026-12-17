@@ -11,6 +11,7 @@ enum ReportType: string
     use HasOptions;
 
     case Summary = 'summary';
+    case Profit = 'profit';
     case Sales = 'sales';
     case Accounts = 'accounts';
     case Incentive = 'incentive';
@@ -26,6 +27,7 @@ enum ReportType: string
     {
         return match ($this) {
             self::Summary => 'Sales summary',
+            self::Profit => 'Sales and gross profit',
             self::Sales => 'Sales by product',
             self::Accounts => 'Sales by customer',
             self::Incentive => 'Sales and incentive by medical rep',
@@ -43,7 +45,7 @@ enum ReportType: string
     public function tab(): string
     {
         return match ($this) {
-            self::Summary => 'Summary', self::Sales => 'By product', self::Accounts => 'By customer', self::Incentive => 'By medical rep',
+            self::Summary => 'Summary', self::Profit => 'Profit', self::Sales => 'By product', self::Accounts => 'By customer', self::Incentive => 'By medical rep',
             self::Months => 'By month', self::Invoices => 'Invoice list', self::Bonus => 'Bonus', self::Taxes => 'Sales tax & WHT',
             self::Aging => 'Money owed by age', self::Stock => 'Stock movement', self::Customers => 'Customer-wise',
         };
@@ -53,7 +55,7 @@ enum ReportType: string
     public static function groups(): array
     {
         return [
-            'Sales' => [self::Summary, self::Sales, self::Accounts, self::Incentive, self::Months, self::Invoices],
+            'Sales' => [self::Summary, self::Profit, self::Sales, self::Accounts, self::Incentive, self::Months, self::Invoices],
             'More' => [self::Bonus, self::Taxes, self::Aging, self::Stock],
         ];
     }
@@ -72,6 +74,7 @@ enum ReportType: string
     public function uses(): array
     {
         return match ($this) {
+            self::Profit => ['account', 'product', 'rep', 'channel', 'group'],
             self::Aging => ['account'],
             self::Stock => ['product'],
             self::Customers => ['account', 'product', 'rep'],

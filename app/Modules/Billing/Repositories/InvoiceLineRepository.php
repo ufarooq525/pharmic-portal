@@ -49,9 +49,11 @@ class InvoiceLineRepository
     {
         return DB::table('invoice_lines as il')
             ->join('invoices as i', 'i.id', '=', 'il.invoice_id')
-            ->whereRaw('COALESCE(i.issued_on, i.period) BETWEEN ? AND ?', [$from->toDateString(), $to->toDateString()])
+            ->whereRaw('COALESCE(i.issued_on, i.period) >= ? AND COALESCE(i.issued_on, i.period) < ?', [$from->toDateString(), $to->addDay()->toDateString()])
+            // Stock-only credit notes, like the transfers they cancel, have no billing account.
+            ->whereNotNull('i.distributor_id')
             ->where('i.kind', '!=', InvoiceKind::TransferOut->value)
-            ->when($filters['scope'] ?? null, fn ($q, $ids) => $q->whereIn('i.distributor_id', $ids))
+            ->when(isset($filters['scope']), fn ($q) => $q->whereIn('i.distributor_id', $filters['scope']))
             ->when($filters['account'] ?? null, fn ($q, $key) => self::forAccount($q, $key))
             ->when($filters['product'] ?? null, fn ($q, $id) => $q->where('il.product_id', $id))
             ->when($filters['rep'] ?? null, fn ($q, $id) => $q->whereRaw(self::REP.' = ?', [$id]));
