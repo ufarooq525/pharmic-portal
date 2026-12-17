@@ -42,6 +42,7 @@ class IssueInvoiceRequest extends FormRequest
             'medical_rep' => ['nullable', 'regex:/^(auto|none|\d+)$/'],
             'corrects' => ['nullable', 'integer', 'min:1'],
             'correction_reason' => [Rule::requiredIf($this->filled('corrects') && ! $this->previewing()), 'nullable', 'string', 'max:255'],
+            'discount_percent' => ['nullable', 'numeric', 'decimal:0,2', 'between:0,100'],
             'warranty' => ['nullable', 'boolean'],
             'reference' => ['nullable', 'string', 'max:100'],
             'note' => ['nullable', 'string', 'max:255'],
@@ -112,13 +113,13 @@ class IssueInvoiceRequest extends FormRequest
      * Reference, note and the medical rep. The rep is left out when not given (a direct customer then
      * gets their own rep); "none" means the invoice earns no one incentive.
      *
-     * @return array{reference: ?string, note: ?string, medical_rep_id?: ?int}
+     * @return array{discount_percent: float, warranty: bool, reference: ?string, note: ?string, medical_rep_id?: ?int}
      */
     public function details(): array
     {
         $rep = $this->validated('medical_rep');
 
-        return ['warranty' => $this->boolean('warranty'), 'reference' => $this->validated('reference'), 'note' => $this->validated('note')]
+        return ['discount_percent' => (float) $this->validated('discount_percent'), 'warranty' => $this->boolean('warranty'), 'reference' => $this->validated('reference'), 'note' => $this->validated('note')]
             + (filled($rep) && $rep !== 'auto' ? ['medical_rep_id' => $rep === 'none' ? null : (int) $rep] : []);
     }
 

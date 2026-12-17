@@ -8,7 +8,8 @@
     $format = fn ($value, $kind) => match (true) {
         $value === null || $value === '' => '',
         $kind === 'diff' => ($value > 0 ? '+' : ($value < 0 ? '−' : '')).fmt_num(abs($value)),
-        in_array($kind, ['money', 'num'], true) => fmt_num($value),
+        $kind === 'money' => fmt_price($value),
+        $kind === 'num' => fmt_num($value),
         $kind === 'pct' => fmt_pct($value),
         default => $value,
     };

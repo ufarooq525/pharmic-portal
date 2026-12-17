@@ -107,6 +107,7 @@ class InvoiceController
     private function quote(IssueInvoiceRequest|TransferOutRequest $request): array
     {
         $history = [];
+        $discountPercent = 0;
         $original = null;
         if ($request instanceof TransferOutRequest) {
             $date = $request->transferDate();
@@ -116,7 +117,9 @@ class InvoiceController
         } else {
             $date = $request->invoiceDate();
             $kind = $request->kind();
-            $lines = $this->invoices->price($request->lines(), $date, $kind);
+            $details = $request->details();
+            $discountPercent = $details['discount_percent'];
+            $lines = $this->invoices->price($request->lines(), $date, $kind, $discountPercent);
             $account = $request->account();
             $to = $account->name();
             if ($id = $request->integer('corrects')) {
@@ -126,7 +129,7 @@ class InvoiceController
                 }
             }
             $history = $this->invoices->previousSales($account, $date, array_column($lines, 'product_id'), $original?->id);
-            [, $lines] = $this->assignments->invoice($account, $date, $lines, $request->details());
+            [, $lines] = $this->assignments->invoice($account, $date, $lines, $details);
             $names = $this->assignments->names($lines);
             foreach ($lines as $key => $line) {
                 $lines[$key]['rep_name'] = $names[$line['credited_rep_id']] ?? 'No medical rep';
@@ -135,6 +138,7 @@ class InvoiceController
 
         return [
             'original' => $original?->only(['number', 'total']),
+            'discount_percent' => $discountPercent,
             'history' => $history,
             'lines' => $lines,
             'totals' => $this->invoices->totals($lines),
@@ -164,7 +168,7 @@ class InvoiceController
 
         return redirect()->route('invoices.index', ['period' => $invoice->period->format('Y-m'), 'kind' => $invoice->kind->value])
             ->with('issued_invoice', $invoice->id)
-            ->with('status', "{$invoice->kind->label()} {$invoice->number} is issued to {$account->name()}: ".fmt_rs($invoice->total).'. Stock and the ledger are updated.');
+            ->with('status', "{$invoice->kind->label()} {$invoice->number} is issued to {$account->name()}: ".fmt_rs($invoice->total, 2).'. Stock and the ledger are updated.');
     }
 
     /** A transfer out: "Check figures" prices it without saving; "Issue" saves it and takes the stock out. */
@@ -182,7 +186,7 @@ class InvoiceController
 
         return redirect()->route('invoices.index', ['period' => $invoice->period->format('Y-m'), 'kind' => $invoice->kind->value])
             ->with('issued_invoice', $invoice->id)
-            ->with('status', "Transfer out {$invoice->number} is issued: ".fmt_num($invoice->units).' units ('.fmt_rs($invoice->total).') left stock. No ledger was charged.');
+            ->with('status', "Transfer out {$invoice->number} is issued: ".fmt_num($invoice->units).' units ('.fmt_rs($invoice->total, 2).') left stock. No ledger was charged.');
     }
 
     public function cancel(CancelInvoiceRequest $request, Invoice $invoice, CancelInvoice $cancel): RedirectResponse

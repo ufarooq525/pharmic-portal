@@ -81,7 +81,7 @@
         @if (! empty($kpis))
             <div class="grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-3.5">
                 @foreach ($kpis as $label => [$value, $kpiNote])
-                    <x-kpi :label="$label" :value="$value === null ? '–' : fmt_rs($value)" :note="$kpiNote" />
+                    <x-kpi :label="$label" :value="$value === null ? '–' : fmt_rs($value, 2)" :note="$kpiNote" />
                 @endforeach
             </div>
         @endif

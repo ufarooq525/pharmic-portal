@@ -13,7 +13,11 @@
         <small>{{ $preview['date'] }} · {{ fmt_num(abs($amounts['units'])) }} {{ $transfer ? 'units transferred' : 'paid + '.fmt_num(abs($amounts['bonus'])).' '.(collect($preview['lines'])->contains(fn ($line) => $line['bonus_price'] > 0) ? 'bonus' : 'free') }}</small>
     </div>
     <dl class="bill-prices">
-        <div><dt>Products</dt><dd>{{ fmt_rs($amounts['value'], 2) }}</dd></div>
+        @if ($preview['discount_percent'] ?? 0)
+            @include('billing::_discount', ['percent' => $preview['discount_percent'], 'discount' => $amounts['discount_amount'], 'value' => $amounts['value']])
+        @else
+            <div><dt>Products</dt><dd>{{ fmt_rs($amounts['value'], 2) }}</dd></div>
+        @endif
         <div><dt>Sales tax</dt><dd>{{ fmt_rs($amounts['sales_tax'], 2) }}</dd></div>
         <div><dt>Withholding tax</dt><dd>{{ fmt_rs($amounts['withholding_tax'], 2) }}</dd></div>
         <div><dt>Total</dt><dd>{{ fmt_rs($amounts['total'], 2) }}</dd></div>

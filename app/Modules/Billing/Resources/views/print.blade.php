@@ -60,6 +60,7 @@
                     <th scope="col" class="item">Product</th>
                     <th scope="col">TP</th><th scope="col">Units</th><th scope="col">Bonus</th>
                     <th scope="col">Gross</th>
+                    @if ($invoice->discount_percent)<th scope="col">Discount<small>{{ fmt_pct($invoice->discount_percent, 2) }}</small></th>@endif
                     @unless ($isTransfer)
                         <th scope="col">Sales tax</th><th scope="col">WHT</th>
                     @endunless
@@ -78,7 +79,8 @@
                         <td data-title="Bonus">{{ fmt_num($line->bonus) }}
                             @if ($line->bonus && $line->bonus_price)<small>@ {{ fmt_price($line->bonus_price) }}</small>@endif
                         </td>
-                        <td data-title="Gross">{{ fmt_num($line->value, 2) }}</td>
+                        <td data-title="Gross">{{ fmt_price($line->value + $line->discount_amount) }}</td>
+                        @if ($invoice->discount_percent)<td data-title="Discount">{{ fmt_price($line->discount_amount) }}</td>@endif
                         @unless ($isTransfer)
                             <td data-title="Sales tax">{{ fmt_num($line->sales_tax, 2) }}<small>{{ fmt_pct($line->sales_tax_rate, 2) }}</small></td>
                             <td data-title="WHT">{{ fmt_num($line->withholding_tax, 2) }}<small>{{ fmt_pct($line->withholding_tax_rate, 2) }}</small></td>
@@ -97,6 +99,10 @@
             </div>
             <div class="amounts">
                 @unless ($isTransfer)
+                    @if ($invoice->discount_percent)
+                        <p>Gross amount <span>{{ fmt_rs($invoice->value + $invoice->discount_amount, 2) }}</span></p>
+                        <p>TP discount ({{ fmt_pct($invoice->discount_percent, 2) }}) <span>{{ fmt_rs(-$invoice->discount_amount, 2) }}</span></p>
+                    @endif
                     <p>Product value <span>{{ fmt_rs($invoice->value, 2) }}</span></p>
                     <p>Sales tax <span>{{ fmt_rs($invoice->sales_tax, 2) }}</span></p>
                     <p>Withholding tax <span>{{ fmt_rs($invoice->withholding_tax, 2) }}</span></p>

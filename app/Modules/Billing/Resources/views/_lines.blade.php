@@ -3,7 +3,7 @@
     <table class="data">
         <thead>
         <tr>
-            <th scope="col">Product</th><th scope="col" class="r">Units</th><th scope="col" class="r">Bonus</th><th scope="col" class="r">Rate Rs</th><th scope="col" class="r">Value Rs</th>
+            <th scope="col">Product</th><th scope="col" class="r">Units</th><th scope="col" class="r">Bonus</th><th scope="col" class="r">Rate Rs</th><th scope="col" class="r">Net Rs</th>
             <th scope="col" class="r">ST %</th><th scope="col" class="r">Sales tax</th><th scope="col" class="r">WHT %</th><th scope="col" class="r">WHT</th><th scope="col" class="r">Total Rs</th>
         </tr>
         </thead>
@@ -17,7 +17,8 @@
                 <td class="r">{{ fmt_num($l['bonus']) }}@if ((float) ($l['bonus_price'] ?? 0) > 0 && (float) $l['bonus'] != 0)<span class="block text-[13px] text-muted">@ {{ fmt_price($l['bonus_price']) }}</span>@endif</td>
                 {{-- A bonus item on its own is charged at its bonus price, not the trade price. --}}
                 <td class="r">@if ((float) $l['units'] == 0 && (float) $l['bonus'] != 0){{ (float) ($l['bonus_price'] ?? 0) > 0 ? fmt_price($l['bonus_price']) : 'Free' }}@else{{ fmt_price($l['rate']) }}@endif</td>
-                <td class="r">{{ fmt_num($l['value'], $precision ?? 0) }}</td>
+                <td class="r">{{ fmt_price($l['value']) }}
+                    @if ($l['discount_amount'] ?? 0)<small class="block text-muted">Discount {{ fmt_rs($l['discount_amount'], 2) }}</small>@endif</td>
                 <td class="r">{{ fmt_pct($l['sales_tax_rate']) }}</td>
                 <td class="r">{{ fmt_num($l['sales_tax'], $precision ?? 0) }}</td>
                 <td class="r">{{ fmt_pct($l['withholding_tax_rate']) }}</td>

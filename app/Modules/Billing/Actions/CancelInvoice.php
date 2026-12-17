@@ -17,7 +17,7 @@ use DomainException;
 /** Cancels an issued invoice and issues a credit note that reverses every line. Returns the credit note. */
 class CancelInvoice extends Action
 {
-    private const AMOUNTS = ['units', 'bonus', 'value', 'sales_tax', 'withholding_tax', 'total'];
+    private const AMOUNTS = ['discount_amount', 'units', 'bonus', 'value', 'sales_tax', 'withholding_tax', 'total'];
 
     public function __construct(private readonly InvoiceRepository $invoices) {}
 
@@ -39,6 +39,7 @@ class CancelInvoice extends Action
                 'distributor_id' => $invoice->distributor_id,
                 'customer_id' => $invoice->customer_id,
                 'bill_to_snapshot' => $invoice->billTo(),
+                'discount_percent' => $invoice->discount_percent,
                 'print_snapshot' => $invoice->print_snapshot,
                 'medical_rep_id' => $invoice->medical_rep_id,   // takes the incentive back from the same rep
                 'period' => $invoice->period,
@@ -50,7 +51,7 @@ class CancelInvoice extends Action
                 'cancel_reason' => $reason,
             ]);
             $note->lines()->createMany($invoice->loadMissing('lines')->lines->map(fn ($l) => ['incentive' => -1 * (float) $l->incentive] + $this->negate(
-                $l->only(['credited_rep_id', 'rep_source', 'retail_price', 'pack_incentive', 'product_id', 'product_name', 'units', 'bonus', 'rate', 'value', 'sales_tax_rate', 'sales_tax', 'withholding_tax_rate', 'withholding_tax', 'total', 'exfp_price', 'cost_price', 'incentive_rate', 'bonus_price']),
+                $l->only(['discount_amount', 'credited_rep_id', 'rep_source', 'retail_price', 'pack_incentive', 'product_id', 'product_name', 'units', 'bonus', 'rate', 'value', 'sales_tax_rate', 'sales_tax', 'withholding_tax_rate', 'withholding_tax', 'total', 'exfp_price', 'cost_price', 'incentive_rate', 'bonus_price']),
             ))->all());
 
             // Undo what issuing did: the stock it moved and, for a direct customer, the sales it posted.

@@ -71,13 +71,16 @@ class InvoiceRepository extends Repository
      *
      * @throws DomainException when a product has no rate on that date
      */
-    public function price(array $input, CarbonImmutable $date, InvoiceKind $kind): array
+    public function price(array $input, CarbonImmutable $date, InvoiceKind $kind, float $discountPercent = 0): array
     {
+        if (! is_finite($discountPercent) || $discountPercent < 0 || $discountPercent > 100 || round($discountPercent, 2) !== $discountPercent) {
+            throw new DomainException('Enter a discount from 0 to 100 with up to two decimal places.');
+        }
         $products = Product::with('rates')->findMany(array_column($input, 'product_id'))->keyBy('id');
         $packDefault = app(PackRateRepository::class)->defaultOn($date);
         $sign = $kind === InvoiceKind::ReturnInvoice ? -1 : 1;
 
-        return array_map(function (array $line) use ($products, $date, $sign, $packDefault) {
+        return array_map(function (array $line) use ($products, $date, $sign, $packDefault, $discountPercent) {
             $product = $products[$line['product_id']];
             $rate = $product->rateOn($date)
                 ?? throw new DomainException("No price is set for {$product->name} on {$date->format('j M Y')}. Add a rate starting on or before that date under Inventory → Products & prices.");
@@ -85,7 +88,11 @@ class InvoiceRepository extends Repository
             $bonus = $sign * abs((float) ($line['bonus'] ?? 0));
             // Bonus is free unless a price per bonus unit is entered.
             $bonusPrice = abs((float) ($line['bonus_price'] ?? 0));
-            $value = round($units * $rate->trade_price + $bonus * $bonusPrice, 2);
+            // Apply the discount to signed billed TP only. A return reverses the discount too.
+            $billed = $units * $rate->trade_price;
+            $discount = round($billed * $discountPercent / 100, 2);
+            $gross = round($billed + $bonus * $bonusPrice, 2);
+            $value = round($gross - $discount, 2);
             $st = round($value * $rate->sales_tax_rate / 100, 2);
             $wht = round($value * $rate->withholding_tax_rate / 100, 2);
 
@@ -93,7 +100,7 @@ class InvoiceRepository extends Repository
                 'product_id' => $product->id, 'product_name' => $product->name,
                 'retail_price' => $rate->retail_price, 'pack_incentive' => $rate->pack_incentive ?? $packDefault,
                 'units' => $units, 'bonus' => $bonus, 'bonus_price' => $bonusPrice, 'rate' => (float) $rate->trade_price,
-                'value' => $value, 'sales_tax_rate' => (float) $rate->sales_tax_rate, 'sales_tax' => $st,
+                'discount_amount' => $discount, 'value' => $value, 'sales_tax_rate' => (float) $rate->sales_tax_rate, 'sales_tax' => $st,
                 'withholding_tax_rate' => (float) $rate->withholding_tax_rate, 'withholding_tax' => $wht,
                 'total' => round($value + $st + $wht, 2),
                 'exfp_price' => (float) $rate->exfp_price, 'cost_price' => (float) $rate->cost_price, 'incentive_rate' => (float) $rate->incentive_rate,
@@ -137,7 +144,7 @@ class InvoiceRepository extends Repository
     {
         $sum = fn ($k) => round(array_sum(array_column($lines, $k)), 2);
 
-        return ['units' => $sum('units'), 'bonus' => $sum('bonus'), 'value' => $sum('value'), 'sales_tax' => $sum('sales_tax'), 'withholding_tax' => $sum('withholding_tax'), 'total' => $sum('total')];
+        return ['units' => $sum('units'), 'bonus' => $sum('bonus'), 'discount_amount' => $sum('discount_amount'), 'value' => $sum('value'), 'sales_tax' => $sum('sales_tax'), 'withholding_tax' => $sum('withholding_tax'), 'total' => $sum('total')];
     }
 
     /** Home and the work board always show the five newest documents. */

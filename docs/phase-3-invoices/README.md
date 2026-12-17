@@ -21,6 +21,37 @@ These comparisons use isolated demo data. Open a screenshot to enlarge it. The p
 | 390 px light | ![Before prices 390 px light](before-prices-phone.png) | ![prices 390 px light](after-prices-phone.png) |
 | 390 px dark | ![Before prices 390 px dark](before-prices-night.png) | ![prices 390 px dark](after-prices-night.png) |
 
+## Trade price discount
+
+Enter one optional percentage on the invoice or return. The portal applies it to the billed trade price on each line, leaves any priced bonus intact and calculates sales tax and withholding separately on the resulting amount. A credit note reverses the amounts originally posted. The invoice list report and CSV include the discount.
+
+[Discounted sample invoice](sample-discount.pdf)
+
+### Invoice form
+
+| Screen | Before | After |
+|---|---|---|
+| 1366 px light | ![Invoice form before 1366 px light](discount-before-entry-light.png) | ![Invoice form after 1366 px light](discount-after-entry-light.png) |
+| 1366 px dark | ![Invoice form before 1366 px dark](discount-before-entry-dark.png) | ![Invoice form after 1366 px dark](discount-after-entry-dark.png) |
+| 390 px light | ![Invoice form before 390 px light](discount-before-entry-phone.png) | ![Invoice form after 390 px light](discount-after-entry-phone.png) |
+| 390 px dark | ![Invoice form before 390 px dark](discount-before-entry-night.png) | ![Invoice form after 390 px dark](discount-after-entry-night.png) |
+
+### Phone summary
+
+| Screen | Before | After |
+|---|---|---|
+| 390 px light | ![Phone summary before 390 px light](discount-before-total-phone.png) | ![Phone summary after 390 px light](discount-after-total-phone.png) |
+| 390 px dark | ![Phone summary before 390 px dark](discount-before-total-night.png) | ![Phone summary after 390 px dark](discount-after-total-night.png) |
+
+### Print layout
+
+| Screen | Before | After |
+|---|---|---|
+| 1366 px light | ![Print layout before 1366 px light](discount-before-print-light.png) | ![Print layout after 1366 px light](discount-after-print-light.png) |
+| 1366 px dark | ![Print layout before 1366 px dark](discount-before-print-dark.png) | ![Print layout after 1366 px dark](discount-after-print-dark.png) |
+| 390 px light | ![Print layout before 390 px light](discount-before-print-phone.png) | ![Print layout after 390 px light](discount-after-print-phone.png) |
+| 390 px dark | ![Print layout before 390 px dark](discount-before-print-night.png) | ![Print layout after 390 px dark](discount-after-print-night.png) |
+
 ## Create an invoice
 
 | Screen | Before | After |

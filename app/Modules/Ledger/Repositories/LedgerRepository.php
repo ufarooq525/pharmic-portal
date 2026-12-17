@@ -107,9 +107,10 @@ class LedgerRepository
                 'detail' => implode(' · ', array_filter([
                     $i->creditNoteFor ? 'Cancels '.$i->creditNoteFor->number.($i->cancel_reason ? ': '.$i->cancel_reason : '') : null,
                     $i->kind !== InvoiceKind::CreditNote ? fmt_num(abs($i->units)).' units'.((float) $i->bonus ? ' + '.fmt_num(abs($i->bonus)).' bonus' : '').' ('.$i->lines_count.' '.str('product')->plural($i->lines_count).')' : null,
-                    'Value '.fmt_num(abs($i->value)),
-                    'ST '.fmt_num(abs($i->sales_tax)),
-                    'WHT '.fmt_num(abs($i->withholding_tax)),
+                    $i->discount_amount ? 'TP discount '.fmt_price(abs($i->discount_amount)) : null,
+                    'Value '.fmt_price(abs($i->value)),
+                    'ST '.fmt_price(abs($i->sales_tax)),
+                    'WHT '.fmt_price(abs($i->withholding_tax)),
                     'MR '.$i->repLabel(),
                     $i->reference ? 'Ref '.$i->reference : null,
                 ])),

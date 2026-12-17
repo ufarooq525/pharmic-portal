@@ -48,7 +48,7 @@ class IssueInvoice extends Action
         }
         MonthLock::assertOpen($date, 'its invoices');
 
-        $priced = $this->invoices->price($lines, $date, $kind);
+        $priced = $this->invoices->price($lines, $date, $kind, $details['discount_percent'] ?? 0);
         [$repId, $priced] = $this->assignments->invoice($account, $date, $priced, $details);
         $period = $date->startOfMonth();
 
@@ -58,6 +58,7 @@ class IssueInvoice extends Action
                 'kind' => $kind,
                 'distributor_id' => $account->distributor->id,
                 'customer_id' => $account->customer?->id,
+                'discount_percent' => $details['discount_percent'] ?? 0,
                 'print_snapshot' => InvoicePrintDetails::snapshot($account, (bool) ($details['warranty'] ?? false)),
                 'replaces_id' => $details['replaces_id'] ?? null,
                 'bill_to_snapshot' => $account->customer?->billingLabel() ?? $account->distributor->name.', '.$account->distributor->city,
@@ -118,7 +119,7 @@ class IssueInvoice extends Action
             return $invoice;
         });
 
-        $this->log('Issued '.mb_strtolower($kind->label()), "{$invoice->number} to {$account->name()}, {$date->format('j M Y')}, ".fmt_rs($invoice->total));
+        $this->log('Issued '.mb_strtolower($kind->label()), "{$invoice->number} to {$account->name()}, {$date->format('j M Y')}, ".fmt_rs($invoice->total, 2));
 
         return $invoice;
     }

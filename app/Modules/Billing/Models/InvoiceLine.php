@@ -20,6 +20,7 @@ class InvoiceLine extends Model
     protected function casts(): array
     {
         return [
+            'discount_amount' => 'float',
             'units' => 'float', 'bonus' => 'float', 'rate' => 'float', 'value' => 'float', 'sales_tax_rate' => 'float',
             'sales_tax' => 'float', 'withholding_tax_rate' => 'float', 'withholding_tax' => 'float', 'total' => 'float',
             'exfp_price' => 'float', 'incentive_rate' => 'float', 'incentive' => 'float', 'bonus_price' => 'float',

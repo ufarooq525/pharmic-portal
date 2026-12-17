@@ -73,9 +73,16 @@
                         <p class="text-sm text-warn">Future dates cannot be issued. Choose today or an earlier date.</p>
                     @endif
                 </div>
-                <div class="flex flex-col gap-1.5">
-                    <label for="inv-ref" class="label">Reference (optional)</label>
-                    <input id="inv-ref" name="reference" maxlength="100" value="{{ old('reference', $correcting?->reference) }}" class="field" placeholder="Order or delivery no.">
+                <div class="flex flex-col gap-3 sm:flex-row">
+                    <div class="flex min-w-0 flex-1 flex-col gap-1.5">
+                        <label for="inv-ref" class="label">Reference (optional)</label>
+                        <input id="inv-ref" name="reference" maxlength="100" value="{{ old('reference', $correcting?->reference) }}" class="field" placeholder="Order or delivery no.">
+                    </div>
+                    <div class="flex min-w-0 flex-1 flex-col gap-1.5" data-account-only @if ($isTransfer) hidden @endif>
+                        <label for="inv-discount" class="label">TP discount (%)</label>
+                        <input id="inv-discount" name="discount_percent" type="number" min="0" max="100" step="0.01" inputmode="decimal" aria-describedby="discount-help" value="{{ old('discount_percent', $duplicate?->discount_percent) }}" placeholder="0" class="field" @disabled($isTransfer)>
+                        <small id="discount-help" class="text-muted">Billed units only. Bonus stays unchanged.</small>
+                    </div>
                 </div>
             </div>
 

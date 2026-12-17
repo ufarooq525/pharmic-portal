@@ -46,7 +46,7 @@
                 <div class="flex flex-col">
                     <span class="label">{{ $issued->kind->label() }} issued</span>
                     <h2 id="issued-h" class="m-0 num text-[22px] font-extrabold">{{ $issued->number }}</h2>
-                    <span class="text-muted">{{ $issued->billTo() }} · {{ $issued->issued_on->format('j M Y') }} · {{ fmt_rs($issued->total) }} · Created {{ fmt_timestamp($issued->created_at) }}</span>
+                    <span class="text-muted">{{ $issued->billTo() }} · {{ $issued->issued_on->format('j M Y') }} · {{ fmt_rs($issued->total, 2) }} · Created {{ fmt_timestamp($issued->created_at) }}</span>
                 </div>
                 <div class="flex flex-wrap gap-2">
                     <a href="{{ route('invoices.print', $issued) }}" target="_blank" rel="noopener" class="btn btn-primary"><x-icon name="printer" :size="16" /> Print</a>
@@ -55,7 +55,7 @@
                     @endif
                     <a href="{{ route('invoices.index', $q) }}" class="btn">Done</a>
                     @unless ($issued->isTransferOut())
-                        <a href="{{ whatsapp_url($issued->customer?->phone ?? $issued->distributor->phone, \App\Support\Company::get()->name." {$issued->kind->label()} {$issued->number}\nTo: {$issued->billTo()}\nDate: {$issued->issued_on->format('j M Y')}\nUnits ".fmt_num(abs($issued->units)).' + bonus '.fmt_num(abs($issued->bonus))."\nTotal: ".fmt_rs($issued->total)) }}" target="_blank" rel="noopener" class="btn">Share on WhatsApp</a>
+                        <a href="{{ whatsapp_url($issued->customer?->phone ?? $issued->distributor->phone, \App\Support\Company::get()->name." {$issued->kind->label()} {$issued->number}\nTo: {$issued->billTo()}\nDate: {$issued->issued_on->format('j M Y')}\nUnits ".fmt_num(abs($issued->units)).' + bonus '.fmt_num(abs($issued->bonus))."\nTotal: ".fmt_rs($issued->total, 2)) }}" target="_blank" rel="noopener" class="btn">Share on WhatsApp</a>
                     @endunless
                 </div>
             </div>
@@ -69,9 +69,9 @@
     @if ($balances !== null)
         <dl class="billing-summary" aria-label="Monthly balances">
             @foreach ([
-                ['receipt', 'Net invoices', fmt_rs($balances->sum('invoiced'))],
-                ['wallet', 'Payments received', fmt_rs($balances->sum('received'))],
-                ['book', 'Closing balance', fmt_rs($balances->sum('balance'))],
+                ['receipt', 'Net invoices', fmt_rs($balances->sum('invoiced'), 2)],
+                ['wallet', 'Payments received', fmt_rs($balances->sum('received'), 2)],
+                ['book', 'Closing balance', fmt_rs($balances->sum('balance'), 2)],
                 ['file-search', 'Documents', fmt_num($month->total())],
             ] as [$icon, $label, $amount])
                 <div><dt><i><x-icon :name="$icon" /></i>{{ $label }}</dt><dd>{{ $amount }}</dd></div>
@@ -106,7 +106,7 @@
                         <span class="bill-avatar">{{ mb_strtoupper(mb_substr($inv->billTo(), 0, 1)) }}</span>
                         <span class="bill-name"><b>{{ $inv->billTo() }}</b><small>{{ $inv->number }} · {{ $inv->issued_on?->format('d-m-Y') }}</small><small>Created {{ fmt_timestamp($inv->created_at) }}</small></span>
                         @if (! $inv->isTransferOut() && $inv->lines->contains(fn ($line) => ! ($line->rep_source === null ? $inv->medical_rep_id : $line->credited_rep_id)) && $inv->kind === InvoiceKind::Invoice)<x-chip tone="warn">No MR</x-chip>@endif
-                        <strong>{{ fmt_rs($inv->total) }}</strong>
+                        <strong>{{ fmt_rs($inv->total, 2) }}</strong>
                         <x-chip :tone="$inv->status === InvoiceStatus::Cancelled ? 'mute' : $inv->kind->tone()">{{ $inv->status === InvoiceStatus::Cancelled ? 'Cancelled' : ($inv->kind === InvoiceKind::Invoice ? 'Issued' : $inv->kind->label()) }}</x-chip>
                     </a>
                 @empty
@@ -141,8 +141,9 @@
                     </div>
                 @endforeach
                 <dl class="bill-prices">
+                    @include('billing::_discount', ['percent' => $inv->discount_percent, 'discount' => $inv->discount_amount, 'value' => $inv->value])
                     @foreach (['Sales tax' => $inv->sales_tax, 'Withholding tax' => $inv->withholding_tax, 'Total' => $inv->total] as $label => $amount)
-                        <div><dt>{{ $label }}</dt><dd>{{ fmt_rs($amount) }}</dd></div>
+                        <div><dt>{{ $label }}</dt><dd>{{ fmt_rs($amount, 2) }}</dd></div>
                     @endforeach
                 </dl>
                 @if ($inv->replaces)<p>Replaces {{ $inv->replaces->number }}</p>@endif

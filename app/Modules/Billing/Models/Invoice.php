@@ -21,6 +21,7 @@ class Invoice extends Model
     {
         return [
             'print_snapshot' => 'array', 'kind' => InvoiceKind::class, 'status' => InvoiceStatus::class, 'period' => 'date', 'issued_on' => 'date', 'issued_at' => 'datetime', 'cancelled_at' => 'datetime',
+            'discount_percent' => 'float', 'discount_amount' => 'float',
             'units' => 'float', 'bonus' => 'float', 'value' => 'float', 'sales_tax' => 'float', 'withholding_tax' => 'float', 'total' => 'float',
         ];
     }
