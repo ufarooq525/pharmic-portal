@@ -6,6 +6,7 @@
 <!doctype html>
 <html lang="en" data-theme="light">
 <head>
+    @include('partials.icons')
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>{{ $c['name'] }} · {{ $import->distributor->name }}</title>
