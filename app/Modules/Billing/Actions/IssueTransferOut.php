@@ -47,6 +47,7 @@ class IssueTransferOut extends Action
                 'customer_id' => null,
                 'period' => $period->toDateString(),
                 'issued_on' => $date->toDateString(),
+                'print_snapshot' => InvoicePrintDetails::snapshot(null, false),
                 'reference' => $reference,
                 'note' => trim($comment),
                 'status' => InvoiceStatus::Issued,

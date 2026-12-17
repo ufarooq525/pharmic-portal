@@ -9,6 +9,7 @@
                 <option value="{{ $p->id }}" @selected((string) ($line['product_id'] ?? '') === (string) $p->id)>{{ $p->name }}</option>
             @endforeach
         </select>
+        <small class="block mt-1 text-muted" data-last-sale>{{ $preview['history'][$line['product_id'] ?? ''] ?? '' }}</small>
         {{-- This line's own problem, under the product (the same words as the summary at the top) --}}
         @if (is_int($i) && ($lineError = $errors->first("lines.$i.product_id") ?: $errors->first("lines.$i.units") ?: $errors->first("lines.$i.bonus") ?: $errors->first("lines.$i.bonus_price")))
             <p class="field-error mt-1.5" id="l-{{ $i }}-error" data-line-error>{{ $lineError }}</p>

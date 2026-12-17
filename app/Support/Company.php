@@ -23,6 +23,9 @@ final class Company
         public readonly ?string $strn,
         public readonly ?string $logoPath,
         public readonly ?int $version,
+        public readonly ?string $warrantyText,
+        public readonly ?string $invoiceFooter,
+        public readonly ?string $signatory,
     ) {}
 
     public static function get(): self
@@ -46,6 +49,9 @@ final class Company
             strn: $pick('strn', 'strn'),
             logoPath: $row?->logo_path,
             version: $row?->updated_at?->timestamp,
+            warrantyText: $row?->warranty_text,
+            invoiceFooter: $row?->invoice_footer,
+            signatory: $row?->signatory,
         );
     }
 

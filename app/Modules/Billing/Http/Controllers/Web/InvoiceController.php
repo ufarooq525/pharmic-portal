@@ -3,6 +3,8 @@
 namespace App\Modules\Billing\Http\Controllers\Web;
 
 use App\Modules\Billing\Actions\CancelInvoice;
+use App\Modules\Billing\Actions\CorrectInvoice;
+use App\Modules\Billing\Actions\InvoicePrintDetails;
 use App\Modules\Billing\Actions\IssueInvoice;
 use App\Modules\Billing\Actions\IssueTransferOut;
 use App\Modules\Billing\Enums\InvoiceKind;
@@ -36,6 +38,15 @@ class InvoiceController
         $accounts = Account::all($allowed);
         $filter = Account::fromKey($request->query('account'), $allowed);
 
+        $correcting = null;
+        if ($id = $request->integer('correct')) {
+            try {
+                $correcting = $this->invoices->forCorrection($id, $request->user())->load('lines');
+            } catch (DomainException $e) {
+                abort(422, $e->getMessage());
+            }
+        }
+
         $search = mb_substr(trim((string) $request->string('search')), 0, 100);
         $balances = $request->user()->can('ledger.view') ? collect($ledger->month($period, $allowed))
             ->filter(fn ($row) => ! $filter || $row['account']->key() === $filter->key()) : null;
@@ -57,8 +68,9 @@ class InvoiceController
             'customerReps' => $reps->repOfCustomers($accounts->filter->isDirectCustomer()->map(fn ($a) => $a->customer->id)->values()->all()),
             'lastReps' => $this->invoices->lastRepByDistributor($allowed),
             // "Duplicate" on an invoice in the list starts a new one with its bill-to, rep and lines (M2).
-            'duplicate' => ($dup = $request->integer('duplicate')) ? Invoice::with('lines')->where('kind', 'invoice')
-                ->when($allowed !== null, fn ($q) => $q->whereIn('distributor_id', $allowed))->find($dup) : null,
+            'correcting' => $correcting,
+            'duplicate' => $correcting ?? (($dup = $request->integer('duplicate')) ? Invoice::with('lines')->where('kind', 'invoice')
+                ->when($allowed !== null, fn ($q) => $q->whereIn('distributor_id', $allowed))->find($dup) : null),
             'canIssue' => $request->user()->can('invoices.issue'),
             'canTransferOut' => $request->user()->can('invoices.transfer_out'),
             'canCancel' => $request->user()->can('invoices.cancel'),
@@ -86,6 +98,7 @@ class InvoiceController
 
         // Render the same figures and visibility rules as the full-page preview.
         return response()->json([
+            'history' => $preview['history'],
             'summary' => view('billing::_summary', compact('preview'))->render(),
             'breakdown' => view('billing::_lines', ['precision' => 2] + $preview)->render(),
         ]);
@@ -93,6 +106,8 @@ class InvoiceController
 
     private function quote(IssueInvoiceRequest|TransferOutRequest $request): array
     {
+        $history = [];
+        $original = null;
         if ($request instanceof TransferOutRequest) {
             $date = $request->transferDate();
             $kind = InvoiceKind::TransferOut;
@@ -104,6 +119,13 @@ class InvoiceController
             $lines = $this->invoices->price($request->lines(), $date, $kind);
             $account = $request->account();
             $to = $account->name();
+            if ($id = $request->integer('corrects')) {
+                $original = $this->invoices->forCorrection($id, $request->user());
+                if ($original->account() !== $account->key() || ! $original->issued_on->isSameDay($date)) {
+                    throw new DomainException('Keep the original invoice date and account.');
+                }
+            }
+            $history = $this->invoices->previousSales($account, $date, array_column($lines, 'product_id'), $original?->id);
             [, $lines] = $this->assignments->invoice($account, $date, $lines, $request->details());
             $names = $this->assignments->names($lines);
             foreach ($lines as $key => $line) {
@@ -112,6 +134,8 @@ class InvoiceController
         }
 
         return [
+            'original' => $original?->only(['number', 'total']),
+            'history' => $history,
             'lines' => $lines,
             'totals' => $this->invoices->totals($lines),
             'to' => $to,
@@ -123,7 +147,7 @@ class InvoiceController
     }
 
     /** Normal form submissions also support a preview if background pricing is unavailable. */
-    public function store(IssueInvoiceRequest $request, IssueInvoice $issue): RedirectResponse
+    public function store(IssueInvoiceRequest $request, IssueInvoice $issue, CorrectInvoice $correct): RedirectResponse
     {
         try {
             if ($request->previewing()) {
@@ -131,7 +155,9 @@ class InvoiceController
             }
 
             $account = $request->account();
-            $invoice = $issue->handle($account, $request->invoiceDate(), $request->kind(), $request->lines(), $request->user(), $request->details());
+            $invoice = $request->filled('corrects')
+                ? $correct->handle($request->integer('corrects'), $request->validated('correction_reason'), $account, $request->invoiceDate(), $request->lines(), $request->details(), $request->user())
+                : $issue->handle($account, $request->invoiceDate(), $request->kind(), $request->lines(), $request->user(), $request->details());
         } catch (DomainException $e) {
             return back()->withInput()->withErrors(['invoice' => $e->getMessage()]);
         }
@@ -175,7 +201,13 @@ class InvoiceController
     {
         abort_unless($invoice->distributor_id === null || $request->user()->canSeeDistributor($invoice->distributor_id), 403);
 
-        return view('billing::print', ['invoice' => $invoice->load(['lines.creditedRep:id,name', 'medicalRep:id,name', 'distributor', 'customer', 'issuedBy:id,name', 'creditNoteFor:id,number', 'creditNote:id,number,credit_note_for_id'])]);
+        $invoice->load([
+            'customer', 'distributor', 'replaces:id,number', 'replacement:id,replaces_id,number',
+            'lines.creditedRep:id,name', 'medicalRep:id,name', 'issuedBy:id,name',
+            'creditNoteFor:id,number', 'creditNote:id,number,credit_note_for_id',
+        ]);
+
+        return view('billing::print', ['invoice' => $invoice] + InvoicePrintDetails::forPrint($invoice));
     }
 
     /** The kind the form opens on: Transfer out only for those allowed to make one. */

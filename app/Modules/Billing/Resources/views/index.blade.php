@@ -9,6 +9,10 @@
     $kinds = array_merge($canIssue ? InvoiceKind::issuable() : [], $canTransferOut ? [InvoiceKind::TransferOut] : []);
     $chosenKind = InvoiceKind::tryFrom((string) old('kind', $kind->value));
     $chosenKind = in_array($chosenKind, $kinds, true) ? $chosenKind : ($kinds[0] ?? InvoiceKind::Invoice);
+    if ($correcting) {
+        $kinds = [$chosenKind = InvoiceKind::Invoice];
+        $chosenAccount = $correcting->account();
+    }
     $isTransfer = $chosenKind === InvoiceKind::TransferOut;
     $kindHelp = [
         InvoiceKind::Invoice->value => 'Goods going out: stock out, account charged',
@@ -25,10 +29,12 @@
 @endphp
 <x-layouts.app title="Invoices" description="Invoices and return invoices to distributors and direct customers, with sales tax and withholding tax. Stock and the ledger follow them.">
     <x-page-header title="Invoices" :sub="$period->format('F Y').' · Invoices, returns and credit notes'">
-        @if ($canTransferOut)
+        @if ($correcting)
+            <a class="btn" href="{{ route('invoices.index', $q) }}">Exit correction</a>
+        @elseif ($canTransferOut)
             <a class="btn" data-start-bill="transfer_out" href="{{ route('invoices.index', $q + ['kind' => 'transfer_out']) }}#new-invoice">Transfer out</a>
         @endif
-        @if ($canIssue)
+        @if ($canIssue && ! $correcting)
             <a class="btn" data-start-bill="return" href="{{ route('invoices.index', $q + ['kind' => 'return', 'account' => $filter?->key()]) }}#new-invoice">New return</a>
             <a class="btn btn-primary" data-start-bill="invoice" href="{{ route('invoices.index', $q + ['new' => 1, 'account' => $filter?->key()]) }}#new-invoice"><x-icon name="plus" :size="17" />New invoice</a>
         @endif
@@ -139,6 +145,8 @@
                         <div><dt>{{ $label }}</dt><dd>{{ fmt_rs($amount) }}</dd></div>
                     @endforeach
                 </dl>
+                @if ($inv->replaces)<p>Replaces {{ $inv->replaces->number }}</p>@endif
+                @if ($inv->replacement)<p>Replaced by {{ $inv->replacement->number }}</p>@endif
                 @if ($inv->reference)<span>Reference · {{ $inv->reference }}</span>@endif
                 @if ($inv->note)<p class="text-muted">{{ $inv->note }}</p>@endif
                 <div class="flex flex-wrap items-center gap-3">
@@ -148,6 +156,9 @@
                     @endif
                     @if (! $inv->isTransferOut() && auth()->user()->can('ledger.view'))
                         <a class="btn" href="{{ route('ledger.index', $q + ['account' => $inv->account(), 'year' => $period->year]) }}">Statement</a>
+                    @endif
+                    @if ($canIssue && $canCancel && $inv->kind === InvoiceKind::Invoice && $inv->status === InvoiceStatus::Issued && $inv->issued_on && ! \App\Modules\Sales\Support\MonthLock::isClosed($inv->period))
+                        <a href="{{ route('invoices.index', $q + ['correct' => $inv->id]) }}#new-invoice" class="btn btn-sm">Correct invoice</a>
                     @endif
                     @include('billing::_cancel')
                     <a class="workspace-link back-to-list" href="#issued">Back to list</a>

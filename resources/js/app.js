@@ -7,6 +7,7 @@
 import './searchable-select.js';
 import './find.js';
 import './product-reps.js';
+import './retail-price.js';
 import { setupCards } from './phone.js';
 import { focusPicker, priceInvoice, setupInvoice } from './invoice.js';
 import './date-fields.js';
@@ -561,7 +562,7 @@ document.addEventListener('click', event => {
     if (event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
     const action = event.target.closest('[data-start-bill]');
     const editor = document.getElementById('new-invoice');
-    if (action && editor) {
+    if (action && editor && !editor.querySelector('[name=corrects]')) {
         event.preventDefault();
         editor.open = true;
         const kind = editor.querySelector('input[name="kind"][value="' + action.dataset.startBill + '"]');
@@ -1262,6 +1263,11 @@ function applyInvoiceKind(form) {
     const radio = form?.querySelector('input[data-kind-label]:checked');
     if (!radio) return;
     const transfer = radio.dataset.transfer === '1';
+    const warranty = form.querySelector('[data-warranty]');
+    if (warranty) {
+        warranty.hidden = radio.value !== 'invoice';
+        warranty.querySelector('input').disabled = warranty.hidden;
+    }
     if (radio.dataset.action) form.action = radio.dataset.action;
     form.querySelectorAll('[data-account-only]').forEach((el) => {
         el.hidden = transfer;

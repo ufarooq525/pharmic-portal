@@ -14,6 +14,8 @@ class StoreProductRateRequest extends FormRequest
         return [
             'effective_from' => ['required', 'date'],
             'exfp_price' => ['required', 'numeric', 'min:0'],
+            'retail_price' => ['nullable', 'numeric', 'decimal:0,2', 'between:0,9999999'],
+            'pack_incentive' => ['nullable', 'numeric', 'decimal:0,2', 'between:0,9999999'],
             'trade_price' => ['required', 'numeric', 'min:0'],
             'cost_price' => ['required', 'numeric', 'min:0'],
             'sales_tax_rate' => ['required', 'numeric', 'between:0,100'],

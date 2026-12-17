@@ -20,7 +20,7 @@ class Invoice extends Model
     protected function casts(): array
     {
         return [
-            'kind' => InvoiceKind::class, 'status' => InvoiceStatus::class, 'period' => 'date', 'issued_on' => 'date', 'issued_at' => 'datetime', 'cancelled_at' => 'datetime',
+            'print_snapshot' => 'array', 'kind' => InvoiceKind::class, 'status' => InvoiceStatus::class, 'period' => 'date', 'issued_on' => 'date', 'issued_at' => 'datetime', 'cancelled_at' => 'datetime',
             'units' => 'float', 'bonus' => 'float', 'value' => 'float', 'sales_tax' => 'float', 'withholding_tax' => 'float', 'total' => 'float',
         ];
     }
@@ -60,6 +60,16 @@ class Invoice extends Model
     public function creditNote(): HasOne
     {
         return $this->hasOne(self::class, 'credit_note_for_id');
+    }
+
+    public function replaces(): BelongsTo
+    {
+        return $this->belongsTo(self::class, 'replaces_id');
+    }
+
+    public function replacement(): HasOne
+    {
+        return $this->hasOne(self::class, 'replaces_id');
     }
 
     public function creditNoteFor(): BelongsTo

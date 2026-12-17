@@ -35,8 +35,17 @@
             <div class="flex justify-between text-sm"><span>MR incentive</span><b>{{ fmt_rs($preview['incentive'], 2) }}</b></div>
         @endif
     @endunless
+    @if ($original = $preview['original'] ?? null)
+        <div class="rounded-xl p-3 bg-sunk text-sm">
+            <p>Original {{ $original['number'] }} · {{ fmt_rs($original['total'], 2) }}</p>
+            <b>Balance change {{ fmt_rs($amounts['total'] - $original['total'], 2) }}</b>
+        </div>
+        <button type="submit" name="action" value="issue" class="btn btn-primary" data-busy-label="Replacing…"
+            data-confirm="Reverse {{ $original['number'] }} with a credit note and issue its replacement for {{ fmt_rs($amounts['total'], 2) }}? Balance change {{ fmt_rs($amounts['total'] - $original['total'], 2) }}.">Replace invoice</button>
+    @else
     <button type="submit" name="action" value="issue" class="btn btn-primary" data-busy-label="Issuing…"
         data-confirm="Issue this {{ $document }} for {{ fmt_rs($amounts['total'], 2) }}? {{ $preview['to'] }} · {{ $preview['date'] }}. {{ $transfer ? 'Stock will decrease. No ledger entry.' : ($isReturn ? 'Stock will increase and the balance will decrease.' : 'Stock will decrease and the balance will increase.') }} Corrections require a credit note.">
         Issue {{ $document }}
     </button>
+    @endif
 </div>

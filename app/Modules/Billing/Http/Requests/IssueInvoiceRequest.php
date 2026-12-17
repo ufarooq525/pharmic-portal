@@ -6,6 +6,7 @@ use App\Modules\Access\Enums\Permission;
 use App\Modules\Billing\Enums\InvoiceKind;
 use App\Modules\Distribution\Models\MedicalRep;
 use App\Modules\Ledger\Support\Account;
+use App\Support\Company;
 use App\Support\Http\Requests\FormRequest;
 use Carbon\CarbonImmutable;
 use Illuminate\Validation\Rule;
@@ -17,6 +18,11 @@ use Illuminate\Validation\Rule;
 class IssueInvoiceRequest extends FormRequest
 {
     protected ?Permission $permission = Permission::InvoicesIssue;
+
+    public function authorize(): bool
+    {
+        return parent::authorize() && (! $this->filled('corrects') || $this->user()->can('invoices.cancel'));
+    }
 
     protected function prepareForValidation(): void
     {
@@ -34,6 +40,9 @@ class IssueInvoiceRequest extends FormRequest
             'kind' => ['required', Rule::in(array_map(fn ($k) => $k->value, InvoiceKind::issuable()))],
             'issued_on' => ['required', 'date', 'before_or_equal:today'],
             'medical_rep' => ['nullable', 'regex:/^(auto|none|\d+)$/'],
+            'corrects' => ['nullable', 'integer', 'min:1'],
+            'correction_reason' => [Rule::requiredIf($this->filled('corrects') && ! $this->previewing()), 'nullable', 'string', 'max:255'],
+            'warranty' => ['nullable', 'boolean'],
             'reference' => ['nullable', 'string', 'max:100'],
             'note' => ['nullable', 'string', 'max:255'],
             'lines' => ['required', 'array', 'min:1', 'max:100'],
@@ -75,6 +84,12 @@ class IssueInvoiceRequest extends FormRequest
                     $validator->errors()->add("lines.$i.units", 'Line '.($i + 1).': enter units or bonus.');
                 }
             }
+            if ($this->filled('corrects') && $this->input('kind') !== 'invoice') {
+                $validator->errors()->add('kind', 'Correct a sale using a replacement invoice.');
+            }
+            if ($this->boolean('warranty') && ($this->input('kind') !== 'invoice' || blank(Company::get()->warrantyText))) {
+                $validator->errors()->add('warranty', 'Warranty requires saved wording and a sales invoice.');
+            }
             $rep = $this->input('medical_rep');
             if ($rep === 'auto' && ! str_starts_with((string) $this->string('account'), 'c:')) {
                 $validator->errors()->add('medical_rep', 'Product assignments are for direct customers.');
@@ -103,7 +118,7 @@ class IssueInvoiceRequest extends FormRequest
     {
         $rep = $this->validated('medical_rep');
 
-        return ['reference' => $this->validated('reference'), 'note' => $this->validated('note')]
+        return ['warranty' => $this->boolean('warranty'), 'reference' => $this->validated('reference'), 'note' => $this->validated('note')]
             + (filled($rep) && $rep !== 'auto' ? ['medical_rep_id' => $rep === 'none' ? null : (int) $rep] : []);
     }
 

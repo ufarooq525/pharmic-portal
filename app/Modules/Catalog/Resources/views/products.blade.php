@@ -28,11 +28,12 @@
                     <label for="ap-from" class="label">Prices start on</label>
                     <input id="ap-from" name="effective_from" type="date" required class="field" value="{{ old('effective_from', $period->startOfMonth()->toDateString()) }}">
                 </div>
-                @foreach ([['trade_price', 'Trade price (Rs)', '0.01'], ['exfp_price', 'Ex-FP (Rs)', '0.01'], ['cost_price', 'Cost (Rs)', '0.01'],
-                          ['sales_tax_rate', 'Sales tax %', '0.01'], ['withholding_tax_rate', 'WHT %', '0.01'], ['incentive_rate', 'Incentive %', '0.01']] as [$name, $label, $step])
+                @foreach ([['retail_price', 'Retail price (optional)', '0.01'], ['pack_incentive', 'Incentive per pack (Rs)', '0.01'], ['trade_price', 'Trade price (Rs)', '0.01'], ['exfp_price', 'DP / Ex-FP (Rs)', '0.01'], ['cost_price', 'Cost (Rs)', '0.01'],
+                          ['sales_tax_rate', 'Sales tax %', '0.01'], ['withholding_tax_rate', 'WHT %', '0.01'], ['incentive_rate', 'Payroll incentive %', '0.01']] as [$name, $label, $step])
                     <div class="flex flex-col gap-1.5">
                         <label for="ap-{{ $name }}" class="label">{{ $label }}</label>
-                        <input id="ap-{{ $name }}" name="{{ $name }}" type="number" min="0" step="{{ $step }}" @if (str_ends_with($name, '_rate')) max="100" @endif required inputmode="decimal" class="field num" value="{{ old($name, str_ends_with($name, '_rate') ? 0 : '') }}" @error($name) aria-invalid="true" @enderror>
+                        <input id="ap-{{ $name }}" name="{{ $name }}" type="number" min="0" step="{{ $step }}" @if (str_ends_with($name, '_rate')) max="100" @endif @required(! in_array($name, ['retail_price', 'pack_incentive'])) @if ($name === 'pack_incentive') placeholder="Default · Rs {{ $packDefault }}" @endif inputmode="decimal" class="field num" value="{{ old($name, str_ends_with($name, '_rate') ? 0 : '') }}" @error($name) aria-invalid="true" @enderror>
+                        @if ($name === 'retail_price')<button type="button" class="link-btn text-left" data-use-retail>Set trade price at 15% below retail</button>@endif
                         @error($name)<p class="field-error">{{ $message }}</p>@enderror
                     </div>
                 @endforeach
@@ -70,12 +71,29 @@
             Each product carries its own prices, sales tax rate and withholding tax rate. A change is saved with the date it starts, so earlier months keep their own rates.
             @if ($editRows) A row saved here applies from the date in its “From” column ({{ $period->startOfMonth()->format('j M Y') }}, or the day a rate starting later this month begins); to start a rate on another day, use the pencil. @endif
         </p>
+        <div class="rounded-xl border border-line bg-sunk p-4 flex flex-wrap items-center justify-between gap-3">
+            <div>
+                <b>Default incentive · {{ fmt_rs($packDefault, 2) }} per pack</b>
+                <p class="m-0 text-sm text-muted">Leave a product’s pack rate blank to use this amount. Payroll still uses the percentage of Ex-FP.</p>
+            </div>
+            @if ($canEdit)
+                <details>
+                    <summary class="link-btn">Change default</summary>
+                    <form method="post" action="{{ route('products.pack-default') }}" class="flex flex-wrap items-end gap-3 pt-2">
+                        @csrf
+                        <label class="label">Starts on<input name="effective_from" type="date" class="field" value="{{ $asOf->startOfMonth()->toDateString() }}" required></label>
+                        <label class="label">Rs per pack<input name="amount" type="number" min="0" step="0.01" class="field" value="{{ $packDefault }}" required></label>
+                        <button class="btn btn-primary">Save default</button>
+                    </form>
+                </details>
+            @endif
+        </div>
         <div class="table-wrap">
-            <table class="data" data-cards="1 3 10">
+            <table class="data" data-cards="1 3 7 10">
                 <thead>
                 <tr>
-                    <th scope="col">Product</th><th scope="col" class="r">Ex-FP</th><th scope="col" class="r">Trade price</th><th scope="col" class="r">Cost</th>
-                    <th scope="col" class="r">Sales tax</th><th scope="col" class="r">WHT</th><th scope="col" class="r">Incentive</th><th scope="col" class="r">Bonus scheme</th>
+                    <th scope="col">Product</th><th scope="col" class="r">DP / Ex-FP</th><th scope="col" class="r">Trade price<small class="block text-muted">Retail</small></th><th scope="col" class="r">Cost</th>
+                    <th scope="col" class="r">Sales tax</th><th scope="col" class="r">WHT</th><th scope="col" class="r">Incentive / pack</th><th scope="col" class="r">Bonus scheme</th>
                     <th scope="col">From</th>@if ($canEdit)<th scope="col"><span class="sr-only">Change</span></th>@endif
                 </tr>
                 </thead>
@@ -92,8 +110,15 @@
                             @foreach ([['exfp_price', 'Ex-FP', '0.01', 'w-24'], ['trade_price', 'Trade price', '0.01', 'w-24'], ['cost_price', 'Cost', '0.01', 'w-24'],
                                       ['sales_tax_rate', 'Sales tax %', '0.01', 'w-20'], ['withholding_tax_rate', 'WHT %', '0.01', 'w-20'], ['incentive_rate', 'Incentive %', '0.01', 'w-20']] as [$name, $label, $step, $width])
                                 <td class="r">
+                                    @if ($name === 'incentive_rate')<small class="block">Payroll %</small>@endif
                                     <label for="{{ $f }}-{{ $name }}" class="sr-only">{{ $label }} of {{ $product->name }}</label>
                                     <input id="{{ $f }}-{{ $name }}" name="{{ $name }}" form="{{ $f }}" type="number" step="{{ $step }}" min="0" @if (str_ends_with($name, '_rate')) max="100" @endif value="{{ $rate?->{$name} }}" required class="field num min-h-9 py-1 text-right text-[13px] {{ $width }}">
+                                    @if ($name === 'incentive_rate')
+                                        <small class="block">Rs per pack</small>
+                                        <input aria-label="Incentive per pack for {{ $product->name }}" name="pack_incentive" form="{{ $f }}" type="number" min="0" step="0.01" value="{{ $rate?->pack_incentive }}" placeholder="Rs {{ $packDefault }}" class="field num mt-1 w-24 text-right">
+                                    @elseif ($name === 'trade_price')
+                                        <input aria-label="Retail price for {{ $product->name }}" name="retail_price" form="{{ $f }}" type="number" min="0" step="0.01" value="{{ $rate?->retail_price }}" placeholder="Retail" class="field num mt-1 w-24 text-right">
+                                    @endif
                                 </td>
                             @endforeach
                             <td class="r whitespace-nowrap">
@@ -106,11 +131,15 @@
                             <td class="whitespace-nowrap text-[13px] text-muted">{{ $rate && $rate->effective_from->equalTo($from) ? 'from' : 'on save: from' }} {{ $from->format('j M Y') }}</td>
                         @elseif ($rate)
                             <td class="r">{{ fmt_num($rate->exfp_price, 2) }}</td>
-                            <td class="r">{{ fmt_num($rate->trade_price, 2) }}</td>
+                            <td class="r">{{ fmt_num($rate->trade_price, 2) }}@if ($rate->retail_price !== null)<small class="block text-muted">{{ fmt_num($rate->retail_price, 2) }}</small>@endif</td>
                             <td class="r">{{ fmt_num($rate->cost_price, 2) }}</td>
                             <td class="r">{{ fmt_pct($rate->sales_tax_rate, 2) }}</td>
                             <td class="r">{{ fmt_pct($rate->withholding_tax_rate, 2) }}</td>
-                            <td class="r">{{ fmt_pct($rate->incentive_rate, 2) }}</td>
+                            <td class="r">
+                                <b>{{ fmt_rs($rate->pack_incentive ?? $packDefault, 2) }}</b>
+                                <small class="block text-muted">{{ $rate->pack_incentive === null ? 'Default' : 'Custom' }}</small>
+                                <small class="block text-muted">{{ fmt_pct($rate->incentive_rate, 2) }} of Ex-FP</small>
+                            </td>
                             <td class="r">{{ $rate->bonus_buy ? $rate->bonus_buy.' + '.$rate->bonus_free : 'None' }}</td>
                             <td class="whitespace-nowrap">{{ $rate->effective_from->format('j M Y') }}</td>
                         @else
@@ -143,22 +172,26 @@
             <form method="post" action="{{ route('products.rates', ['product' => $product, 'period' => $period->format('Y-m')]) }}" class="grid gap-3 sm:grid-cols-3 lg:grid-cols-5">
                 @csrf
                 @foreach ([
-                    ['effective_from', 'Starts on', 'date', now()->startOfMonth()->toDateString()],
-                    ['exfp_price', 'Ex-FP price', 'number', $rate?->exfp_price],
+                    ['effective_from', 'Starts on', 'date', $rate && $rate->effective_from->isSameMonth($period) ? $rate->effective_from->toDateString() : $period->toDateString()],
+                    ['pack_incentive', 'Rs per pack', 'number', $rate?->pack_incentive],
+                    ['retail_price', 'Retail price', 'number', $rate?->retail_price],
+                    ['exfp_price', 'DP / Ex-FP price', 'number', $rate?->exfp_price],
                     ['trade_price', 'Trade price', 'number', $rate?->trade_price],
                     ['cost_price', 'Cost price', 'number', $rate?->cost_price],
                     ['sales_tax_rate', 'Sales tax %', 'number', $rate?->sales_tax_rate],
                     ['withholding_tax_rate', 'Withholding tax %', 'number', $rate?->withholding_tax_rate],
-                    ['incentive_rate', 'Incentive %', 'number', $rate?->incentive_rate],
+                    ['incentive_rate', 'Payroll incentive %', 'number', $rate?->incentive_rate],
                     ['bonus_buy', 'Bonus: buy', 'number', $rate?->bonus_buy],
                     ['bonus_free', 'Bonus: free', 'number', $rate?->bonus_free],
                 ] as [$name, $label, $type, $value])
                     <div class="flex flex-col gap-1.5">
                         <label for="{{ $name }}" class="label">{{ $label }}</label>
-                        <input id="{{ $name }}" name="{{ $name }}" type="{{ $type }}" @if ($type === 'number') step="0.01" min="0" @endif value="{{ old($name, $value) }}" required class="field">
+                        <input id="{{ $name }}" name="{{ $name }}" type="{{ $type }}" @if ($type === 'number') step="0.01" min="0" @endif value="{{ old($name, $value) }}" @required(! in_array($name, ['retail_price', 'pack_incentive'])) class="field">
+                        @if ($name === 'pack_incentive')<small>Blank uses the default. Zero means no incentive.</small>@endif
+                        @if ($name === 'retail_price')<button type="button" class="link-btn text-left" data-use-retail>Use retail less 15% for trade price</button>@endif
                     </div>
                 @endforeach
-                <div class="flex items-end gap-2">
+                <div class="flex items-end gap-2 sm:col-span-2">
                     <button class="btn btn-primary">Save rates</button>
                     <button type="button" class="btn" data-drawer-close>Cancel</button>
                 </div>

@@ -2,11 +2,20 @@
     use App\Modules\Billing\Enums\InvoiceKind;
 @endphp
 <details class="invoice-editor" id="new-invoice" @if ($creating) open @endif>
-    <summary class="invoice-summary btn btn-sm"><span>Hide form</span><span>Show form</span></summary>
+    <summary class="invoice-summary btn btn-sm" @if ($correcting) hidden @endif><span>Hide form</span><span>Show form</span></summary>
     <form method="post" action="{{ $isTransfer ? route('invoices.transfer-out') : route('invoices.store') }}" data-transfer-url="{{ route('invoices.transfer-out.preview') }}" id="invoice-form" data-price-url="{{ route('invoices.preview') }}">
         @csrf
         <section class="card bill-fields">
-            <fieldset class="bill-types">
+            @if ($correcting)
+                <input type="hidden" name="corrects" value="{{ $correcting->id }}">
+                <div class="rounded-xl bg-sunk p-4 grid gap-2">
+                    <b>Correct {{ $correcting->number }} · {{ fmt_rs($correcting->total, 2) }}</b>
+                    <span>The original will be reversed with a credit note. Existing payments stay on this account. Check the dated rates and reps before replacing it.</span>
+                    <label class="label" for="correction-reason">Reason for correction</label>
+                    <input name="correction_reason" id="correction-reason" value="{{ old('correction_reason') }}" required maxlength="255" class="field">
+                </div>
+            @endif
+            <fieldset class="bill-types" @if ($correcting) hidden @endif>
                 <legend class="sr-only">Document type</legend>
                 @foreach ($kinds as $k)
                     <label class="bill-kind" title="{{ $kindHelp[$k->value] }}">
@@ -20,6 +29,10 @@
             <div class="grid gap-4 sm:grid-cols-2">
                 <div class="flex min-w-0 flex-col gap-1.5" data-account-only @if ($isTransfer) hidden @endif>
                     <label id="bill-to-label" for="inv-account" class="label">Bill to</label>
+                    @if ($correcting)
+                        <input type="hidden" name="account" value="{{ $correcting->account() }}">
+                        <input id="inv-account" class="field" readonly value="{{ $correcting->billTo() }}">
+                    @else
                     <select id="inv-account" name="account" required class="field" data-search @disabled($isTransfer)>
                         <option value="">Choose a distributor or direct customer…</option>
                         <optgroup label="Distributors">
@@ -33,7 +46,8 @@
                             @endforeach
                         </optgroup>
                     </select>
-                    @if ($canAddDirect)<a class="text-xs font-bold" href="{{ route('customers.direct.index', $q + ['add' => 'direct']) }}#direct-form">New direct customer</a>@endif
+                    @endif
+                    @if ($canAddDirect && ! $correcting)<a class="text-xs font-bold" href="{{ route('customers.direct.index', $q + ['add' => 'direct']) }}#direct-form">New direct customer</a>@endif
                 </div>
                 <div class="flex min-w-0 flex-col gap-1.5" data-account-only @if ($isTransfer) hidden @endif>
                     <label for="inv-rep" class="label">Medical rep</label>
@@ -45,18 +59,23 @@
                         <option value="auto" @selected($chosenRep === 'auto')>Direct only · Use product reps and customer default</option>
                         <option value="none" @selected($chosenRep === 'none')>No medical rep (no incentive)</option>
                     </select>
-                    <span class="text-[13px] text-muted">For direct sales, product reps take priority. No medical rep clears credit for every line.</span>
+                    <span class="text-[13px] text-muted">Product reps take priority on direct sales. Choose No medical rep to leave every line unassigned.</span>
                 </div>
                 <div class="flex flex-col gap-1.5">
                     <label for="inv-date" class="label">Date</label>
+                    @if ($correcting)
+                        <input name="issued_on" type="hidden" value="{{ $correcting->issued_on->toDateString() }}">
+                        <input id="inv-date" class="field" readonly value="{{ $correcting->issued_on->format('d-m-Y') }}">
+                    @else
                     <input id="inv-date" name="issued_on" type="date" required @unless ($period->isFuture()) max="{{ now()->toDateString() }}" @endunless value="{{ old('issued_on', now()->isSameMonth($period) ? today()->toDateString() : $period->endOfMonth()->toDateString()) }}" data-working-month="{{ $period->format('Y-m') }}" class="field">
+                    @endif
                     @if ($period->isFuture())
                         <p class="text-sm text-warn">Future dates cannot be issued. Choose today or an earlier date.</p>
                     @endif
                 </div>
                 <div class="flex flex-col gap-1.5">
                     <label for="inv-ref" class="label">Reference (optional)</label>
-                    <input id="inv-ref" name="reference" maxlength="100" value="{{ old('reference') }}" class="field" placeholder="Order or delivery no.">
+                    <input id="inv-ref" name="reference" maxlength="100" value="{{ old('reference', $correcting?->reference) }}" class="field" placeholder="Order or delivery no.">
                 </div>
             </div>
 
@@ -83,11 +102,22 @@
 
             <div class="flex flex-col gap-1.5">
                 <label for="inv-note" class="label"><span data-account-only @if ($isTransfer) hidden @endif>Note on the invoice (optional)</span><span data-transfer-only @unless ($isTransfer) hidden @endunless>Comment: why it is transferred out</span></label>
-                <input id="inv-note" name="note" maxlength="255" value="{{ old('note') }}" class="field" @required($isTransfer) data-transfer-required placeholder="{{ $isTransfer ? 'e.g. Expired batch 2410' : '' }}" data-transfer-placeholder="e.g. Expired batch 2410">
+                <input id="inv-note" name="note" maxlength="255" value="{{ old('note', $correcting?->note) }}" class="field" @required($isTransfer) data-transfer-required placeholder="{{ $isTransfer ? 'e.g. Expired batch 2410' : '' }}" data-transfer-placeholder="e.g. Expired batch 2410">
             </div>
 
+            @if (filled($terms = \App\Support\Company::get()->warrantyText))
+                <div data-warranty @if ($chosenKind !== InvoiceKind::Invoice) hidden @endif>
+                    <label class="flex items-center gap-2 font-semibold">
+                        <input type="checkbox" name="warranty" value="1" class="size-4" @checked(old('kind') ? old('warranty') : ! empty($correcting?->print_snapshot['warranty'])) @disabled($chosenKind !== InvoiceKind::Invoice)>
+                        Print warranty
+                    </label>
+                    <details><summary class="link-btn">Read warranty</summary><p class="whitespace-pre-line text-sm">{{ $terms }}</p></details>
+                </div>
+            @elseif (auth()->user()->can('users.manage') && ! $correcting)
+                <a class="link-btn" href="{{ route('company.edit') }}#warranty-text">Set up invoice warranty</a>
+            @endif
             <details class="fold" data-bill-breakdown @if (! $preview) hidden @endif>
-                <summary>Prices and taxes by product</summary>
+                <summary>Prices, reps and taxes by product</summary>
                 <div>@if ($preview) @include('billing::_lines', ['precision' => 2] + $preview) @endif</div>
             </details>
         </section>

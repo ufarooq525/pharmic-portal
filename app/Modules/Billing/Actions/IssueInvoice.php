@@ -58,6 +58,8 @@ class IssueInvoice extends Action
                 'kind' => $kind,
                 'distributor_id' => $account->distributor->id,
                 'customer_id' => $account->customer?->id,
+                'print_snapshot' => InvoicePrintDetails::snapshot($account, (bool) ($details['warranty'] ?? false)),
+                'replaces_id' => $details['replaces_id'] ?? null,
                 'bill_to_snapshot' => $account->customer?->billingLabel() ?? $account->distributor->name.', '.$account->distributor->city,
                 'medical_rep_id' => $repId,
                 'period' => $period->toDateString(),
