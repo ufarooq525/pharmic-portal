@@ -42,11 +42,11 @@
         ]);
     @endphp
 
-    <section class="work-home" aria-labelledby="dash-h">
-        <div class="valley">
-            <div class="eyeline">{{ $closedMonth ? $period->format('F Y').' is closed' : $period->format('F Y').' at a glance' }}</div>
-            <h1 id="dash-h">Welcome back, {{ str($user->name)->before(' ') }}.</h1>
-            <p>{{ count($actions) ? count($actions).' '.(count($actions) === 1 ? 'item needs' : 'items need').' your attention.' : 'Your monthly checks are up to date.' }}</p>
+    @include('sales::_business', ['present' => false])
+
+    <section class="biz-work">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+            <h2 class="card-title">Daily work · {{ $period->format('F Y') }}</h2>
             <a href="{{ route('workspace.board', $q) }}" class="workspace-link">Open work board <x-icon name="arrow" /></a>
         </div>
         @if ($tasks)
@@ -65,14 +65,9 @@
     <div class="home-grid">
         <section class="card" aria-labelledby="money-h">
             <div class="flex flex-wrap items-center justify-between gap-2">
-                <h2 class="card-title" id="money-h">Sales &amp; collections</h2>
+                <h2 class="card-title" id="money-h">Company invoice trend</h2>
                 <a class="workspace-link" href="{{ route('workspace.sales', $q) }}">Full overview <x-icon name="arrow" :size="15" /></a>
             </div>
-            <dl class="month-numbers">
-                @foreach ([['Net sales at trade price', $invoiceMonths ? last($invoiceMonths)['value'] : 0], ['Payments received', $money['received']], ['To collect', $money['toCollect']], ['Stock value at cost', $stockValue]] as [$name, $value])
-                    <div><dt>{{ $name }}</dt><dd>{{ fmt_rs($value, 2) }}</dd></div>
-                @endforeach
-            </dl>
             <div class="flex flex-wrap items-center justify-between gap-2 border-t border-line pt-3">
                 <b>Sales, last six months</b><span class="text-xs text-muted">From your invoices, at trade price</span>
             </div>
@@ -135,8 +130,8 @@
     @endif
     <div id="month-lock" class="flex flex-wrap items-center justify-between gap-2">
         <a class="workspace-link" href="{{ route('workspace.close', $q) }}">Month-end checklist · {{ $confirmed }} of {{ $files }} files confirmed <x-icon name="arrow" /></a>
-        @if ($money['payroll'] !== null)
-            <a href="{{ route('payroll.index', $q) }}" class="workspace-link">Net payroll · {{ fmt_rs($money['payroll']) }}</a>
+        @if ($business['payroll'] !== null)
+            <a href="{{ route('payroll.index', $q) }}" class="workspace-link">Net payroll · {{ fmt_rs($business['payroll']) }}</a>
         @endif
         <x-refresh-button />
     </div>

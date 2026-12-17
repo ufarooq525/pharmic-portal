@@ -69,9 +69,10 @@ class InventoryRepository
     }
 
     /** @return Collection<int, array<string, mixed>> */
-    public function stockFor(CarbonImmutable $period): Collection
+    public function stockFor(CarbonImmutable $period, ?CarbonImmutable $through = null): Collection
     {
-        [$start, $end] = [Period::start($period), Period::end($period)];
+        $cutoff = ($through ?? $period->endOfMonth())->endOfDay();
+        [$start, $end] = [Period::start($period), $cutoff->toDateTimeString()];
         $from3 = Period::start($period->subMonths(2));
         $in = "moved_on >= ? AND moved_on <= ?";
 
@@ -96,10 +97,10 @@ class InventoryRepository
             ->selectRaw('invoice_lines.product_id, SUM(invoice_lines.units) AS sold, SUM(invoice_lines.bonus) AS bonus, SUM(invoice_lines.sales_tax) AS sales_tax, SUM(invoice_lines.withholding_tax) AS withholding_tax')
             ->get()->keyBy('product_id');
 
-        return Product::orderBy('name')->with('rates')->get()->map(function (Product $p) use ($moves, $sales, $period) {
+        return Product::orderBy('name')->with('rates')->get()->map(function (Product $p) use ($moves, $sales, $cutoff) {
             $m = $moves->get($p->id);
             $s = $sales->get($p->id);
-            $rate = $p->rateOn($period->endOfMonth());
+            $rate = $p->rateOn($cutoff);
             $closing = (float) ($m->closing ?? 0);
             $monthly = $m && $m->sale_months > 0 ? (float) $m->out_3m / max(1, min(3, (int) $m->sale_months)) : 0;
             $cover = $monthly > 0 ? $closing / $monthly : null;

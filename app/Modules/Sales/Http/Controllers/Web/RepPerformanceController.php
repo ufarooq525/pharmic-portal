@@ -18,7 +18,7 @@ class RepPerformanceController
         $user = $request->user();
 
         return $this->performance->report($request->range(), $user->visibleDistributorIds(), $request->integer('rep') ?: null,
-            personal: false, ledger: $user->can('ledger.view'), preview: $request->canPreview());
+            personal: false, ledger: $user->can('ledger.view'), preview: $request->canPreview(), wholeFiles: $request->boolean('whole_files'));
     }
 
     public function show(RepPerformanceRequest $request): View
