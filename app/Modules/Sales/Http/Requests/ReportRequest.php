@@ -49,7 +49,7 @@ class ReportRequest extends FormRequest
             'distributor' => ['nullable', 'integer'],
             'product' => ['nullable', 'integer'],
             'channel' => ['nullable', 'in:direct,distributor'],
-            'group' => ['nullable', 'in:product,account,month,items'],
+            'group' => ['nullable', 'in:product,account,rep,month,items'],
             'rep' => ['nullable', 'integer'],
         ];
     }
@@ -63,7 +63,8 @@ class ReportRequest extends FormRequest
         return [
             'account' => $account,
             'product' => $this->integer('product') ?: null,
-            'rep' => $this->integer('rep') ?: null,
+            // Profit alone offers a drill-down for lines with no recorded rep.
+            'rep' => $this->route('type') === 'profit' && $this->input('rep') === '0' ? 0 : ($this->integer('rep') ?: null),
             'scope' => $this->visibleDistributorIds(),
             'channel' => $this->validated('channel'),
             'group' => $this->validated('group') ?: 'product',

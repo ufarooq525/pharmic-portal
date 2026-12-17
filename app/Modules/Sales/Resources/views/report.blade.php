@@ -11,6 +11,16 @@
     $profit = $type==='profit';
     $goLive=\Carbon\CarbonImmutable::parse(config('pharmic.go_live'));
     if ($profit) {
+        $filterOptions['account'][0] = match ($filters['channel']) {
+            'distributor' => 'Distributor',
+            'direct' => 'Direct customer',
+            default => 'Distributor or customer',
+        };
+        if ($filters['channel']) {
+            $prefix = $filters['channel'] === 'direct' ? 'c:' : 'd:';
+            $filterOptions['account'][1] = $customers->filter(fn ($account) => str_starts_with($account->id, $prefix) || $account->id === $filters['account']);
+        }
+        $filterOptions['rep'][1] = $reps->toBase()->prepend((object) ['id' => 0, 'name' => 'No medical rep']);
         $keepRange+=['group'=>$filters['group'],'channel'=>$filters['channel']];
     }
     $notes = [

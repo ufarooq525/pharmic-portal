@@ -5,6 +5,7 @@ namespace App\Modules\Sales\Repositories;
 use App\Modules\Billing\Repositories\InvoiceLineRepository;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Query\Builder;
+use Illuminate\Support\Facades\DB;
 
 /** All values come from signed invoice snapshots, including the reversal of a return. */
 class ProfitRepository
@@ -39,12 +40,16 @@ class ProfitRepository
     public function build(Builder $lines, array $filters): array
     {
         $group = $filters['group'] ?? 'product';
+        if (($filters['rep'] ?? null) === 0) {
+            $lines->whereRaw(InvoiceLineRepository::REP.' IS NULL');
+        }
         if ($channel = $filters['channel'] ?? null) {
             $lines->whereIn('i.distributor_id', fn ($q) => $q->select('id')->from('distributors')->where('is_direct', $channel === 'direct'));
         }
         $channels = $this->channels(clone $lines);
         $columns = match ($group) {
-            'account' => ['name' => ['Customer', 'text'], 'channel' => ['Channel', 'text']],
+            'account' => ['name' => ['Account', 'text'], 'channel' => ['Channel', 'text']],
+            'rep' => ['name' => ['Medical rep', 'text']],
             'month' => ['name' => ['Month', 'text']],
             'items' => ['name' => ['Invoice', 'text'], 'date' => ['Date', 'text'], 'created' => ['Created', 'text'],
                 'customer' => ['Customer', 'text'], 'channel' => ['Channel', 'text'], 'product' => ['Product', 'text'],
@@ -90,6 +95,11 @@ class ProfitRepository
                 COALESCE(i.bill_to_snapshot,c.name,d.name) AS customer,d.is_direct,il.product_name AS product,il.rate,il.exfp_price,il.cost_price')
                 ->groupBy('il.id', 'i.id', 'i.number', 'i.issued_on', 'i.period', 'i.created_at', 'i.bill_to_snapshot', 'c.name', 'd.name', 'd.is_direct', 'il.product_name', 'il.rate', 'il.exfp_price', 'il.cost_price')
                 ->orderByDesc('flagged')->orderByDesc('issued')->orderByDesc('i.id')->orderBy('il.id');
+        } elseif ($group === 'rep') {
+            $lines->leftJoin('medical_reps as mr', 'mr.id', '=', DB::raw(InvoiceLineRepository::REP))
+                ->selectRaw(InvoiceLineRepository::REP." AS rep_id, COALESCE(mr.name, 'No medical rep') AS name")
+                ->groupByRaw(InvoiceLineRepository::REP.', mr.name')
+                ->orderByDesc('value_tp')->orderBy('name')->orderBy('rep_id');
         } elseif ($group === 'month') {
             $lines->selectRaw('SUBSTR(COALESCE(i.issued_on,i.period),1,7) AS month_key')
                 ->groupByRaw('SUBSTR(COALESCE(i.issued_on,i.period),1,7)')->orderBy('month_key');
