@@ -14,10 +14,18 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>{{ $title }} {{ $invoice->number }} · {{ $seller['name'] }}</title>
     <meta name="robots" content="noindex, nofollow, noarchive">
-    @include('billing::_paper')
+    @if($pdf ?? false)
+        @include('pdf.style')
+    @else
+        @include('billing::_paper')
+        <script src="{{ asset('document-share.js') }}" defer></script>
+        <style>.toolbar a {color:inherit;text-decoration:underline;margin:0 12px}</style>
+    @endif
 </head>
 <body>
-    <div class="toolbar"><button type="button" onclick="window.print()">Print / save as PDF</button></div>
+    @unless($pdf ?? false)
+    <div class="toolbar"><button type="button" onclick="window.print()">Print / save as PDF</button> <x-pdf-actions :url="request()->fullUrl()" /></div>
+    @endunless
     <main class="paper {{ $printedLines->count() <= 6 && mb_strlen(($seller['warranty'] ?? '').($seller['footer'] ?? '')) < 1200 ? 'short' : '' }}">
         <header class="brand">
             <div>@if ($logo)<img src="{{ $logo }}" alt="{{ $seller['name'] }}">@else Archived logo unavailable @endif</div>

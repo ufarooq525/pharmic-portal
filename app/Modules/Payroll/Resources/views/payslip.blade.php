@@ -12,6 +12,10 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Payslip {{ $person['name'] }} · {{ $month }}</title>
     <meta name="robots" content="noindex, nofollow, noarchive">
+    @if($pdf ?? false)
+        @include('pdf.style')
+    @else
+    <script src="{{ asset('document-share.js') }}" defer></script>
     @include('partials.view-transition-guard')
     @vite(['resources/css/app.css'])
     <script>
@@ -32,16 +36,18 @@
             #payslip section, #payslip header, #payslip footer, #payslip article { break-inside: avoid; }
         }
     </style>
+    @endif
 </head>
 <body class="mx-auto flex max-w-[850px] flex-col gap-4 p-3 sm:p-6">
-    <div class="no-print"><button type="button" class="btn btn-primary" onclick="window.print()">Print / save as PDF</button></div>
+    <div class="no-print"><button type="button" class="btn btn-primary" onclick="window.print()">Print / save as PDF</button> <x-pdf-actions :url="request()->fullUrl()" /></div>
     <main id="payslip" class="card min-w-0 gap-4 [overflow-wrap:anywhere]">
         <h2 class="sr-only">Payslip · {{ $person['name'] }} · {{ $month }}</h2>
         <div class="drawer-only no-print">
+            <x-pdf-actions :url="request()->fullUrl()" />
             <a href="{{ request()->fullUrl() }}" target="_blank" rel="noopener" class="btn btn-primary btn-sm">Print / save as PDF</a>
         </div>
         <div class="payroll-heading">
-        <x-letterhead>
+        <x-letterhead :image="$logo ?? null">
             <span class="label">Payslip · {{ $month }}</span>
             <b class="text-lg">{{ $person['name'] }}</b>
             <span>{{ $person['designation'] ?: 'Medical rep' }} · {{ $person['territory'] }}</span>

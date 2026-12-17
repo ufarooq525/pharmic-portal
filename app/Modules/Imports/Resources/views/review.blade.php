@@ -186,6 +186,7 @@
     <div class="flex flex-wrap items-center justify-between gap-2">
         <span class="text-sm text-muted">The 10% discount applies to each gross line for reporting only. Taxes and ledger balances stay unchanged.</span>
         <a href="{{ route('imports.sales-export', $import) }}" class="btn btn-sm" download>Customer sales CSV</a>
+        <x-pdf-actions :url="route('imports.sales-export', $import)" />
     </div>
     <section id="customers" class="card scroll-mt-4" aria-labelledby="cust-h">
         <div class="flex flex-wrap items-center justify-between gap-3">

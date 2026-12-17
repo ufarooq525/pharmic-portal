@@ -75,14 +75,18 @@ class DummyInvoiceController
             ->with('saved_dummy', $document->number);
     }
 
-    public function print(Request $request, DummyInvoice $document): View
+    public function print(Request $request, DummyInvoice $document): View|\Symfony\Component\HttpFoundation\StreamedResponse
     {
         abort_unless($request->user()->canSeeDistributor($document->distributor_id), 403);
 
-        return view('billing::print', [
+        $data = [
             'invoice' => $document, 'dummy' => true,
             'printedLines' => collect($document->items)->map(fn ($item) => (object) $item),
             'amounts' => (object) $document->print_snapshot['totals'],
-        ] + InvoicePrintDetails::fromSnapshot($document->print_snapshot));
+        ] + InvoicePrintDetails::fromSnapshot($document->print_snapshot);
+
+        return $request->query('format') === 'pdf'
+            ? \App\Support\Http\PdfDocument::render('billing::print', $data, $document->number)
+            : view('billing::print', $data);
     }
 }

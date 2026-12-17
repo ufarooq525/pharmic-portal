@@ -89,13 +89,17 @@ class PayrollController
     }
 
     /** Payslip to print or save as PDF. A medical rep can open only their own. */
-    public function payslip(Request $request, MedicalRep $rep): View
+    public function payslip(Request $request, MedicalRep $rep): View|\Symfony\Component\HttpFoundation\StreamedResponse
     {
         $user = $request->user();
         abort_unless(($user->can('payroll.view') && $user->visibleDistributorIds() === null) || (int) $user->medical_rep_id === $rep->id, 403);
         $period = Period::fromRequest($request);
         $row = $this->payroll->month($period, $rep->id)[0] ?? abort(404);
 
-        return view('payroll::payslip', ['period' => $period, 'row' => $row, 'breakdown' => $this->payroll->breakdown($period, $rep->id), 'staff' => $user->can('payroll.view') && $user->visibleDistributorIds() === null] + $this->ledger->statement($rep->id, $period));
+        $data = ['period' => $period, 'row' => $row, 'breakdown' => $this->payroll->breakdown($period, $rep->id), 'staff' => $user->can('payroll.view') && $user->visibleDistributorIds() === null] + $this->ledger->statement($rep->id, $period);
+
+        return $request->query('format') === 'pdf'
+            ? \App\Support\Http\PdfDocument::render('payroll::payslip', $data, 'payslip-'.$rep->id.'-'.$period->format('Y-m'))
+            : view('payroll::payslip', $data);
     }
 }

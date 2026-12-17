@@ -201,7 +201,7 @@ class InvoiceController
     }
 
     /** A clean page to print or save as PDF. */
-    public function print(Request $request, Invoice $invoice): View
+    public function print(Request $request, Invoice $invoice): View|\Symfony\Component\HttpFoundation\StreamedResponse
     {
         abort_unless($invoice->distributor_id === null || $request->user()->canSeeDistributor($invoice->distributor_id), 403);
 
@@ -211,7 +211,11 @@ class InvoiceController
             'creditNoteFor:id,number', 'creditNote:id,number,credit_note_for_id',
         ]);
 
-        return view('billing::print', ['invoice' => $invoice] + InvoicePrintDetails::forPrint($invoice));
+        $data = ['invoice' => $invoice] + InvoicePrintDetails::forPrint($invoice);
+
+        return $request->query('format') === 'pdf'
+            ? \App\Support\Http\PdfDocument::render('billing::print', $data, $invoice->number)
+            : view('billing::print', $data);
     }
 
     /** The kind the form opens on: Transfer out only for those allowed to make one. */
