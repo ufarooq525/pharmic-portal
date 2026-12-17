@@ -17,7 +17,7 @@ class RepPerformanceRepository
 {
     public function __construct(private readonly PackPreviewRepository $packs, private readonly DirectStatement $statement) {}
 
-    public function report(ReportRange $range, ?array $scope, ?int $rep, bool $personal, bool $ledger, bool $preview): array
+    public function report(ReportRange $range, ?array $scope, ?int $rep, bool $personal, bool $ledger, bool $preview, bool $wholeFiles = false): array
     {
         abort_if($personal && ! $rep, 403);
         $links = DB::table('customer_medical_rep')->select('customer_id', 'medical_rep_id')
@@ -29,6 +29,10 @@ class RepPerformanceRepository
 
         // Resolve return holds across all reps for a customer/product before narrowing to one seller.
         $all = $this->packs->lines($range->from, $range->to, $scope, $personal || $scope === null ? $rep : null);
+        // A monthly file cannot tell us how much was sold before a mid-month cutoff.
+        if ($wholeFiles && ! $range->to->isLastOfMonth()) {
+            $all = $all->reject(fn ($row) => $row['source'] === 'Distributor' && $row['month'] === $range->to->format('Y-m'));
+        }
         $shares = ! $personal && $ledger ? $this->statement->repShares($scope, $range->to) : null;
         $roster = DB::table('medical_reps')->orderBy('name')
             ->when($personal, fn ($q) => $q->where('id', $rep))
@@ -59,7 +63,7 @@ class RepPerformanceRepository
         $sources = $credited->groupBy('source')->map(fn ($rows, $source) => ['name' => $source] + $this->summary($rows, $preview));
         $review = $rep === null ? $all->whereNull('rep_id')->groupBy(fn ($r) => $r['month'].' · '.$r['distributor'].' · '.$r['reason'])
             ->map(fn ($rows, $label) => ['name' => $label] + $this->summary($rows, false)) : collect();
-        $coverage = $personal ? collect() : $this->coverage($range, $scope);
+        $coverage = $personal ? collect() : $this->coverage($range, $scope, $wholeFiles);
         $customers = $rep ? $this->customers($assigned, $credited, $preview) : collect();
 
         return compact('roster', 'team', 'totals', 'products', 'months', 'sources', 'review', 'coverage', 'customers', 'rep', 'range', 'personal', 'preview');
@@ -99,13 +103,14 @@ class RepPerformanceRepository
     }
 
     /** A confirmed file is a whole month. List gaps only from go-live and within the selected scope. */
-    private function coverage(ReportRange $range, ?array $scope): Collection
+    private function coverage(ReportRange $range, ?array $scope, bool $wholeFiles): Collection
     {
         $distributors = Distributor::sendsFiles()->when($scope !== null, fn ($q) => $q->whereIn('id', $scope))->orderBy('name')->pluck('name', 'id');
+        $until = $wholeFiles && ! $range->to->isLastOfMonth() ? $range->to->startOfMonth() : $range->to->addDay();
         $files = DB::table('imports')->whereIn('distributor_id', $distributors->keys())->where('status', ImportStatus::Confirmed->value)
-            ->where('period', '<', $range->to->addDay()->toDateString())->orderByDesc('period')->get(['period', 'distributor_id'])->groupBy('distributor_id');
+            ->where('period', '<', $until->toDateString())->orderByDesc('period')->get(['period', 'distributor_id'])->groupBy('distributor_id');
         $expected = collect();
-        for ($m = $range->from->max(CarbonImmutable::parse(config('pharmic.go_live'))->startOfMonth()); $m <= $range->to; $m = $m->addMonth()) {
+        for ($m = $range->from->max(CarbonImmutable::parse(config('pharmic.go_live'))->startOfMonth()); $m < $until; $m = $m->addMonth()) {
             $expected->put($m->format('Y-m'), $m->format('M Y'));
         }
 

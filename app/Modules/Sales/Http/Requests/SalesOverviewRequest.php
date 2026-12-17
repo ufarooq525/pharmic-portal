@@ -11,7 +11,7 @@ class SalesOverviewRequest extends FormRequest
 {
     public function rules(): array
     {
-        return [
+        return ($this->routeIs('dashboard') ? ['range' => ['sometimes', 'in:month,ytd,fytd']] : []) + [
             'distributor' => ['nullable', 'integer'],
             'product' => ['nullable', 'integer'],
             'rep' => ['nullable', 'integer'],

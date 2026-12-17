@@ -17,7 +17,7 @@ class RepPerformanceRequest extends FormRequest
 
     public function rules(): array
     {
-        return ['range' => ['nullable', 'in:month,ytd,fytd'], 'rep' => ['nullable', 'integer', 'min:1']];
+        return ['whole_files' => ['nullable', 'boolean'], 'range' => ['nullable', 'in:month,ytd,fytd'], 'rep' => ['nullable', 'integer', 'min:1']];
     }
 
     public function range(): ReportRange

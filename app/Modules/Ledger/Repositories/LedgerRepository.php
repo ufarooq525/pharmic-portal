@@ -46,12 +46,12 @@ class LedgerRepository
      *
      * @return list<array{account: Account, opening: float, invoiced: float, due: float, received: float, balance: float, status: mixed}>
      */
-    public function month(CarbonImmutable $period, ?array $allowed = null): array
+    public function month(CarbonImmutable $period, ?array $allowed = null, ?CarbonImmutable $through = null): array
     {
         $start = $period->startOfMonth()->toDateString();
-        // Up to (not including) the 1st of next month, so an entry on the last day counts even where
+        // Up to (not including) the day after the cutoff, so an entry on the last day counts even where
         // dates are stored with a time (SQLite).
-        $next = $period->startOfMonth()->addMonth()->toDateString();
+        $next = ($through ?? $period->endOfMonth())->addDay()->toDateString();
 
         $invBefore = $this->invoiceTotals(fn ($q) => $q->where('issued_on', '<', $start));
         $invDuring = $this->invoiceTotals(fn ($q) => $q->where('issued_on', '>=', $start)->where('issued_on', '<', $next));
