@@ -29,6 +29,9 @@
 @endphp
 <x-layouts.app title="Invoices" description="Invoices and return invoices to distributors and direct customers, with sales tax and withholding tax. Stock and the ledger follow them.">
     <x-page-header title="Invoices" :sub="$period->format('F Y').' · Invoices, returns and credit notes'">
+        @if ($canIssue && ! $correcting)
+            <a class="btn" data-no-soft href="{{ asset('offline/index.html') }}">Offline work</a>
+        @endif
         @if ($correcting)
             <a class="btn" href="{{ route('invoices.index', $q) }}">Exit correction</a>
         @elseif ($canTransferOut)

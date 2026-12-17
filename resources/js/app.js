@@ -25,6 +25,18 @@ function applyTheme(theme) {
     });
 }
 
+// A handover locks encrypted work without discarding unsent drafts.
+function lockOfflineWork() {
+    try { localStorage.removeItem('lotvia-offline-active'); } catch { /* Storage is disabled. */ }
+}
+try {
+    const activeOffline = localStorage.getItem('lotvia-offline-active');
+    if (activeOffline && activeOffline !== document.querySelector('meta[name="portal-user"]')?.content) lockOfflineWork();
+} catch { /* Storage is disabled. */ }
+document.addEventListener('submit', event => {
+    if (event.target.matches('[data-lock-offline]')) lockOfflineWork();
+}, true);
+
 document.addEventListener('click', (event) => {
     const toggle = event.target.closest('[data-theme-toggle]');
     if (!toggle) return;

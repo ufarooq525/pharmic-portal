@@ -10,6 +10,9 @@
 @endphp
 <x-layouts.app title="Accounts ledger">
     <x-page-header title="Accounts ledger" sub="Current balances across all months · {{ today()->format('j M Y') }}">
+        @can('ledger.record')
+            <a class="btn" data-no-soft href="{{ asset('offline/index.html') }}">Offline work</a>
+        @endcan
         @if ($directId && request('type') !== 'distributor')
             <a class="btn btn-primary" href="{{ route('ledger.direct',$month) }}">Direct sales statement</a>
         @endif
