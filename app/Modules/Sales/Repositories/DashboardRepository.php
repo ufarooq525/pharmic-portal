@@ -38,6 +38,7 @@ class DashboardRepository
         private readonly PayrollRepository $payroll,
         private readonly IncentiveRepository $incentives,
         private readonly InvoiceLineRepository $invoiceLines,
+        private readonly ProfitRepository $profit,
         private readonly InventoryRepository $inventory,
     ) {}
 
@@ -248,15 +249,21 @@ class DashboardRepository
             return [];
         }
 
-        $month = 'SUBSTR(COALESCE(i.issued_on, i.period), 1, 7)';
-        $rows = $this->invoiceLines->between($first, $end->endOfMonth(), ['scope' => $scope])
-            ->selectRaw("$month AS sales_month, COUNT(DISTINCT i.id) AS documents, SUM(il.value) AS net")
-            ->groupByRaw($month)->get()->keyBy('sales_month');
+        $lines = $this->invoiceLines->between($first, $end->endOfMonth(), ['scope' => $scope]);
+        $rows = $this->profit->invoiceMonths($lines);
         $result = [];
         for ($date = $first; $date->lte($end); $date = $date->addMonth()) {
             $key = $date->format('Y-m');
-            $result[] = ['month' => $key, 'label' => $date->format('M'),
-                'documents' => (int) ($rows[$key]->documents ?? 0), 'value' => round((float) ($rows[$key]->net ?? 0), 2)];
+            $row = $rows[$key] ?? null;
+            $result[] = [
+                'month' => $key, 'label' => $date->format('M'), 'name' => $date->format('F Y'),
+                'documents' => (int) ($row['documents'] ?? 0), 'value' => round((float) ($row['value_tp'] ?? 0), 2),
+                'gross_tp' => $row['gross_tp'] ?? null, 'discount' => $row['discount'] ?? null,
+                'cost' => empty($row['missing_cost']) ? ($row['cost'] ?? null) : null,
+                'value_exfp' => empty($row['missing_rate']) ? ($row['value_exfp'] ?? null) : null,
+                'profit' => $row['profit'] ?? null, 'margin' => $row['margin'] ?? null,
+                'flagged' => (int) ($row['flagged'] ?? 0),
+            ];
         }
 
         return $result;

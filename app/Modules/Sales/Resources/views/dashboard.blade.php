@@ -120,9 +120,10 @@
             @endif
             <a class="workspace-link mt-auto" href="{{ route('workspace.board', $q) }}">All tasks <x-icon name="arrow" :size="15" /></a>
         </section>
-
-
     </div>
+    @if ($invoiceMonths)
+        @include('sales::_home-profit', ['months' => $invoiceMonths])
+    @endif
     @if ($recent !== null)
         <section class="card">
             <div class="flex flex-wrap items-center justify-between gap-2">
