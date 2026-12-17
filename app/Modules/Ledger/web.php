@@ -3,7 +3,16 @@
 use App\Modules\Ledger\Http\Controllers\Web\DirectStatementController;
 use App\Modules\Ledger\Http\Controllers\Web\LedgerPageController;
 use App\Modules\Ledger\Http\Controllers\Web\OpeningsController;
+use App\Modules\Ledger\Http\Controllers\Web\SupplierController;
 use Illuminate\Support\Facades\Route;
+
+Route::middleware(['auth','permission:ledger.view','all-distributors'])->prefix('ledger/suppliers')->name('suppliers.')->controller(SupplierController::class)->group(function () {
+    Route::get('{supplier?}', 'index')->whereNumber('supplier')->name('index');
+    Route::post('/', 'store')->middleware('permission:stock.receive')->name('store');
+    Route::post('{supplier}/payments', 'pay')->middleware('permission:ledger.record')->name('pay');
+});
+Route::post('inventory/receipts/{receipt}/supplier', [SupplierController::class,'link'])
+    ->middleware(['auth','permission:stock.receive'])->name('suppliers.link');
 
 // An account is a distributor ("d:5") or a direct customer ("c:42"), passed as ?account= / account=.
 Route::middleware('auth')->prefix('ledger')->name('ledger.')->controller(LedgerPageController::class)->group(function () {

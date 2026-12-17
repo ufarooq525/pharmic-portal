@@ -4,6 +4,7 @@ namespace App\Modules\Sales\Http\Controllers\Web;
 
 use App\Modules\Catalog\Models\Product;
 use App\Modules\Catalog\Repositories\ProductRepository;
+use App\Modules\Ledger\Models\SupplierAccount;
 use App\Modules\Sales\Actions\CorrectProduct;
 use App\Modules\Sales\Enums\StockMovementType;
 use App\Modules\Sales\Http\Requests\CorrectProductRequest;
@@ -24,6 +25,7 @@ class InventoryController
         $canEditRates = $request->user()->can('products.rates');
 
         return view('sales::inventory', [
+            'suppliers' => $canReceive ? SupplierAccount::orderBy('name')->pluck('name', 'id') : collect(),
             'period' => $period,
             'rows' => $inventory->stockFor($period),
             'products' => $products->active(['id', 'name', 'code']),
@@ -50,6 +52,7 @@ class InventoryController
     {
         return view('sales::receipts', [
             'period' => Period::fromRequest($request),
+            'suppliers' => $request->user()->can('stock.receive') ? SupplierAccount::orderBy('name')->pluck('name', 'id') : collect(),
             'receipts' => $receipts->latest(),
             'canRevert' => $request->user()->can('stock.revert'),
         ]);

@@ -107,17 +107,31 @@
             <form method="post" action="{{ route('inventory.receipts.store') }}" enctype="multipart/form-data" class="flex flex-col gap-4">
                 @csrf
                 <div class="grid gap-4 sm:grid-cols-[repeat(auto-fit,minmax(170px,1fr))]">
+                    <label class="grid gap-1">Supplier account
+                        <select name="supplier_account_id" class="field">
+                            <option value="">Stock only or enter a new supplier</option>
+                            @foreach($suppliers as $id=>$name)
+                                <option value="{{ $id }}" @selected((string)old('supplier_account_id',request('supplier_account_id')) === (string)$id)>{{ $name }}</option>
+                            @endforeach
+                        </select>
+                    </label>
                     <x-transaction-date id="r-date" name="received_on" label="Date received" :period="$period" />
                 </div>
+                <p class="text-muted text-sm">Select a supplier to add this delivery to its ledger. Enter the purchase rate for each product, including zero for free stock.</p>
+                <details class="fold" @if(old('new_supplier')) open @endif>
+                    <summary>New supplier with zero opening balance</summary>
+                    <label class="grid gap-1">New company name<input name="new_supplier" class="field" maxlength="150" value="{{ old('new_supplier') }}"></label>
+                    <p class="text-muted text-sm">For an existing balance, add the supplier in Accounts ledger first.</p>
+                </details>
                 <details class="fold" @if (old('supplier') || old('reference') || old('note')) open @endif>
-                    <summary>Supplier, delivery number or note (optional)</summary>
+                    <summary>Delivery number or note (optional)</summary>
                     <div class="grid gap-3 sm:grid-cols-2">
                         <div class="flex flex-col gap-1.5">
                             <label for="r-ref" class="label">Invoice or delivery number</label>
                             <input id="r-ref" name="reference" maxlength="100" value="{{ old('reference') }}" class="field">
                         </div>
                         <div class="flex flex-col gap-1.5">
-                            <label for="r-sup" class="label">Supplier</label>
+                            <label for="r-sup" class="label">Stock-only supplier note (no ledger entry)</label>
                             <input id="r-sup" name="supplier" maxlength="150" value="{{ old('supplier') }}" class="field">
                         </div>
                         <div class="flex flex-col gap-1.5">
