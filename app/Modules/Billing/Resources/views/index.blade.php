@@ -40,6 +40,8 @@
         @endif
     </x-page-header>
 
+    @include('billing::_register-tabs', ['dummy' => false])
+
     @if ($issued)
         <section class="card gap-3" aria-labelledby="issued-h">
             <div class="flex flex-wrap items-center justify-between gap-3">

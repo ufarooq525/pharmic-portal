@@ -1,9 +1,10 @@
 @php
     use App\Modules\Billing\Enums\InvoiceKind;
+    $dummy = $dummy ?? false;
 @endphp
 <details class="invoice-editor" id="new-invoice" @if ($creating) open @endif>
-    <summary class="invoice-summary btn btn-sm" @if ($correcting) hidden @endif><span>Hide form</span><span>Show form</span></summary>
-    <form method="post" action="{{ $isTransfer ? route('invoices.transfer-out') : route('invoices.store') }}" data-transfer-url="{{ route('invoices.transfer-out.preview') }}" id="invoice-form" data-price-url="{{ route('invoices.preview') }}">
+    <summary class="invoice-summary btn btn-sm" @if ($correcting || $dummy) hidden @endif><span>Hide form</span><span>Show form</span></summary>
+    <form method="post" action="{{ $dummy ? route('invoices.dummy.store') : ($isTransfer ? route('invoices.transfer-out') : route('invoices.store')) }}" data-transfer-url="{{ route('invoices.transfer-out.preview') }}" id="invoice-form" data-price-url="{{ route($dummy ? 'invoices.dummy.preview' : 'invoices.preview') }}">
         @csrf
         <section class="card bill-fields">
             @if ($correcting)
@@ -15,6 +16,13 @@
                     <input name="correction_reason" id="correction-reason" value="{{ old('correction_reason') }}" required maxlength="255" class="field">
                 </div>
             @endif
+            @if ($dummy)
+                <input type="hidden" name="kind" value="dummy">
+                <div class="grid gap-1 rounded-xl border border-line bg-sunk p-4">
+                    <b>Dummy invoice</b>
+                    <span class="text-sm">For reference only. Saving won’t move stock or charge this account.</span>
+                </div>
+            @else
             <fieldset class="bill-types" @if ($correcting) hidden @endif>
                 <legend class="sr-only">Document type</legend>
                 @foreach ($kinds as $k)
@@ -25,6 +33,7 @@
                     </label>
                 @endforeach
             </fieldset>
+            @endif
 
             <div class="grid gap-4 sm:grid-cols-2">
                 <div class="flex min-w-0 flex-col gap-1.5" data-account-only @if ($isTransfer) hidden @endif>
@@ -49,6 +58,7 @@
                     @endif
                     @if ($canAddDirect && ! $correcting)<a class="text-xs font-bold" href="{{ route('customers.direct.index', $q + ['add' => 'direct']) }}#direct-form">New direct customer</a>@endif
                 </div>
+                @unless ($dummy)
                 <div class="flex min-w-0 flex-col gap-1.5" data-account-only @if ($isTransfer) hidden @endif>
                     <label for="inv-rep" class="label">Medical rep</label>
                     <select id="inv-rep" name="medical_rep" required class="field" data-invoice-rep @disabled($isTransfer)>
@@ -61,6 +71,7 @@
                     </select>
                     <span class="text-[13px] text-muted">Product reps take priority on direct sales. Choose No medical rep to leave every line unassigned.</span>
                 </div>
+                @endunless
                 <div class="flex flex-col gap-1.5">
                     <label for="inv-date" class="label">Date</label>
                     @if ($correcting)
@@ -73,7 +84,7 @@
                         <p class="text-sm text-warn">Future dates cannot be issued. Choose today or an earlier date.</p>
                     @endif
                 </div>
-                <div class="flex flex-col gap-3 sm:flex-row">
+                <div class="flex flex-col gap-3 sm:flex-row {{ $dummy ? 'sm:col-span-2' : '' }}">
                     <div class="flex min-w-0 flex-1 flex-col gap-1.5">
                         <label for="inv-ref" class="label">Reference (optional)</label>
                         <input id="inv-ref" name="reference" maxlength="100" value="{{ old('reference', $correcting?->reference) }}" class="field" placeholder="Order or delivery no.">
@@ -88,6 +99,7 @@
 
             <div class="flex flex-col gap-2">
                 <span class="label">Products</span>
+                @if ($dummy)<p class="text-sm text-muted">Leave TP blank to use the dated trade price. An entered price applies only to this document.</p>@endif
                 <div class="table-wrap">
                     <table class="data invoice-items" aria-label="Products">
                         <thead><tr><th scope="col">Product</th><th scope="col" class="r">Units</th><th scope="col" class="r" data-account-only @if ($isTransfer) hidden @endif>Bonus</th><th scope="col" class="r" data-account-only @if ($isTransfer) hidden @endif title="Price per bonus unit; leave blank to give it free">Bonus price</th><th scope="col"><span class="sr-only">Remove</span></th></tr></thead>
@@ -103,7 +115,7 @@
                     <button type="button" class="btn btn-sm" data-add-row="#invoice-lines" data-template="#invoice-line-template"><x-icon name="plus" :size="15" /> Add product</button>
                     </div>
                 <p class="m-0 text-[13px] text-muted" data-account-only @if ($isTransfer) hidden @endif>Leave Bonus price blank for free items. For bonus only, leave Units blank.</p>
-                <span class="text-[13px] text-muted" data-account-only @if ($isTransfer) hidden @endif>Prices, sales tax and withholding tax come from each product’s rate on the invoice date.</span>
+                <span class="text-[13px] text-muted" data-account-only @if ($isTransfer || $dummy) hidden @endif>Prices, sales tax and withholding tax come from each product’s rate on the invoice date.</span>
                 <span class="text-[13px] text-muted" data-transfer-only @unless ($isTransfer) hidden @endunless>Valued at each product’s trade price on the date, with no sales tax or withholding tax. No account or ledger is charged.</span>
             </div>
 
@@ -112,6 +124,7 @@
                 <input id="inv-note" name="note" maxlength="255" value="{{ old('note', $correcting?->note) }}" class="field" @required($isTransfer) data-transfer-required placeholder="{{ $isTransfer ? 'e.g. Expired batch 2410' : '' }}" data-transfer-placeholder="e.g. Expired batch 2410">
             </div>
 
+            @unless ($dummy)
             @if (filled($terms = \App\Support\Company::get()->warrantyText))
                 <div data-warranty @if ($chosenKind !== InvoiceKind::Invoice) hidden @endif>
                     <label class="flex items-center gap-2 font-semibold">
@@ -123,8 +136,9 @@
             @elseif (auth()->user()->can('users.manage') && ! $correcting)
                 <a class="link-btn" href="{{ route('company.edit') }}#warranty-text">Set up invoice warranty</a>
             @endif
+            @endunless
             <details class="fold" data-bill-breakdown @if (! $preview) hidden @endif>
-                <summary>Prices, reps and taxes by product</summary>
+                <summary>{{ $dummy ? 'Prices and taxes by product' : 'Prices, reps and taxes by product' }}</summary>
                 <div>@if ($preview) @include('billing::_lines', ['precision' => 2] + $preview) @endif</div>
             </details>
         </section>
@@ -138,11 +152,11 @@
                 @endif
             </div>
             <button type="submit" name="action" value="preview" class="btn btn-primary" data-preview-action>Check figures</button>
-            <small class="text-muted">Rates use the selected date. Nothing is saved until you confirm.</small>
+            <small class="text-muted">{{ $dummy ? 'Blank prices use the rate on the selected date.' : 'Rates use the selected date. Nothing is saved until you confirm.' }}</small>
         </aside>
         <div class="phone-issue">
             <span>Total <strong data-phone-total>—</strong></span>
-            <button type="button" class="btn btn-primary" data-phone-issue disabled>Issue</button>
+            <button type="button" class="btn btn-primary" data-phone-issue disabled>{{ $dummy ? 'Save dummy' : 'Issue' }}</button>
         </div>
     </form>
 </details>

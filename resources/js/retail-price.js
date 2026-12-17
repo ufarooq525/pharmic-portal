@@ -1,3 +1,10 @@
+// Keep invalid input visible for correction instead of silently changing the amount.
+document.addEventListener('input', ({ target }) => {
+    if (!target.matches('input[type=number][name$="_price"], input[type=number][name$="_price]"]')) return;
+    const invalid = target.value && !/^\d*(?:\.\d{0,2})?$/.test(target.value);
+    target.setCustomValidity(invalid ? 'Enter a price with up to two decimal places, for example 105.10.' : '');
+});
+
 // Preserve manual TP rates unless the operator explicitly requests the retail conversion.
 document.addEventListener('click', event => {
     const button = event.target.closest('[data-use-retail]');

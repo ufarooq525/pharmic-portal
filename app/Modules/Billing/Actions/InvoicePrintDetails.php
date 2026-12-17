@@ -56,6 +56,11 @@ class InvoicePrintDetails
                 'buyerCode' => $invoice->customer?->code, 'buyerPhone' => ($invoice->customer ?? $invoice->distributor)?->phone];
         }
 
+        return self::fromSnapshot($seller);
+    }
+
+    public static function fromSnapshot(array $seller): array
+    {
         $logo = asset('images/pharmic-lh-logo.svg');
         if ($path = $seller['logo'] ?? null) {
             $disk = Storage::disk('local');

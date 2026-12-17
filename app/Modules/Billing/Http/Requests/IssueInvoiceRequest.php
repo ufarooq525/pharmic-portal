@@ -50,7 +50,8 @@ class IssueInvoiceRequest extends FormRequest
             'lines.*.product_id' => ['required', 'integer', 'exists:products,id'],
             'lines.*.units' => ['numeric', 'min:0', 'max:1000000'],
             'lines.*.bonus' => ['nullable', 'numeric', 'min:0', 'max:1000000'],
-            'lines.*.bonus_price' => ['nullable', 'numeric', 'min:0', 'max:10000000'],
+            'lines.*.trade_price' => ['prohibited'],
+            'lines.*.bonus_price' => ['nullable', 'numeric', 'decimal:0,2', 'min:0', 'max:10000000'],
             'action' => ['nullable', Rule::in(['preview', 'issue'])],
         ];
     }
@@ -69,6 +70,7 @@ class IssueInvoiceRequest extends FormRequest
             'lines.*.bonus.numeric' => 'Line :position: bonus must be a number.',
             'lines.*.bonus.min' => 'Line :position: bonus can’t be below 0.',
             'lines.*.bonus.max' => 'Line :position: that is too much bonus.',
+            'lines.*.bonus_price.decimal' => 'Line :position: enter a bonus price with up to two decimal places.',
             'lines.*.bonus_price.numeric' => 'Line :position: the bonus price must be a number.',
             'lines.*.bonus_price.min' => 'Line :position: the bonus price can’t be below 0.',
         ];

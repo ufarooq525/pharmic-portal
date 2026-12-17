@@ -562,10 +562,11 @@ document.addEventListener('click', event => {
     if (event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
     const action = event.target.closest('[data-start-bill]');
     const editor = document.getElementById('new-invoice');
-    if (action && editor && !editor.querySelector('[name=corrects]')) {
+    // A dummy document cannot switch into a posting form. Follow the normal link instead.
+    const kind = action && editor?.querySelector('input[name="kind"][value="' + action.dataset.startBill + '"]');
+    if (kind && !editor.querySelector('[name=corrects]')) {
         event.preventDefault();
         editor.open = true;
-        const kind = editor.querySelector('input[name="kind"][value="' + action.dataset.startBill + '"]');
         if (!kind.checked) kind.click();
         editor.scrollIntoView({block:'start'});
         const account = editor.querySelector('#inv-account');

@@ -88,7 +88,7 @@ export function priceInvoice(form) {
                 const id = note.closest('tr').querySelector('select').value;
                 note.textContent = data.history?.[id] || '';
             });
-            if (!transfer && !form.elements.medical_rep.value) {
+            if (!transfer && form.elements.medical_rep && !form.elements.medical_rep.value) {
                 result.querySelector('[value=issue]').disabled = true;
                 result.querySelector('.text-warn')?.remove();
                 result.insertAdjacentHTML('beforeend', '<p class="text-sm text-warn">Choose a medical rep or select No medical rep.</p>');
@@ -121,7 +121,7 @@ for (const type of ['input', 'change']) {
                 requestAnimationFrame(() => focusPicker(product));
             }
         } else if (target.matches('#invoice-lines select')) {
-            const units = target.closest('tr').querySelector('input[type=number]');
+            const units = target.closest('tr').querySelector('input[name$="[units]"]');
             requestAnimationFrame(() => {
                 units.focus();
                 units.select();

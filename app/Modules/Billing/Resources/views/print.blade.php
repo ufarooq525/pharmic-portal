@@ -1,19 +1,23 @@
 @php
-    $isTransfer = $invoice->isTransferOut();
-    $isReturn = $invoice->kind === \App\Modules\Billing\Enums\InvoiceKind::ReturnInvoice;
+    $dummy = $dummy ?? false;
+    $title = $dummy ? 'Dummy Invoice' : $invoice->kind->label();
+    $printedLines = $printedLines ?? $invoice->lines;
+    $amounts = $amounts ?? $invoice;
+    $isTransfer = ! $dummy && $invoice->isTransferOut();
+    $isReturn = ! $dummy && $invoice->kind === \App\Modules\Billing\Enums\InvoiceKind::ReturnInvoice;
 @endphp
 <!doctype html>
 <html lang="en">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>{{ $invoice->kind->label() }} {{ $invoice->number }} · {{ $seller['name'] }}</title>
+    <title>{{ $title }} {{ $invoice->number }} · {{ $seller['name'] }}</title>
     <meta name="robots" content="noindex, nofollow, noarchive">
     @include('billing::_paper')
 </head>
 <body>
     <div class="toolbar"><button type="button" onclick="window.print()">Print / save as PDF</button></div>
-    <main class="paper {{ $invoice->lines->count() <= 6 && mb_strlen(($seller['warranty'] ?? '').($seller['footer'] ?? '')) < 1200 ? 'short' : '' }}">
+    <main class="paper {{ $printedLines->count() <= 6 && mb_strlen(($seller['warranty'] ?? '').($seller['footer'] ?? '')) < 1200 ? 'short' : '' }}">
         <header class="brand">
             <div>@if ($logo)<img src="{{ $logo }}" alt="{{ $seller['name'] }}">@else Archived logo unavailable @endif</div>
             <div>
@@ -28,8 +32,8 @@
         </header>
         <div class="document">
             <div>@include('billing::_barcode', ['number' => $invoice->number])<small>{{ $invoice->number }}</small></div>
-            <h2>{{ $invoice->kind->label() }}</h2>
-            <b class="right">{{ $invoice->status->label() }}</b>
+            <h2>{{ $title }}</h2>
+            <b class="right">{{ $dummy ? 'Reference only' : $invoice->status->label() }}</b>
         </div>
         <section class="parties">
             <div>
@@ -38,26 +42,28 @@
                     <p>{{ $invoice->note ?? $invoice->creditNoteFor?->note }}</p>
                 @else
                     <span class="label">Bill to @if ($buyerCode) · {{ $buyerCode }} @endif</span>
-                    <p><strong>{{ $invoice->billTo() }}</strong></p>
+                    <p><strong>{{ $dummy ? $invoice->bill_to : $invoice->billTo() }}</strong></p>
                     @if ($buyerPhone)<p>Phone {{ $buyerPhone }}</p>@endif
-                    <p>Medical rep · {{ $invoice->repLabel() }}</p>
+                    @unless ($dummy)<p>Medical rep · {{ $invoice->repLabel() }}</p>@endunless
                 @endif
             </div>
             <div class="right">
                 <strong>{{ $invoice->number }}</strong>
-                <p>{{ $invoice->kind->label() }} date {{ ($invoice->issued_on ?? $invoice->issued_at)?->format('d-m-Y') }}</p>
+                <p>{{ $title }} date {{ ($invoice->issued_on ?? $invoice->issued_at)?->format('d-m-Y') }}</p>
                 <small>Created {{ fmt_timestamp($invoice->created_at) }}</small>
                 @if ($invoice->reference)<p>Reference {{ $invoice->reference }}</p>@endif
+                @unless ($dummy)
                 @if ($invoice->replaces)<p>Replaces {{ $invoice->replaces->number }}</p>@endif
                 @if ($invoice->replacement)<p>Replaced by {{ $invoice->replacement->number }}</p>@endif
                 @if ($invoice->creditNote)<p>Cancelled by {{ $invoice->creditNote->number }}</p>@endif
                 @if ($invoice->creditNoteFor)<p>Reverses {{ $invoice->creditNoteFor->number }} · {{ $invoice->cancel_reason }}</p>@endif
+                @endunless
             </div>
         </section>
         <table>
             <thead>
                 <tr>
-                    <th scope="col" class="item">Product</th>
+                    <th scope="col" class="item">{{ $dummy ? 'Dummy invoice · Product' : 'Product' }}</th>
                     <th scope="col">TP</th><th scope="col">Units</th><th scope="col">Bonus</th>
                     <th scope="col">Gross</th>
                     @if ($invoice->discount_percent)<th scope="col">Discount<small>{{ fmt_pct($invoice->discount_percent, 2) }}</small></th>@endif
@@ -68,11 +74,11 @@
                 </tr>
             </thead>
             <tbody>
-                @foreach ($invoice->lines as $line)
+                @foreach ($printedLines as $line)
                     <tr>
                         <td class="item"><b>{{ $loop->iteration }}. {{ $line->product_name }}</b>
                             @if (! $line->units && $line->bonus)<small>Bonus item</small>@endif
-                            @if ($line->rep_source && $invoice->customer)<small>{{ $line->creditedRep?->name ?? 'No medical rep' }}</small>@endif
+                            @if (! $dummy && $line->rep_source && $invoice->customer)<small>{{ $line->creditedRep?->name ?? 'No medical rep' }}</small>@endif
                         </td>
                         <td data-title="TP">{{ fmt_price($line->rate) }}</td>
                         <td data-title="Units">{{ fmt_num($line->units) }}</td>
@@ -92,36 +98,40 @@
         </table>
         <section class="summary">
             <div>
-                <b>{{ $invoice->lines->count() }} {{ Str::plural('item', $invoice->lines->count()) }} · {{ fmt_num($invoice->units) }} units · {{ fmt_num($invoice->bonus) }} bonus</b>
-                <p>Total packs {{ fmt_num($invoice->units + $invoice->bonus) }}</p>
+                <b>{{ $printedLines->count() }} {{ Str::plural('item', $printedLines->count()) }} · {{ fmt_num($amounts->units) }} units · {{ fmt_num($amounts->bonus) }} bonus</b>
+                <p>Total packs {{ fmt_num($amounts->units + $amounts->bonus) }}</p>
                 @if ($invoice->note && ! $isTransfer)<p>{{ $invoice->note }}</p>@endif
                 @if ($isReturn)<p>Goods returned. These amounts reduce the balance due.</p>@endif
             </div>
             <div class="amounts">
                 @unless ($isTransfer)
                     @if ($invoice->discount_percent)
-                        <p>Gross amount <span>{{ fmt_rs($invoice->value + $invoice->discount_amount, 2) }}</span></p>
-                        <p>TP discount ({{ fmt_pct($invoice->discount_percent, 2) }}) <span>{{ fmt_rs(-$invoice->discount_amount, 2) }}</span></p>
+                        <p>Gross amount <span>{{ fmt_rs($amounts->value + $amounts->discount_amount, 2) }}</span></p>
+                        <p>TP discount ({{ fmt_pct($invoice->discount_percent, 2) }}) <span>{{ fmt_rs(-$amounts->discount_amount, 2) }}</span></p>
                     @endif
-                    <p>Product value <span>{{ fmt_rs($invoice->value, 2) }}</span></p>
-                    <p>Sales tax <span>{{ fmt_rs($invoice->sales_tax, 2) }}</span></p>
-                    <p>Withholding tax <span>{{ fmt_rs($invoice->withholding_tax, 2) }}</span></p>
+                    <p>Product value <span>{{ fmt_rs($amounts->value, 2) }}</span></p>
+                    <p>Sales tax <span>{{ fmt_rs($amounts->sales_tax, 2) }}</span></p>
+                    <p>Withholding tax <span>{{ fmt_rs($amounts->withholding_tax, 2) }}</span></p>
                 @endunless
                 <p class="grand">Total <span>{{ fmt_rs($invoice->total, 2) }}</span></p>
                 <b>{{ amount_in_words($invoice->total) }}</b>
             </div>
         </section>
         <footer>
-            @if (! empty($seller['warranty']) && ! $invoice->isCreditNote())
+            @if (! $dummy && ! empty($seller['warranty']) && ! $invoice->isCreditNote())
                 <b>Warranty</b>
                 <p class="terms">{{ $seller['warranty'] }}</p>
             @endif
             @if (! empty($seller['footer']))<p class="terms">{{ $seller['footer'] }}</p>@endif
-            <small>Prepared by {{ $invoice->issuedBy?->name }}</small>
+            <small>Prepared by {{ $dummy ? $seller['prepared_by'] : $invoice->issuedBy?->name }}</small>
+            @if ($dummy)
+                <p><b>DUMMY INVOICE · For reference only. No payment due.</b></p>
+            @else
             <div class="signatures">
                 <span>{{ $isTransfer ? 'Approved by' : 'Received by' }}</span>
                 <span>{{ $seller['signatory'] ?? '' }}<small>For {{ $seller['name'] }}</small></span>
             </div>
+            @endif
         </footer>
     </main>
 </body>
