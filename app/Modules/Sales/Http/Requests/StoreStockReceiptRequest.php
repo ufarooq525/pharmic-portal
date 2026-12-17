@@ -14,6 +14,8 @@ class StoreStockReceiptRequest extends FormRequest
         return [
             'received_on' => ['required', 'date', 'before_or_equal:today'],
             'reference' => ['nullable', 'string', 'max:100'],
+            'supplier_account_id' => ['nullable', 'integer', 'exists:supplier_accounts,id'],
+            'new_supplier' => ['nullable', 'string', 'max:150', 'unique:supplier_accounts,name', 'prohibits:supplier_account_id'],
             'supplier' => ['nullable', 'string', 'max:150'],
             'note' => ['nullable', 'string', 'max:255'],
             'file' => ['nullable', 'file', 'mimes:csv,txt', 'max:2048'],
@@ -27,7 +29,7 @@ class StoreStockReceiptRequest extends FormRequest
     /** @return array{received_on: string, reference: ?string, supplier: ?string, note: ?string} */
     public function receiptDetails(): array
     {
-        return $this->safe()->only(['received_on', 'reference', 'supplier', 'note']) + ['reference' => null, 'supplier' => null, 'note' => null];
+        return $this->safe()->only(['received_on', 'reference', 'supplier', 'note', 'supplier_account_id', 'new_supplier']) + ['reference' => null, 'supplier' => null, 'note' => null];
     }
 
     /** Rows typed by hand; empty rows are skipped. @return list<array{product_id: int, units: float, unit_cost: ?float}> */

@@ -7,10 +7,12 @@
 <x-layouts.app title="Per-pack preview" description="Compare current incentives with direct and distributor customer sales.">
     <x-page-header title="Per-pack preview" :sub="$period->format('F Y').' · '.($closed ? 'Closed month. ' : '').'Preview only. Payslips stay unchanged.'">
         <a class="btn" href="{{ route('payroll.packs.export', $q) }}" download>All sales CSV</a>
+        <x-pdf-actions :url="route('payroll.packs.export', $q)" />
     </x-page-header>
     <nav class="tabs" aria-label="Pay calculation">
         <a class="tab" href="{{ route('payroll.index', $q) }}">Payroll</a>
         <a class="tab" aria-current="page" href="{{ route('payroll.packs', $q) }}">Per-pack preview</a>
+            <a class="tab" href="{{ route('payroll.distributor',$q) }}">Distributor sales</a>
     </nav>
     <div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <x-kpi label="Current incentive" :value="fmt_rs($current, 2)" note="Existing payroll" />
@@ -68,7 +70,7 @@
                     <strong>{{ $line['customer'] }}</strong>
                     <span class="block text-muted">{{ $line['source'] === 'Direct' ? 'Direct' : $line['distributor'] }} · {{ $line['reference'] }}</span>
                 </div>
-                <div><b>{{ $line['product'] }}</b><span class="block text-muted">{{ $line['rep'] }} · DP {{ fmt_price($line['exfp_price']) }}</span></div>
+                <div><b>{{ $line['product'] }}</b><span class="block text-muted">{{ $line['rep'] }} · Ex-FP {{ fmt_price($line['exfp_price']) }}</span></div>
                 <div>
                     {{ $count($line['units']) }} packs × {{ fmt_rs($line['rate'],2) }}
                     <small class="block text-muted">{{ $line['estimated'] ? 'Estimated rate' : 'Saved rate' }} · {{ fmt_rs($line['exfp'],2) }} Ex-FP</small>

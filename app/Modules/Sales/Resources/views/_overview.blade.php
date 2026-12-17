@@ -62,7 +62,7 @@
     <section class="card span-12" aria-labelledby="prod-h">
         <x-card-head id="prod-h" title="Units by product" icon="pill" tone="c3">Sold units, excluding bonus</x-card-head>
         @if ($byProduct)
-            <ul class="m-0 grid list-none gap-x-8 gap-y-3.5 p-0 lg:grid-cols-2">
+            <ul class="m-0 grid grid-cols-1 list-none gap-x-8 gap-y-3.5 p-0 lg:grid-cols-2">
                 @foreach ($byProduct as $i => $item)
                     <li class="flex flex-col gap-1.5">
                         <span class="flex items-baseline justify-between gap-3">
@@ -134,7 +134,7 @@
             @endcan
         </x-card-head>
         @if ($stock)
-            <ul class="m-0 grid list-none gap-x-8 gap-y-3.5 p-0 lg:grid-cols-2">
+            <ul class="m-0 grid grid-cols-1 list-none gap-x-8 gap-y-3.5 p-0 lg:grid-cols-2">
                 @foreach (array_slice($stock, 0, 6) as $s)
                     @php([$lvl, $tone] = $levels[$s['level']])
                     <li class="flex items-center gap-3">

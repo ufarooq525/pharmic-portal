@@ -8,8 +8,12 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 class CsvDownload
 {
     /** @param iterable<array<int, mixed>> $rows */
-    public static function make(string $filename, array $headings, iterable $rows): StreamedResponse
+    public static function make(string $filename, array $headings, iterable $rows, ?string $title = null): StreamedResponse
     {
+        if (request()->query('format') === 'pdf') {
+            return PdfDocument::table($filename, $headings, $rows, $title);
+        }
+
         return response()->streamDownload(function () use ($headings, $rows) {
             $out = fopen('php://output', 'w');
             fwrite($out, "\xEF\xBB\xBF");

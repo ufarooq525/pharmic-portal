@@ -1,7 +1,7 @@
 @php
     $group=$filters['group'];
     $channel=$filters['channel'];
-    $groups=['product'=>'Products','account'=>'Customers','month'=>'Months','items'=>'Invoice lines'];
+    $groups=['product'=>'Products','account'=>'Accounts','rep'=>'Medical reps','month'=>'Months','items'=>'Invoice lines'];
     $sources=[''=>'All invoices','direct'=>'Direct customers','distributor'=>'Distributors'];
     $show = fn ($value) => is_null($value) ? '—' : fmt_num($value,2);
     $margin = fn ($value) => is_null($value) ? '—' : fmt_pct($value,2);
@@ -13,6 +13,8 @@
             $params+=['range'=>'custom','from'=>$range->from->max($month)->toDateString(),'to'=>$range->to->min($month->endOfMonth())->toDateString()];
         } elseif ($group==='account') {
             $params+=['account'=>$row['is_direct'] ? 'c:'.$row['customer_id'] : 'd:'.$row['distributor_id']];
+        } elseif ($group==='rep') {
+            $params+=['rep'=>$row['rep_id'] ?? 0];
         } else {
             $params+=['product'=>$row['product_id']];
         }
@@ -21,7 +23,17 @@
 @endphp
 <nav class="tabs flex-wrap self-start no-print" aria-label="Invoice channel">
     @foreach ($sources as $key=>$label)
-        <a class="tab" href="{{ $change(['channel'=>$key ?: null]) }}" @if ((string)$channel===$key) aria-current="page" @endif>{{ $label }}</a>
+        @php
+            $params=['channel'=>$key ?: null];
+            if ($key && $key !== $channel) {
+                $prefix=$key==='direct' ? 'c:' : 'd:';
+                if (!str_starts_with((string)$filters['account'],$prefix)) {
+                    $params+=['account'=>null,'distributor'=>null];
+                }
+                if ($group==='product' && !$filters['product']) $params['group']='account';
+            }
+        @endphp
+        <a class="tab" href="{{ $change($params) }}" @if ((string)$channel===$key) aria-current="page" @endif>{{ $label }}</a>
     @endforeach
 </nav>
 <div class="hidden print:block">
@@ -39,9 +51,9 @@
 @endif
 @if ($rows->isNotEmpty())
     <div class="profit-summary">
-        <div><span>Net sales at TP</span><b>{{ fmt_rs($totals['value_tp'],2) }}</b></div>
-        <div><span>DP / Ex-FP</span><b>{{ fmt_rs($totals['value_exfp'],2) }}</b></div>
+        <div><span>Net trade value (DP)</span><b>{{ fmt_rs($totals['value_tp'],2) }}</b></div>
         <div><span>Billed cost</span><b>{{ fmt_rs($totals['cost'],2) }}</b></div>
+        <div><span>Ex-FP value</span><b>{{ fmt_rs($totals['value_exfp'],2) }}</b></div>
         <div class="profit-result"><span>Gross profit at Ex-FP</span><b>{{ $totals['profit'] === null ? 'Needs review' : fmt_rs($totals['profit'],2) }}</b></div>
         <div><span>Gross margin</span><b>{{ $margin($totals['margin']) }}</b></div>
     </div>
@@ -76,7 +88,7 @@
 @if ($rows->isNotEmpty())
     <div class="profit-list">
         <div class="profit-grid profit-head" aria-hidden="true">
-            <span>{{ $columns['name'][0] }}</span><span>Units</span><span>Net TP</span><span>DP / Ex-FP</span><span>Cost</span><span>Gross profit</span><span>Margin</span>
+            <span>{{ $columns['name'][0] }}</span><span>Units</span><span>Net trade (DP)</span><span>Cost</span><span>Ex-FP</span><span>Gross profit</span><span>Margin</span>
         </div>
         @foreach ($rows as $row)
             <details class="profit-row">
@@ -91,7 +103,7 @@
                         @if ($row['flagged'])<small class="text-warn">{{ $row['review'] }}</small>@endif
                     </span>
                     <span><small>Units</small>{{ fmt_num($row['units']) }}</span>
-                    @foreach (['value_tp'=>'Net TP','value_exfp'=>'DP / Ex-FP','cost'=>'Cost','profit'=>'Gross profit'] as $key=>$label)
+                    @foreach (['value_tp'=>'Net trade (DP)','cost'=>'Cost','value_exfp'=>'Ex-FP','profit'=>'Gross profit'] as $key=>$label)
                         <span @class(['font-bold'=>$key==='profit','text-bad'=>$row[$key]<0])><small>{{ $label }}</small>{{ $show($row[$key]) }}</span>
                     @endforeach
                     <span><small>Margin</small>{{ $margin($row['margin']) }}</span>

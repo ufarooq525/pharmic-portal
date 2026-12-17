@@ -3,11 +3,15 @@
 namespace App\Modules\Sales\Actions;
 
 use App\Models\User;
-use App\Modules\Sales\Support\MonthLock;
+use App\Modules\Ledger\Actions\CreateSupplier;
+use App\Modules\Ledger\Models\SupplierAccount;
+use App\Modules\Ledger\Support\PurchaseAmount;
 use App\Modules\Sales\Enums\StockMovementType;
 use App\Modules\Sales\Enums\StockReceiptStatus;
 use App\Modules\Sales\Models\StockReceipt;
+use App\Modules\Sales\Support\MonthLock;
 use App\Support\Actions\Action;
+use Carbon\CarbonImmutable;
 use DomainException;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -27,6 +31,22 @@ class PostStockReceipt extends Action
         MonthLock::assertOpen($header['received_on'], 'its stock');
 
         $receipt = DB::transaction(function () use ($header, $lines, $user, $file) {
+            if (filled($header['new_supplier'] ?? null)) {
+                $header['supplier_account_id'] = CreateSupplier::run(['name' => $header['new_supplier']])->id;
+            }
+            unset($header['new_supplier']);
+            if (! empty($header['supplier_account_id'])) {
+                $supplier = SupplierAccount::findOrFail($header['supplier_account_id']);
+                if ($supplier->opening_on && $supplier->opening_on->gt(CarbonImmutable::parse($header['received_on']))) {
+                    throw new DomainException('The receipt predates the supplier opening balance.');
+                }
+                foreach ($lines as $line) {
+                    if (! PurchaseAmount::valid($line['units'], $line['unit_cost'])) {
+                        throw new DomainException('Check each quantity and purchase rate. Use at most two decimal places and enter zero for free stock.');
+                    }
+                }
+                $header['supplier'] = $supplier->name;
+            }
             $receipt = StockReceipt::create($header + [
                 'status' => StockReceiptStatus::Posted,
                 'created_by' => $user->id,

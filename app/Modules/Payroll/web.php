@@ -15,4 +15,7 @@ Route::middleware('auth')->prefix('payroll')->name('payroll.')->controller(Payro
     Route::get('{rep}/payslip', 'payslip')->name('payslip'); // checked in the controller: payroll.view, or the rep themself
 });
 
+Route::get('payroll/distributor-sales', \App\Modules\Payroll\Http\Controllers\Web\DistributorIncentivesController::class)
+    ->middleware(['auth','permission:payroll.view','all-distributors','permission:invoices.view','permission:imports.view'])
+    ->name('payroll.distributor');
 Route::get('my-territory', MyTerritoryController::class)->middleware('auth')->name('my.index');

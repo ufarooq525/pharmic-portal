@@ -9,6 +9,7 @@
     <x-page-header title="Direct sales statement" sub="Direct customers only · {{ $range->label() }}">
         <a class="btn" href="{{ route('ledger.index',$month+['type'=>'customer']) }}">Direct accounts</a>
         <a class="btn" href="{{ route('ledger.index',$month+['type'=>'distributor']) }}">Distributor ledgers</a>
+    <x-pdf-actions :url="request()->fullUrlWithQuery($dates)" />
     </x-page-header>
     <form method="get" action="{{ route('ledger.direct') }}" class="card direct-filters">
         <input type="hidden" name="period" value="{{ $month['period'] }}">

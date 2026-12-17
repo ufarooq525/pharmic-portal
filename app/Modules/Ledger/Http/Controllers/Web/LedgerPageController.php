@@ -112,7 +112,7 @@ class LedgerPageController
             [['', '', $entry ? 'Full period total (all types)' : 'Total', $s['debit'], $s['credit'], abs($s['closing']), $drcr($s['closing']), '']],
         );
 
-        return CsvDownload::make(str($account->name())->slug().'-ledger-'.$range->slug().'.csv', ['Date', 'Type', 'Narration', 'Debit', 'Credit', 'Balance', 'Dr/Cr', 'Created'], $rows);
+        return CsvDownload::make(str($account->name())->slug().'-ledger-'.$range->slug().'.csv', ['Date', 'Type', 'Narration', 'Debit', 'Credit', 'Balance', 'Dr/Cr', 'Created'], $rows, $account->name().' · Statement · '.$range->label().($entry ? ' · '.$entry : ''));
     }
 
     public function exportBalances(Request $request): StreamedResponse

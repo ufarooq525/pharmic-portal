@@ -1,5 +1,6 @@
 @php
     $params=['period'=>$period->format('Y-m'),'range'=>$range->preset];
+    if (!$personal && request()->boolean('whole_files')) $params['whole_files']=1;
     $route=$personal ? 'my.index' : 'reports.performance';
     $start=\Carbon\CarbonImmutable::parse(config('pharmic.go_live'));
     $missing=$coverage->sum(fn($d)=>$d['missing']->count());
@@ -12,6 +13,9 @@
     if ($review->isNotEmpty()) $sections['Unassigned · excluded from rep totals']=$review;
 @endphp
 <section class="card rep-sheet flex flex-col gap-4">
+    @if (isset($params['whole_files']) && !$range->to->isLastOfMonth())
+        <p class="text-muted">Partial month · {{ $range->to->format('F') }} distributor files excluded. Direct invoices run through {{ $range->to->format('j M Y') }}.</p>
+    @endif
     <div class="rep-toolbar">
         <nav class="tabs no-print" aria-label="Performance dates">
             @foreach (['month'=>'Month','ytd'=>'Calendar YTD','fytd'=>'Financial YTD'] as $key=>$label)

@@ -3,7 +3,6 @@
 namespace App\Modules\Sales\Repositories;
 
 use App\Modules\Billing\Repositories\InvoiceLineRepository;
-use App\Modules\Billing\Repositories\InvoiceRepository;
 use App\Modules\Catalog\Models\Product;
 use App\Modules\Distribution\Models\Distributor;
 use App\Modules\Distribution\Models\MedicalRep;
@@ -11,9 +10,7 @@ use App\Modules\Distribution\Repositories\SalaryRepository;
 use App\Modules\Imports\Enums\ImportStatus;
 use App\Modules\Imports\Models\Import;
 use App\Modules\Imports\Models\ImportRow;
-use App\Modules\Ledger\Repositories\LedgerRepository;
 use App\Modules\Payroll\Repositories\IncentiveRepository;
-use App\Modules\Payroll\Repositories\PayrollRepository;
 use App\Modules\Sales\Models\SaleLine;
 use App\Support\Period;
 use Carbon\CarbonImmutable;
@@ -33,35 +30,15 @@ class DashboardRepository
     private array $stockMemo = [];
 
     public function __construct(
-        private readonly LedgerRepository $ledger,
-        private readonly InvoiceRepository $invoices,
-        private readonly PayrollRepository $payroll,
         private readonly IncentiveRepository $incentives,
         private readonly InvoiceLineRepository $invoiceLines,
+        private readonly ProfitRepository $profit,
         private readonly InventoryRepository $inventory,
     ) {}
 
-    /**
-     * The money side of the month: owed, received, invoiced, invoices issued and (when asked for)
-     * net payroll. Not cached, because it changes with every payment and invoice.
-     *
-     * @return array{outstanding: float, received: float, invoiced: float, invoices: int, invoicesTotal: float, payroll: ?float}
-     */
-    public function money(CarbonImmutable $period, ?array $scope, bool $withPayroll): array
+    public function stockAt(CarbonImmutable $cutoff): \Illuminate\Support\Collection
     {
-        $ledger = collect($this->ledger->month($period, $scope));
-        $issued = $this->invoices->issuedSummary($period, $scope);
-
-        return [
-            'outstanding' => $ledger->sum('balance'),
-            // Still to collect: only what accounts owe (an account in credit doesn't reduce it).
-            'toCollect' => $ledger->sum(fn ($r) => max(0, $r['balance'])),
-            'received' => $ledger->sum('received'),
-            'invoiced' => $ledger->sum('invoiced'),
-            'invoices' => $issued['count'],
-            'invoicesTotal' => $issued['total'],
-            'payroll' => $withPayroll ? collect($this->payroll->month($period))->sum('net') : null,
-        ];
+        return $this->inventory->stockFor($cutoff->startOfMonth(), $cutoff)->sortByDesc('value_cost');
     }
 
     /** What a blocked file's first failed check means, in the checklist's words. */
@@ -128,7 +105,6 @@ class DashboardRepository
             'byProduct' => $this->byProduct($period),
             'topCustomers' => $this->topCustomers($period),
             'stock' => $this->stockCover($period),
-            'stockValue' => $this->inventory->stockFor($period)->sum('value_cost'),
             'distributorData' => $this->distributorData($period),
             'filters' => $this->filters,
         ];
@@ -248,15 +224,21 @@ class DashboardRepository
             return [];
         }
 
-        $month = 'SUBSTR(COALESCE(i.issued_on, i.period), 1, 7)';
-        $rows = $this->invoiceLines->between($first, $end->endOfMonth(), ['scope' => $scope])
-            ->selectRaw("$month AS sales_month, COUNT(DISTINCT i.id) AS documents, SUM(il.value) AS net")
-            ->groupByRaw($month)->get()->keyBy('sales_month');
+        $lines = $this->invoiceLines->between($first, $end->endOfMonth(), ['scope' => $scope]);
+        $rows = $this->profit->invoiceMonths($lines);
         $result = [];
         for ($date = $first; $date->lte($end); $date = $date->addMonth()) {
             $key = $date->format('Y-m');
-            $result[] = ['month' => $key, 'label' => $date->format('M'),
-                'documents' => (int) ($rows[$key]->documents ?? 0), 'value' => round((float) ($rows[$key]->net ?? 0), 2)];
+            $row = $rows[$key] ?? null;
+            $result[] = [
+                'month' => $key, 'label' => $date->format('M'), 'name' => $date->format('F Y'),
+                'documents' => (int) ($row['documents'] ?? 0), 'value' => round((float) ($row['value_tp'] ?? 0), 2),
+                'gross_tp' => $row['gross_tp'] ?? null, 'discount' => $row['discount'] ?? null,
+                'cost' => empty($row['missing_cost']) ? ($row['cost'] ?? null) : null,
+                'value_exfp' => empty($row['missing_rate']) ? ($row['value_exfp'] ?? null) : null,
+                'profit' => $row['profit'] ?? null, 'margin' => $row['margin'] ?? null,
+                'flagged' => (int) ($row['flagged'] ?? 0),
+            ];
         }
 
         return $result;

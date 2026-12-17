@@ -6,8 +6,9 @@
 
 import './searchable-select.js';
 import './find.js';
+import { setupBusiness } from './business.js';
 import './product-reps.js';
-import './retail-price.js';
+import './price-fields.js';
 import { setupCards } from './phone.js';
 import { focusPicker, priceInvoice, setupInvoice } from './invoice.js';
 import './date-fields.js';
@@ -625,6 +626,7 @@ function swapPage(doc, url, afterApply, animate = true) {
         main.querySelectorAll('form[data-upload]').forEach(setupUpload);
         setupInvoice(main);
         setupCards(main);
+        setupBusiness(main);
         applyStatementDetails(main);
         if (savedMark) {
             main.querySelector(`[data-saved-mark="${CSS.escape(savedMark)}"]`)?.insertAdjacentHTML('beforeend', '<span class="saved-tick" role="status">✓ Saved</span>');
@@ -1272,6 +1274,7 @@ document.addEventListener('click', (event) => {
 document.documentElement.classList.add('bill-enhanced');
 setupInvoice(document);
 setupCards(document);
+setupBusiness(document);
 // Invoice, return invoice or transfer out: the heading and the Issue button say which one is being made.
 // A transfer out posts to its own address and has no "Bill to" or bonus, and its comment is required.
 function applyInvoiceKind(form) {

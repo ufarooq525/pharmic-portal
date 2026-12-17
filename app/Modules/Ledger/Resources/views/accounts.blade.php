@@ -10,6 +10,9 @@
 @endphp
 <x-layouts.app title="Accounts ledger">
     <x-page-header title="Accounts ledger" sub="Current balances across all months · {{ today()->format('j M Y') }}">
+        @if(auth()->user()->visibleDistributorIds() === null)
+            <a class="btn" href="{{ route('suppliers.index',$month) }}">Supplier ledger</a>
+        @endif
         @can('ledger.record')
             <a class="btn" data-no-soft href="{{ asset('offline/index.html') }}">Offline work</a>
         @endcan
@@ -17,6 +20,7 @@
             <a class="btn btn-primary" href="{{ route('ledger.direct',$month) }}">Direct sales statement</a>
         @endif
         <a class="btn" href="{{ route('ledger.balances.export', $month + ['type' => request('type')]) }}" data-no-soft><x-icon name="download" :size="16" /> {{ $period->format('M Y') }} balances (CSV)</a>
+        <x-pdf-actions :url="route('ledger.balances.export', $month + ['type' => request('type')])" />
     </x-page-header>
     <nav class="tabs" aria-label="Ledger accounts">
         @foreach (['' => 'All accounts', 'customer' => 'Direct customers', 'distributor' => 'Distributors'] as $key => $label)

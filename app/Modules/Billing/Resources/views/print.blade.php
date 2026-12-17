@@ -9,14 +9,22 @@
 <!doctype html>
 <html lang="en">
 <head>
+    @include('partials.icons')
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>{{ $title }} {{ $invoice->number }} · {{ $seller['name'] }}</title>
     <meta name="robots" content="noindex, nofollow, noarchive">
-    @include('billing::_paper')
+    @if($pdf ?? false)
+        @include('pdf.style')
+    @else
+        @include('billing::_paper')
+        <script src="{{ asset('document-share.js') }}" defer></script>
+    @endif
 </head>
 <body>
-    <div class="toolbar"><button type="button" onclick="window.print()">Print / save as PDF</button></div>
+    @unless($pdf ?? false)
+    <div class="toolbar" role="group" aria-label="Invoice actions"><button type="button" onclick="window.print()">Print</button> <x-pdf-actions :url="request()->fullUrl()" /></div>
+    @endunless
     <main class="paper {{ $printedLines->count() <= 6 && mb_strlen(($seller['warranty'] ?? '').($seller['footer'] ?? '')) < 1200 ? 'short' : '' }}">
         <header class="brand">
             <div>@if ($logo)<img src="{{ $logo }}" alt="{{ $seller['name'] }}">@else Archived logo unavailable @endif</div>
@@ -79,7 +87,6 @@
                         <td class="item"><b>{{ $loop->iteration }}. {{ $line->product_name }}</b>
                             @if (filled($line->batch_number ?? null))<small>Batch {{ $line->batch_number }}</small>@endif
                             @if (!empty($line->expiry_date))<small>Expiry {{ \Carbon\CarbonImmutable::parse($line->expiry_date)->format('d-m-Y') }}</small>@endif
-                            @if (isset($line->retail_price) && !$isTransfer)<small>Retail {{ fmt_rs($line->retail_price, 2) }}</small>@endif
                             @if (! $line->units && $line->bonus)<small>Bonus item</small>@endif
                             @if (! $dummy && $line->rep_source && $invoice->customer)<small>{{ $line->creditedRep?->name ?? 'No medical rep' }}</small>@endif
                         </td>

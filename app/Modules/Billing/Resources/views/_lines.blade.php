@@ -13,7 +13,6 @@
                 <td class="font-semibold">{{ $l['product_name'] }}
                     @if (filled($l['batch_number'] ?? null))<small class="block font-normal">Batch {{ $l['batch_number'] }}</small>@endif
                     @if (!empty($l['expiry_date']))<small class="block font-normal">Expiry {{ \Carbon\CarbonImmutable::parse($l['expiry_date'])->format('d-m-Y') }}</small>@endif
-                    @if (isset($l['retail_price']))<small class="block font-normal text-muted">Retail {{ fmt_rs($l['retail_price'], 2) }}</small>@endif
                     @isset($l['rep_name'])<small class="block font-normal text-muted">{{ $l['rep_name'] }}</small>@endisset @if ((float) $l['units'] == 0 && (float) $l['bonus'] != 0)<span class="block text-[13px] font-normal text-muted">Bonus item</span>@endif</td>
                 <td class="r">{{ fmt_num($l['units']) }}</td>
                 <td class="r">{{ fmt_num($l['bonus']) }}@if ((float) ($l['bonus_price'] ?? 0) > 0 && (float) $l['bonus'] != 0)<span class="block text-[13px] text-muted">@ {{ fmt_price($l['bonus_price']) }}</span>@endif</td>

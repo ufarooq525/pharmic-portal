@@ -65,9 +65,10 @@ class PackPreviewRepository
     }
 
     /** Read all months together. Keep the original monthly return holds and historical rate dates. */
-    public function lines(CarbonImmutable $from, CarbonImmutable $to, ?array $scope, ?int $seller = null): Collection
+    public function lines(CarbonImmutable $from, CarbonImmutable $to, ?array $scope, ?int $seller = null, bool $distributorsOnly = false): Collection
     {
-        $rows = $this->direct($from, $to, $scope, $seller)->concat($this->reported($from, $to, $scope, $seller));
+        $files = $this->reported($from, $to, $scope, $seller);
+        $rows = $distributorsOnly ? $files : $this->direct($from, $to, $scope, $seller)->concat($files);
         $key = fn ($r) => substr($r->period, 0, 7).':'.$r->customer_id.':'.$r->product_id;
         $holds = $rows->where('units', '<', 0)->mapWithKeys(fn ($r) => [$key($r) => true]);
         if ($seller !== null) {
@@ -103,7 +104,7 @@ class PackPreviewRepository
                 'month' => substr($r->period, 0, 7), 'customer_id' => $r->customer_id, 'product_id' => $r->product_id,
                 'gross' => (float) $r->gross, 'discount' => $r->source === 'Direct' ? (float) $r->discount : DistributorDiscount::amount((float) $r->gross),
                 'source' => $r->source, 'reference' => $r->reference, 'customer' => $r->customer,
-                'distributor' => $r->distributor, 'product' => $r->product,
+                'distributor_id' => $r->distributor_id ?? null, 'distributor' => $r->distributor, 'product' => $r->product,
                 'rep_id' => $r->rep_id, 'rep' => $reps->get($r->rep_id, 'Unassigned'),
                 'units' => $units, 'bonus' => (float) $r->bonus, 'exfp' => round($units * $r->exfp_price, 2),
                 'exfp_price' => (float) $r->exfp_price, 'rate' => (float) $rate,
@@ -145,7 +146,7 @@ class PackPreviewRepository
             ->when($seller, fn ($q) => $q->where(fn ($lines) => $lines->where('sl.credited_rep_id', $seller)->orWhere('sl.units', '<', 0)))
             ->where('sl.period', '>=', $from->toDateString())->where('sl.period', '<', $to->addDay()->toDateString())
             ->selectRaw("'Distributor' as source, sl.period, sl.value_tp AS gross, f.original_name as reference, NULL as sale_date, sl.customer_id, c.name as customer,
-                d.name as distributor, sl.product_id, p.name as product, sl.units, sl.bonus_units as bonus,
+                sl.distributor_id, d.name as distributor, sl.product_id, p.name as product, sl.units, sl.bonus_units as bonus,
                 sl.exfp_price, sl.rep_source, sl.pack_incentive as pack_rate, sl.credited_rep_id as rep_id")
             ->orderBy('sl.id')->get();
     }

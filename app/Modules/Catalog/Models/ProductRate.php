@@ -17,6 +17,13 @@ class ProductRate extends Model
         ];
     }
 
+    public function profitPerPack(): ?float
+    {
+        return $this->exfp_price > 0 && $this->cost_price > 0
+            ? round($this->exfp_price - $this->cost_price, 2)
+            : null;
+    }
+
     /** Bonus units by scheme, pro rata: 10+2 gives 1 free on 5 units. Returns earn nothing. */
     public function schemeBonus(float $units): int
     {
