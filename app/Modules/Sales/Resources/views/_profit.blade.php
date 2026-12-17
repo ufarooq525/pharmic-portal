@@ -1,7 +1,7 @@
 @php
     $group=$filters['group'];
     $channel=$filters['channel'];
-    $groups=['product'=>'Products','account'=>'Customers','month'=>'Months','items'=>'Invoice lines'];
+    $groups=['product'=>'Products','account'=>'Accounts','rep'=>'Medical reps','month'=>'Months','items'=>'Invoice lines'];
     $sources=[''=>'All invoices','direct'=>'Direct customers','distributor'=>'Distributors'];
     $show = fn ($value) => is_null($value) ? '—' : fmt_num($value,2);
     $margin = fn ($value) => is_null($value) ? '—' : fmt_pct($value,2);
@@ -13,6 +13,8 @@
             $params+=['range'=>'custom','from'=>$range->from->max($month)->toDateString(),'to'=>$range->to->min($month->endOfMonth())->toDateString()];
         } elseif ($group==='account') {
             $params+=['account'=>$row['is_direct'] ? 'c:'.$row['customer_id'] : 'd:'.$row['distributor_id']];
+        } elseif ($group==='rep') {
+            $params+=['rep'=>$row['rep_id'] ?? 0];
         } else {
             $params+=['product'=>$row['product_id']];
         }
@@ -21,7 +23,17 @@
 @endphp
 <nav class="tabs flex-wrap self-start no-print" aria-label="Invoice channel">
     @foreach ($sources as $key=>$label)
-        <a class="tab" href="{{ $change(['channel'=>$key ?: null]) }}" @if ((string)$channel===$key) aria-current="page" @endif>{{ $label }}</a>
+        @php
+            $params=['channel'=>$key ?: null];
+            if ($key && $key !== $channel) {
+                $prefix=$key==='direct' ? 'c:' : 'd:';
+                if (!str_starts_with((string)$filters['account'],$prefix)) {
+                    $params+=['account'=>null,'distributor'=>null];
+                }
+                if ($group==='product' && !$filters['product']) $params['group']='account';
+            }
+        @endphp
+        <a class="tab" href="{{ $change($params) }}" @if ((string)$channel===$key) aria-current="page" @endif>{{ $label }}</a>
     @endforeach
 </nav>
 <div class="hidden print:block">
