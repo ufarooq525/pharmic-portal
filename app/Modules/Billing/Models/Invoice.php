@@ -17,6 +17,9 @@ class Invoice extends Model
 {
     protected $guarded = ['id'];
 
+    // The approved print view checks ledger access before showing account figures.
+    protected $hidden = ['print_snapshot'];
+
     protected function casts(): array
     {
         return [

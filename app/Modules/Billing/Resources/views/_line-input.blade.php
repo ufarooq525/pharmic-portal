@@ -16,6 +16,22 @@
             </div>
         @endif
         <small class="block mt-1 text-muted" data-last-sale>{{ $preview['history'][$line['product_id'] ?? ''] ?? '' }}</small>
+        <details class="mt-1" data-batch data-account-only @if ($noBonus) hidden @endif
+            @if (filled($line['batch_number'] ?? null) || filled($line['expiry_date'] ?? null) || $errors->has("lines.$i.batch_number") || $errors->has("lines.$i.expiry_date")) open @endif>
+            <summary class="cursor-pointer py-1 text-xs font-semibold">Batch &amp; expiry</summary>
+            <div class="mt-1 grid gap-2">
+                <div>
+                    <label for="l-{{ $i }}-batch" class="block text-xs">Batch number</label>
+                    <input id="l-{{ $i }}-batch" class="field min-w-0" name="lines[{{ $i }}][batch_number]" value="{{ $line['batch_number'] ?? '' }}" maxlength="50" placeholder="Optional" @disabled($noBonus)>
+                    @error("lines.$i.batch_number")<span class="field-error">{{ $message }}</span>@enderror
+                </div>
+                <div>
+                    <label for="l-{{ $i }}-expiry" class="block text-xs">Expiry date</label>
+                    <input id="l-{{ $i }}-expiry" class="field min-w-0" name="lines[{{ $i }}][expiry_date]" type="date" value="{{ $line['expiry_date'] ?? '' }}" @disabled($noBonus)>
+                    @error("lines.$i.expiry_date")<span class="field-error">{{ $message }}</span>@enderror
+                </div>
+            </div>
+        </details>
         {{-- This line's own problem, under the product (the same words as the summary at the top) --}}
         @if (is_int($i) && ($lineError = $errors->first("lines.$i.product_id") ?: $errors->first("lines.$i.units") ?: $errors->first("lines.$i.bonus") ?: $errors->first("lines.$i.trade_price") ?: $errors->first("lines.$i.bonus_price")))
             <p class="field-error mt-1.5" id="l-{{ $i }}-error" data-line-error>{{ $lineError }}</p>
