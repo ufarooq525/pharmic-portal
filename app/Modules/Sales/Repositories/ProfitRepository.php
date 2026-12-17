@@ -22,8 +22,8 @@ class ProfitRepository
     private const COLUMNS = [
         'units' => ['Units', 'num'], 'bonus' => ['Bonus', 'num'],
         'gross_tp' => ['Gross TP incl. charged bonus', 'money'], 'discount' => ['TP discount', 'money'],
-        'value_tp' => ['Net TP', 'money'], 'sales_tax' => ['Sales tax', 'money'], 'withholding_tax' => ['WHT', 'money'],
-        'billed' => ['Total billed', 'money'], 'value_exfp' => ['DP / Ex-FP', 'money'], 'cost' => ['Billed cost', 'money'],
+        'value_tp' => ['Net trade value (DP)', 'money'], 'sales_tax' => ['Sales tax', 'money'], 'withholding_tax' => ['WHT', 'money'],
+        'billed' => ['Total billed', 'money'], 'value_exfp' => ['Ex-FP value', 'money'], 'cost' => ['Billed cost', 'money'],
         'profit' => ['Gross profit at Ex-FP', 'money'], 'margin' => ['Margin %', 'pct'],
         'bonus_value' => ['Charged bonus included in TP', 'money'], 'bonus_cost' => ['Bonus cost', 'money'],
         'incentive' => ['Rep incentive', 'money'], 'flagged' => ['Lines for review', 'num'], 'review' => ['Review', 'text'],
@@ -48,7 +48,7 @@ class ProfitRepository
             'month' => ['name' => ['Month', 'text']],
             'items' => ['name' => ['Invoice', 'text'], 'date' => ['Date', 'text'], 'created' => ['Created', 'text'],
                 'customer' => ['Customer', 'text'], 'channel' => ['Channel', 'text'], 'product' => ['Product', 'text'],
-                'rate' => ['Unit TP', 'money'], 'exfp_price' => ['Unit DP / Ex-FP', 'money'], 'cost_price' => ['Unit cost', 'money'],
+                'rate' => ['Trade price (DP)', 'money'], 'exfp_price' => ['Unit Ex-FP', 'money'], 'cost_price' => ['Unit cost', 'money'],
                 'per_pack' => ['Profit per pack', 'money']],
             default => ['name' => ['Product', 'text']],
         };

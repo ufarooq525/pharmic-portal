@@ -7,7 +7,7 @@
 import './searchable-select.js';
 import './find.js';
 import './product-reps.js';
-import './retail-price.js';
+import './price-fields.js';
 import { setupCards } from './phone.js';
 import { focusPicker, priceInvoice, setupInvoice } from './invoice.js';
 import './date-fields.js';
