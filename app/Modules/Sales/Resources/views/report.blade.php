@@ -40,6 +40,9 @@
                         @foreach ($types as $t)
                             <a href="{{ route('reports.show', ['type' => $t->value] + request()->except(['page','channel','group','print'])) }}" class="tab" @if ($type === $t->value) aria-current="page" @endif>{{ $t->tab() }}</a>
                         @endforeach
+                        @if ($group === 'Sales')
+                            <a class="tab" href="{{ route('reports.performance',['period'=>$period->format('Y-m'),'range'=>in_array($range->preset,['ytd','fytd'])?$range->preset:'month','rep'=>$filters['rep']??null]) }}">Rep performance</a>
+                        @endif
                     </div>
                 </div>
             @endif

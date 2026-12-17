@@ -10,6 +10,7 @@ use App\Modules\Catalog\Repositories\PackRateRepository;
 use App\Modules\Distribution\Models\Distributor;
 use App\Modules\Imports\Enums\ImportStatus;
 use App\Modules\Imports\Models\Import;
+use App\Modules\Sales\Support\DistributorDiscount;
 use App\Modules\Sales\Support\MonthLock;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
@@ -24,7 +25,7 @@ class PackPreviewRepository
     {
         $month = $month->startOfMonth();
         $current = collect($this->payroll->month($month))->keyBy(fn ($row) => $row['rep']->id);
-        $all = $this->lines($month);
+        $all = $this->lines($month, $month->endOfMonth(), null);
         $lines = $all->where('units', '!=', 0);
         // A historical rep may no longer be on today's payroll. Keep their sales visible.
         foreach ($lines->whereNotNull('rep_id')->unique('rep_id') as $line) {
@@ -63,21 +64,26 @@ class PackPreviewRepository
         ];
     }
 
-    private function lines(CarbonImmutable $month): Collection
+    /** Read all months together. Keep the original monthly return holds and historical rate dates. */
+    public function lines(CarbonImmutable $from, CarbonImmutable $to, ?array $scope, ?int $seller = null): Collection
     {
-        $rows = $this->direct($month)->concat($this->reported($month));
-        $holds = $rows->where('units', '<', 0)->mapWithKeys(fn ($r) => [$r->customer_id.':'.$r->product_id => true]);
+        $rows = $this->direct($from, $to, $scope, $seller)->concat($this->reported($from, $to, $scope, $seller));
+        $key = fn ($r) => substr($r->period, 0, 7).':'.$r->customer_id.':'.$r->product_id;
+        $holds = $rows->where('units', '<', 0)->mapWithKeys(fn ($r) => [$key($r) => true]);
+        if ($seller !== null) {
+            $rows = $rows->where('rep_id', $seller);
+        }
         $legacy = $rows->whereNull('pack_rate');
         $products = $legacy->isEmpty() ? collect() : Product::with('rates')->findMany($legacy->pluck('product_id')->unique()->all())->keyBy('id');
         $defaults = $legacy->isEmpty() ? collect() : DB::table('pack_incentive_defaults')
-            ->where('effective_from', '<=', $month->endOfMonth()->toDateString())->orderByDesc('effective_from')->get();
+            ->where('effective_from', '<=', $to->endOfMonth()->toDateString())->orderByDesc('effective_from')->get();
         $reps = DB::table('medical_reps')->pluck('name', 'id');
 
-        return $rows->map(function ($r) use ($products, $defaults, $holds, $month, $reps) {
+        return $rows->map(function ($r) use ($products, $defaults, $holds, $key, $reps) {
             $estimated = $r->pack_rate === null;
             $rate = $r->pack_rate;
             if ($estimated) {
-                $date = $r->sale_date ? CarbonImmutable::parse($r->sale_date) : $month->endOfMonth();
+                $date = $r->sale_date ? CarbonImmutable::parse($r->sale_date) : CarbonImmutable::parse($r->period)->endOfMonth();
                 $rate = $products->get($r->product_id)?->rateOn($date)?->pack_incentive
                     ?? $defaults->first(fn ($d) => substr($d->effective_from, 0, 10) <= $date->toDateString())?->amount
                     ?? PackRateRepository::INITIAL;
@@ -86,7 +92,7 @@ class PackPreviewRepository
             $units = (float) $r->units;
             $reason = match (true) {
                 $units < 0 => 'Return without original sale',
-                isset($holds[$r->customer_id.':'.$r->product_id]) => 'Matching return to check',
+                isset($holds[$key($r)]) => 'Matching return to check',
                 $r->rep_source === 'review' => 'Rep changed during month',
                 ! $r->rep_id => 'No recorded rep',
                 (float) (int) $units !== $units => 'Check pack quantity',
@@ -94,6 +100,8 @@ class PackPreviewRepository
             };
 
             return [
+                'month' => substr($r->period, 0, 7), 'customer_id' => $r->customer_id, 'product_id' => $r->product_id,
+                'gross' => (float) $r->gross, 'discount' => $r->source === 'Direct' ? (float) $r->discount : DistributorDiscount::amount((float) $r->gross),
                 'source' => $r->source, 'reference' => $r->reference, 'customer' => $r->customer,
                 'distributor' => $r->distributor, 'product' => $r->product,
                 'rep_id' => $r->rep_id, 'rep' => $reps->get($r->rep_id, 'Unassigned'),
@@ -108,30 +116,35 @@ class PackPreviewRepository
     /** Cancellation always creates an equal opposite note in the original period. Omit both sides.
      * Only issued direct sales and standalone direct returns remain. Never use duplicate direct sale_lines.
      */
-    private function direct(CarbonImmutable $month): Collection
+    private function direct(CarbonImmutable $from, CarbonImmutable $to, ?array $scope, ?int $seller): Collection
     {
         return DB::table('invoice_lines as il')->join('invoices as i', 'i.id', '=', 'il.invoice_id')
             ->join('distributors as d', 'd.id', '=', 'i.distributor_id')
             ->join('customers as c', 'c.id', '=', 'i.customer_id')
             ->where('d.is_direct', true)->where('i.status', InvoiceStatus::Issued->value)
             ->whereIn('i.kind', [InvoiceKind::Invoice->value, InvoiceKind::ReturnInvoice->value])
-            ->where('i.period', '>=', $month->toDateString())->where('i.period', '<', $month->addMonth()->toDateString())
+            ->when($scope !== null, fn ($q) => $q->whereIn('d.id', $scope))
+            ->when($seller, fn ($q) => $q->where(fn ($lines) => $lines->whereRaw(InvoiceLineRepository::REP.' = ?', [$seller])->orWhere('il.units', '<', 0)))
+            ->where('i.period', '>=', $from->toDateString())->where('i.period', '<', $to->addDay()->toDateString())
+            ->when(! $to->isLastOfMonth(), fn ($q) => $q->whereRaw('COALESCE(i.issued_on,i.period) < ?', [$to->addDay()->toDateString()]))
 
-            ->selectRaw("'Direct' as source, i.number as reference, i.issued_on as sale_date, i.customer_id, COALESCE(i.bill_to_snapshot,c.name) as customer,
+            ->selectRaw("'Direct' as source, i.period, il.value + il.discount_amount AS gross, il.discount_amount AS discount, i.number as reference, i.issued_on as sale_date, i.customer_id, COALESCE(i.bill_to_snapshot,c.name) as customer,
                 d.name as distributor, il.product_id, il.product_name as product, il.units, il.bonus, il.exfp_price,
                 il.rep_source, il.pack_incentive as pack_rate, ".InvoiceLineRepository::REP.' AS rep_id')
             ->orderBy('il.id')->get();
     }
 
-    private function reported(CarbonImmutable $month): Collection
+    private function reported(CarbonImmutable $from, CarbonImmutable $to, ?array $scope, ?int $seller): Collection
     {
         return DB::table('sale_lines as sl')->join('imports as f', 'f.id', '=', 'sl.import_id')
             ->join('distributors as d', 'd.id', '=', 'sl.distributor_id')
             ->join('customers as c', 'c.id', '=', 'sl.customer_id')->join('products as p', 'p.id', '=', 'sl.product_id')
             ->where('f.status', ImportStatus::Confirmed->value)->where('d.is_direct', false)
             ->whereNull('sl.invoice_id')
-            ->where('sl.period', '>=', $month->toDateString())->where('sl.period', '<', $month->addMonth()->toDateString())
-            ->selectRaw("'Distributor' as source, f.original_name as reference, NULL as sale_date, sl.customer_id, c.name as customer,
+            ->when($scope !== null, fn ($q) => $q->whereIn('d.id', $scope))
+            ->when($seller, fn ($q) => $q->where(fn ($lines) => $lines->where('sl.credited_rep_id', $seller)->orWhere('sl.units', '<', 0)))
+            ->where('sl.period', '>=', $from->toDateString())->where('sl.period', '<', $to->addDay()->toDateString())
+            ->selectRaw("'Distributor' as source, sl.period, sl.value_tp AS gross, f.original_name as reference, NULL as sale_date, sl.customer_id, c.name as customer,
                 d.name as distributor, sl.product_id, p.name as product, sl.units, sl.bonus_units as bonus,
                 sl.exfp_price, sl.rep_source, sl.pack_incentive as pack_rate, sl.credited_rep_id as rep_id")
             ->orderBy('sl.id')->get();

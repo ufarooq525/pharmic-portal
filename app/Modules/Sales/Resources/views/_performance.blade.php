@@ -1,0 +1,136 @@
+@php
+    $params=['period'=>$period->format('Y-m'),'range'=>$range->preset];
+    $route=$personal ? 'my.index' : 'reports.performance';
+    $start=\Carbon\CarbonImmutable::parse(config('pharmic.go_live'));
+    $missing=$coverage->sum(fn($d)=>$d['missing']->count());
+    $name=$personal ? 'My sales' : $roster->get($rep,'All medical reps');
+    $sections=[];
+    if (!$rep) $sections['Medical reps']=$team;
+    $sections['Products']=$products;
+    if ($range->preset!=='month') $sections['Months with sales']=$months;
+    if ($rep) $sections[$personal?'My customers':'Customers']=$customers;
+    if ($review->isNotEmpty()) $sections['Unassigned · excluded from rep totals']=$review;
+@endphp
+<section class="card rep-sheet flex flex-col gap-4">
+    <div class="rep-toolbar">
+        <nav class="tabs no-print" aria-label="Performance dates">
+            @foreach (['month'=>'Month','ytd'=>'Calendar YTD','fytd'=>'Financial YTD'] as $key=>$label)
+                <a href="{{ route($route,['range'=>$key,'rep'=>$personal?null:$rep]+$params) }}" class="tab" @if ($range->preset===$key) aria-current="page" @endif>{{ $label }}</a>
+            @endforeach
+        </nav>
+        @unless ($personal)
+            <form method="get" action="{{ route($route) }}" class="no-print">
+                @foreach ($params as $key=>$value)<input type="hidden" name="{{ $key }}" value="{{ $value }}">@endforeach
+                <label class="sr-only" for="performance-rep">Medical rep</label>
+                <select id="performance-rep" class="field" name="rep" data-autosubmit>
+                    <option value="">All medical reps</option>
+                    @foreach ($roster as $id=>$label)<option value="{{ $id }}" @selected($rep===$id)>{{ $label }}</option>@endforeach
+                </select>
+                <noscript><button class="btn">Show</button></noscript>
+            </form>
+        @endunless
+    </div>
+    <div>
+        <h2 class="card-title">{{ $name }} · {{ $range->from->format('d-m-Y') }} – {{ $range->to->format('d-m-Y') }}</h2>
+        @if ($range->from->lt($start))<p class="mt-1 mb-0 text-sm text-warn">Partial history · Records before {{ $start->format('d-m-Y') }} may be incomplete.</p>@endif
+    </div>
+    <div class="profit-summary rep-summary">
+        <div class="profit-result"><span>Net sales at TP</span><b>{{ fmt_rs($totals['net'],2) }}</b></div>
+        <div><span>Direct customers</span><b>{{ fmt_rs($totals['direct'],2) }}</b></div>
+        <div><span>Distributor customers</span><b>{{ fmt_rs($totals['reported'],2) }}</b></div>
+        <div><span>Assigned now</span><b>{{ $totals['assigned'] }}</b></div>
+        <div><span>Buying customers</span><b>{{ $totals['bought'] }}</b></div>
+    </div>
+    <div class="rep-figures">
+        <span>Gross TP <b>{{ fmt_rs($totals['gross'],2) }}</b></span>
+        <span>Discount <b>{{ fmt_rs($totals['discount'],2) }}</b></span>
+        <span>Units <b>{{ fmt_num($totals['units'],(int)$totals['units']==$totals['units']?0:2) }}</b></span>
+        <span>Bonus <b>{{ fmt_num($totals['bonus'],(int)$totals['bonus']==$totals['bonus']?0:2) }}</b></span>
+        <span>Eligible Ex-FP <b>{{ fmt_rs($totals['eligible'],2) }}</b></span>
+        @if ($preview)<span>Pack preview <b>{{ fmt_rs($totals['preview'],2) }}</b></span>@endif
+        @if ($totals['outstanding']!==null)<span>Direct outstanding <b>{{ fmt_rs($totals['outstanding'],2) }}</b></span>@endif
+    </div>
+    @if ($sources->isNotEmpty())
+        <details class="rounded-xl border border-line px-4 py-3" @if (request()->boolean('print')) open @endif>
+            <summary class="cursor-pointer font-bold">Discounts by source</summary>
+            @foreach ($sources as $source)
+                <div class="rep-figures mt-3">
+                    <strong>{{ $source['name']==='Direct'?'Direct invoices':'Confirmed files' }}</strong>
+                    @foreach (['gross'=>'Gross TP','discount'=>'Discount','net'=>'Net TP','exfp'=>'Sales Ex-FP'] as $field=>$title)
+                        <span>{{ $title }} <b>{{ fmt_rs($source[$field],2) }}</b></span>
+                    @endforeach
+                </div>
+            @endforeach
+        </details>
+    @endif
+    @if ($coverage->isNotEmpty())
+        <details class="rep-coverage rounded-xl px-4 py-3 {{ $missing?'bg-warn-soft text-warn':'bg-sunk' }}" @if(request()->boolean('print')) open @endif>
+            <summary class="cursor-pointer font-bold">{{ $missing ? $missing.' monthly '.str('file')->plural($missing).' awaiting confirmation' : 'All monthly files confirmed' }} · File coverage</summary>
+            @foreach ($coverage as $file)
+                <div class="mt-2 text-sm"><b>{{ $file['name'] }}</b> · Last confirmed {{ $file['last'] }} @if($file['missing']->isNotEmpty()) · Missing {{ $file['missing']->join(', ') }} @endif</div>
+            @endforeach
+        </details>
+    @endif
+    @if ($review->isNotEmpty())
+        <a class="text-sm font-bold text-warn" href="#rep-review">{{ fmt_rs($review->sum('net'),2) }} unassigned · Review excluded sales ↓</a>
+    @endif
+    <div class="text-sm text-muted">
+        Direct sales use invoice discounts. Confirmed customer files include a 10% discount. Shipments to distributors are excluded.
+        Customers with positive net units count once in each total.
+        @if ($totals['held'])<b>{{ $totals['held'] }} credited {{ str('line')->plural($totals['held']) }} held for review.</b>@endif
+        @if ($preview) Pack previews do not change payroll. @if($totals['estimated']) {{ $totals['estimated'] }} lines use estimated rates. @endif @endif
+        @if ($totals['outstanding']!==null) Direct outstanding includes earlier unpaid invoice shares through {{ $range->to->format('d-m-Y') }}. @endif
+    </div>
+</section>
+@foreach ($sections as $heading=>$items)
+    @php
+        $isTeam=$items===$team;
+        $isReview=$items===$review;
+        $isCustomers=$items===$customers;
+        $pageName='group'.$loop->index;
+        $list=\App\Support\Paginate::collection($items->map(fn($item,$key)=>$item+['key'=>$key]),25,$pageName,'rep-'.$pageName);
+    @endphp
+    <section class="card rep-breakdown" id="{{ $isReview?'rep-review':'rep-'.$pageName }}">
+        <h2 class="card-title mb-3">{{ $heading }} · {{ $items->count() }}</h2>
+        @if ($list->isEmpty())
+            <x-empty>{{ $isCustomers?'No customers linked yet.':'No credited sales in this period.' }}</x-empty>
+        @else
+            <div class="profit-list">
+                <div class="profit-grid profit-head" aria-hidden="true">
+                    <span>{{ $isTeam?'Medical rep':($isReview?'Reason':'Name') }}</span><span>Units</span><span>Direct TP</span><span>File TP</span><span>Net TP</span><span>Eligible Ex-FP</span><span>{{ $isCustomers?'Bonus':'Bought' }}</span>
+                </div>
+                @foreach ($list as $line)
+                    <details class="profit-row">
+                        <summary class="profit-grid">
+                            <span>
+                                @if ($isCustomers)
+                                    <b data-source-name="{{ $line['name'] }}">{{ imported_name($line['name']) }}</b>
+                                    <small>{{ $line['distributor'] }} · {{ $line['area'] }}</small>
+                                @elseif ($isTeam)
+                                    <a class="font-bold text-accent underline" href="{{ route($route,['rep'=>$line['key']]+$params) }}">{{ $line['name'] }}</a>
+                                    <small>{{ $line['assigned'] }} assigned now</small>
+                                @else
+                                    <b>{{ $line['name'] }}</b>
+                                @endif
+                                @if ($line['held'] && !$isReview)<small class="text-warn">{{ $line['held'] }} held</small>@endif
+                            </span>
+                            <span><small>Units</small>{{ fmt_num($line['units'],2) }}</span>
+                            @foreach (['direct'=>'Direct TP','reported'=>'File TP','net'=>'Net TP','eligible'=>'Eligible Ex-FP'] as $key=>$label)
+                                <span @class(['font-bold'=>$key==='net'])><small>{{ $label }}</small>{{ fmt_num($line[$key],2) }}</span>
+                            @endforeach
+                            <span><small>{{ $isCustomers?'Bonus':'Bought' }}</small>{{ $isCustomers?fmt_num($line['bonus'],2):$line['bought'] }}</span>
+                        </summary>
+                        <div class="profit-detail">
+                            <dl class="profit-values">
+                                @foreach (['gross'=>'Gross TP','discount'=>'Discount','bonus'=>'Bonus units','exfp'=>'Sales Ex-FP','preview'=>'Pack preview','outstanding'=>'Direct outstanding'] as $key=>$label)
+                                    @if (isset($line[$key]))<div><dt>{{ $label }}</dt><dd>{{ fmt_num($line[$key],2) }}</dd></div>@endif
+                                @endforeach
+                            </dl>
+                        </div>
+                    </details>
+                @endforeach
+            </div>
+            {{ $list->links() }}
+        @endif
+    </section>
+@endforeach

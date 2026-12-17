@@ -5,8 +5,10 @@ use App\Modules\Sales\Http\Controllers\Web\DashboardPageController;
 use App\Modules\Sales\Http\Controllers\Web\InventoryController;
 use App\Modules\Sales\Http\Controllers\Web\MonthLockController;
 use App\Modules\Sales\Http\Controllers\Web\ReportController;
+use App\Modules\Sales\Http\Controllers\Web\RepPerformanceController;
 use App\Modules\Sales\Http\Controllers\Web\SalesOverviewController;
 use App\Modules\Sales\Http\Controllers\Web\StockReceiptController;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
 // Everyone lands here after signing in; medical reps and people without the dashboard are sent on to their own home page.
@@ -25,8 +27,10 @@ Route::middleware('auth')->group(function () {
         Route::get('sales', [SalesOverviewController::class, 'index'])->name('sales.index');
         Route::get('sales/export', [SalesOverviewController::class, 'export'])->name('sales.export');
         // Customer-wise sales now live on Distributor customers (one home for that list); old addresses go there.
-        Route::get('customer-wise', fn (\Illuminate\Http\Request $r) => redirect()->to('/customers'.($r->getQueryString() ? '?'.$r->getQueryString() : ''), 301))->name('customer-wise.index');
-        Route::get('reports/customers', fn (\Illuminate\Http\Request $r) => redirect()->to('/customers'.($r->getQueryString() ? '?'.$r->getQueryString() : ''), 301));
+        Route::get('customer-wise', fn (Request $r) => redirect()->to('/customers'.($r->getQueryString() ? '?'.$r->getQueryString() : ''), 301))->name('customer-wise.index');
+        Route::get('reports/customers', fn (Request $r) => redirect()->to('/customers'.($r->getQueryString() ? '?'.$r->getQueryString() : ''), 301));
+        Route::get('reports/performance', [RepPerformanceController::class, 'show'])->name('reports.performance');
+        Route::get('reports/performance/export', [RepPerformanceController::class, 'export'])->name('reports.performance.export');
         Route::get('reports/{type?}', [ReportController::class, 'show'])->whereIn('type', ReportType::values())->name('reports.show');
         Route::get('reports/{type}/export', [ReportController::class, 'export'])->whereIn('type', ReportType::values())->name('reports.export');
     });

@@ -5,7 +5,9 @@ namespace App\Modules\Ledger\Repositories;
 use App\Modules\Billing\Repositories\InvoiceLineRepository;
 use App\Modules\Distribution\Models\Customer;
 use App\Modules\Ledger\Support\StatementRange;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Query\Builder;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 /** Direct sales only. Calculate account balances before narrowing activity to a person. */
@@ -78,6 +80,21 @@ class DirectStatement
         return compact('activity', 'totals', 'sales', 'cash', 'reps', 'collectors', 'selected', 'shares', 'share', 'rep', 'collector');
     }
 
+    /** All direct invoice shares at the cutoff, in paisa, using the statement's allocation rules. */
+    public function repShares(?array $allowed, CarbonImmutable $through): ?Collection
+    {
+        $direct = $this->directory->visibleDirectId($allowed);
+        if (! $direct) {
+            return null;
+        }
+        $customers = DB::table('customers')->where('distributor_id', $direct)->select('id');
+        $lines = DB::table('invoice_lines as il')->join('invoices as i', 'i.id', '=', 'il.invoice_id')
+            ->where('i.distributor_id', $direct)->whereNotNull('i.customer_id')->where('i.issued_on', '<', $through->addDay()->toDateString());
+        $date = $through->toDateString();
+
+        return $this->outstanding($lines, $this->allocations->active($date), $customers, $date);
+    }
+
     private function events(int $direct, string $next): Builder
     {
         $bills = DB::table('invoices')->where('distributor_id', $direct)->whereNotNull('customer_id')->where('issued_on', '<', $next)
@@ -95,10 +112,10 @@ class DirectStatement
             ->whereNotExists(fn ($q) => $q->selectRaw('1')->from('invoices as cn')
                 ->whereColumn('cn.credit_note_for_id', 'i.id')->whereDate('cn.issued_on', '<=', $to))
             ->selectRaw('COALESCE('.InvoiceLineRepository::REP.',0) AS rep_id, ROUND(il.total*100) AS paisa');
-        $paid = $matched->join('invoices as b', 'b.id', '=', 'a.invoice_id')->joinSub($customers,'c','c.id','=','b.customer_id')
+        $paid = $matched->join('invoices as b', 'b.id', '=', 'a.invoice_id')->joinSub($customers, 'c', 'c.id', '=', 'b.customer_id')
             ->selectRaw('COALESCE(a.medical_rep_id,0),-CAST(a.paisa AS SIGNED)');
 
-        return DB::query()->fromSub($sales->unionAll($paid),'shares')->groupBy('rep_id')
-            ->selectRaw('rep_id, SUM(paisa) AS outstanding')->pluck('outstanding','rep_id')->map(fn ($paisa) => (int) $paisa);
+        return DB::query()->fromSub($sales->unionAll($paid), 'shares')->groupBy('rep_id')
+            ->selectRaw('rep_id, SUM(paisa) AS outstanding')->pluck('outstanding', 'rep_id')->map(fn ($paisa) => (int) $paisa);
     }
 }
