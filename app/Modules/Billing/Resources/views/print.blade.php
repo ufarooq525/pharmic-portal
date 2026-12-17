@@ -79,7 +79,6 @@
                         <td class="item"><b>{{ $loop->iteration }}. {{ $line->product_name }}</b>
                             @if (filled($line->batch_number ?? null))<small>Batch {{ $line->batch_number }}</small>@endif
                             @if (!empty($line->expiry_date))<small>Expiry {{ \Carbon\CarbonImmutable::parse($line->expiry_date)->format('d-m-Y') }}</small>@endif
-                            @if (isset($line->retail_price) && !$isTransfer)<small>Retail {{ fmt_rs($line->retail_price, 2) }}</small>@endif
                             @if (! $line->units && $line->bonus)<small>Bonus item</small>@endif
                             @if (! $dummy && $line->rep_source && $invoice->customer)<small>{{ $line->creditedRep?->name ?? 'No medical rep' }}</small>@endif
                         </td>
