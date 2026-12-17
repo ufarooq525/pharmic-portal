@@ -42,6 +42,9 @@
                         @endforeach
                         @if ($group === 'Sales')
                             <a class="tab" href="{{ route('reports.performance',['period'=>$period->format('Y-m'),'range'=>in_array($range->preset,['ytd','fytd'])?$range->preset:'month','rep'=>$filters['rep']??null]) }}">Rep performance</a>
+                            @if(auth()->user()->visibleDistributorIds() === null && auth()->user()->can('payroll.view') && auth()->user()->can('imports.view') && auth()->user()->can('invoices.view'))
+                                <a class="tab" href="{{ route('payroll.distributor',['period'=>$period->format('Y-m')]) }}">Distributor sales</a>
+                            @endif
                         @endif
                     </div>
                 </div>

@@ -11,6 +11,7 @@
     <nav class="tabs" aria-label="Pay calculation">
         <a class="tab" href="{{ route('payroll.index', $q) }}">Payroll</a>
         <a class="tab" aria-current="page" href="{{ route('payroll.packs', $q) }}">Per-pack preview</a>
+            <a class="tab" href="{{ route('payroll.distributor',$q) }}">Distributor sales</a>
     </nav>
     <div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <x-kpi label="Current incentive" :value="fmt_rs($current, 2)" note="Existing payroll" />
