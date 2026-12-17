@@ -19,12 +19,11 @@
     @else
         @include('billing::_paper')
         <script src="{{ asset('document-share.js') }}" defer></script>
-        <style>.toolbar a {color:inherit;text-decoration:underline;margin:0 12px}</style>
     @endif
 </head>
 <body>
     @unless($pdf ?? false)
-    <div class="toolbar"><button type="button" onclick="window.print()">Print / save as PDF</button> <x-pdf-actions :url="request()->fullUrl()" /></div>
+    <div class="toolbar" role="group" aria-label="Invoice actions"><button type="button" onclick="window.print()">Print</button> <x-pdf-actions :url="request()->fullUrl()" /></div>
     @endunless
     <main class="paper {{ $printedLines->count() <= 6 && mb_strlen(($seller['warranty'] ?? '').($seller['footer'] ?? '')) < 1200 ? 'short' : '' }}">
         <header class="brand">

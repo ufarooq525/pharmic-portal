@@ -475,6 +475,11 @@ html { scrollbar-gutter:stable; }
     .phone-issue button { white-space:normal; }
     #main .table-wrap:has(.stmt-table) { max-height:none; }
     .bill-total button[value=issue] { display:none; }
+    /* Let the heading precede notices while keeping the month switch above the figures. */
+    #main > .biz { display:contents; }
+    #main > .biz .biz-header { order:-1; }
+}
+@media screen and (max-width:1151px) {
     #main .table-wrap:has(> [data-cards]) { overflow:visible; max-height:none; }
     table.data[data-cards], table[data-cards] :is(tbody,tfoot) { display:block; width:100%; min-width:0; }
     table[data-cards] :is(thead,colgroup) { display:none; }
@@ -503,6 +508,18 @@ html { scrollbar-gutter:stable; }
     table[data-cards] tfoot tr { background:var(--sky-soft); }
     table[data-cards] .card-field :is(select,.ts-wrapper) { width:100%; max-width:100%; }
     table[data-cards] td :is(input,button,span,a) { max-width:100%; white-space:normal; }
+}
+@media screen and (min-width:640px) and (max-width:1151px) {
+    .phone-select { display:flex; align-items:center; gap:6px; }
+    table[data-cards] tr { grid-template-columns:repeat(3,minmax(0,1fr)); }
+    table[data-cards] .card-details { min-height:40px; }
+    #main .table-wrap:has(.stmt-table) { max-height:none; }
+}
+@media screen and (max-width:355px) {
+    .workspace-bar { padding-inline:4px; }
+    .workspace-bar .working-month { padding-inline:2px; }
+    .workspace-bar .working-month input { width:114px; font-size:11px; }
+    .workspace-bar > div:first-child { flex-shrink:0; }
 }
 .portal-find > div > input { min-width:0; }
 .workspace-bar .quick-find { margin-left:auto; gap:10px; min-height:41px; }

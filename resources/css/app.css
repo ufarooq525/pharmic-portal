@@ -580,9 +580,9 @@
 @container (max-width: 40rem) {
     .sales-filters { grid-template-columns: minmax(0, 1fr); gap: 0.75rem; }
 }
-/* Ledger statement on phones (< 640 px): each entry is a two-line card, nothing clipped and
+/* Ledger statement on phones and smaller tablets: each entry is a two-line card, nothing clipped and
    "Dr/Cr" on the same line as its amount (M3). Line 1: date, type, number; line 2: debit, credit, balance. */
-@media screen and (max-width: 639.98px) {
+@media screen and (max-width: 1151px) {
     .stmt-table { min-width: 0 !important; }
     .stmt-table thead { display: none; }
     .stmt-table tbody tr, .stmt-table tfoot tr { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .3rem .75rem; padding: .8rem .25rem; border-bottom: 1px solid var(--sky-hair); }

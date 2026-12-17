@@ -3,7 +3,15 @@
     * { box-sizing: border-box }
     body { margin:0; background:#edf3f4; color:#15252b; font:14px/1.4 Arial, sans-serif; font-variant-numeric:tabular-nums }
     .toolbar,.paper { max-width:960px; margin:20px auto }
-    .toolbar { display:flex; justify-content:end; padding:0 12px }
+    .toolbar { display:flex; justify-content:end; align-items:center; padding:0 12px; gap:8px }
+    .toolbar a { color:#075951; background:white; border:1px solid #a4c5c2; border-radius:10px; font-weight:bold; text-decoration:none; padding:11px 14px }
+    @media screen and (max-width:640px) {
+        .toolbar { display:grid; grid-template-columns:1fr 1.5fr; gap:6px; margin:6px auto; text-align:center }
+        .toolbar :is(a,button) { min-height:40px; padding:9px 6px }
+        .toolbar [data-share-pdf] { grid-column:1/-1 }
+        .paper .brand img { display:block; margin:auto; max-height:32px }
+        .paper .brand { gap:4px }
+    }
     button { border:0; border-radius:10px; background:#096e66; color:white; font:inherit; font-weight:bold; padding:12px 20px; cursor:pointer }
     .paper { padding:32px; background:white; border-radius:14px; box-shadow:0 8px 24px #162b3512; overflow-wrap:anywhere }
     .brand,.document,.parties,.summary,.signatures { display:grid; align-items:center; gap:16px; grid-template-columns:1fr 1fr }
@@ -33,7 +41,7 @@
     .signatures { margin-top:40px; gap:22%; text-align:center }
     .signatures span { border-top:1px solid; padding-top:5px }
     @media screen and (max-width:850px) {
-        .paper { padding:16px; margin:0; border-radius:0 }
+        .paper { padding:12px 16px; margin:0; border-radius:0 }
         .brand { grid-template-columns:1fr; gap:6px }
         .brand img { max-width:145px }
         .document { grid-template-columns:1fr 1fr }

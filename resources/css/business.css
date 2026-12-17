@@ -64,6 +64,7 @@
 .biz-present { background: var(--sky-bg); color: var(--sky-ink); padding: clamp(14px,3vw,54px); }
 .biz-present main { max-width: 1320px; margin: auto; }
 .biz-brand img { max-width: 100px; max-height: 48px; background: white; border-radius: 8px; padding: 4px; }
+.biz-header h1.biz-company { font-size: 16px; margin: 0; letter-spacing: normal; }
 .biz-brand small { display: block; margin-top: 2px; }
 .biz-pager [data-step="-1"] svg { transform: rotate(180deg); }
 .biz-pager [data-counter] { font-size: 13px; font-weight: 700; }

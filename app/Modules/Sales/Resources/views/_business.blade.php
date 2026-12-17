@@ -26,7 +26,7 @@
 <section class="biz" aria-label="Business overview" data-business>
     <header class="biz-header">
         @if ($present)
-            <div class="biz-brand"><img src="{{ $company->markUrl() }}" alt=""><div><strong>{{ $company->name }}</strong><small>Business review · {{ $dates }}</small></div></div>
+            <div class="biz-brand"><img src="{{ $company->markUrl() }}" alt=""><div><h1 class="biz-company">{{ $company->name }}</h1><small>Business review · {{ $dates }}</small></div></div>
             <div class="biz-actions no-print">
                 <button type="button" class="btn" data-biz-print><x-icon name="printer" /> Print / PDF</button>
                 <a class="btn" data-no-soft href="{{ route('dashboard', $report) }}">Exit review <x-icon name="x" /></a>
