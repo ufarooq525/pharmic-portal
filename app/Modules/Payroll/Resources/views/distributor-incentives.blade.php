@@ -23,13 +23,13 @@
                 </select>
             </label>
         @endforeach
-        <div class="flex flex-wrap items-center gap-3 sm:col-span-2 lg:col-span-4">
-            <label class="flex items-center gap-2"><input type="checkbox" name="review" value="1" @checked(!empty($filters['review']))> Held only</label>
+        <div class="grid grid-cols-2 items-center gap-2 sm:flex sm:flex-wrap sm:col-span-2 lg:col-span-4">
+            <label class="col-span-2 flex min-h-10 items-center gap-2"><input class="size-5 accent-[var(--sky-accent)]" type="checkbox" name="review" value="1" @checked(!empty($filters['review']))> Held only</label>
             <button class="btn btn-primary">Apply filters</button>
             <a class="btn" href="{{ route('payroll.distributor',$month) }}">Clear filters</a>
         </div>
     </form>
-    <div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
+    <div class="grid grid-cols-2 gap-3 max-[359px]:grid-cols-1 lg:grid-cols-4">
         <x-kpi label="Gross sales" :value="fmt_rs($totals['gross'],2)" note="Reported in the file" />
         <x-kpi label="Discount" :value="fmt_rs($totals['discount'],2)" note="10% of each gross line" />
         <x-kpi label="Net sales" :value="fmt_rs($totals['net'],2)" note="After discount" />

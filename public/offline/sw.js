@@ -1,6 +1,7 @@
 // This scope covers only the public, data-free workspace. Never cache session or API responses.
-const version = 'lotvia-offline-v2';
-const files = ['index.html', 'work.css', 'work.js', 'vault.js', '../lotvia-32.png'].map(file => new URL(file, self.registration.scope).href);
+// The shared favicon loads normally and never joins the offline workspace cache.
+const version = 'lotvia-offline-v3';
+const files = ['index.html', 'work.css', 'work.js', 'vault.js'].map(file => new URL(file, self.registration.scope).href);
 self.addEventListener('install', event => event.waitUntil((async () => {
     const cache = await caches.open(version);
     await cache.addAll(files.map(url => new Request(url, {cache: 'reload', credentials: 'omit'})));
