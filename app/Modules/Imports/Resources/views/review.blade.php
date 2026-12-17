@@ -176,11 +176,17 @@
     <div class="grid grid-cols-[repeat(auto-fit,minmax(150px,1fr))] gap-2.5">
         <x-kpi label="Customers" :value="fmt_num(count($customers))" :note="$newCustomers ? $newCustomers.' new to the register' : null" />
         <x-kpi label="Units + bonus" :value="fmt_num($t['units']).' + '.fmt_num($t['bonus'])" />
-        <x-kpi label="Value (trade price)" :value="fmt_rs($t['value'])" />
-        <x-kpi label="Sales tax" :value="fmt_rs($t['sales_tax'])" />
-        <x-kpi label="Withholding tax" :value="fmt_rs($t['withholding_tax'])" />
+        <x-kpi label="Gross sales" :value="fmt_rs($t['value'], 2)" />
+        <x-kpi label="Discount (10%)" :value="fmt_rs($t['discount'], 2)" />
+        <x-kpi label="Net customer sales" :value="fmt_rs($t['net'], 2)" />
+        <x-kpi label="Sales tax" :value="fmt_rs($t['sales_tax'], 2)" />
+        <x-kpi label="Withholding tax" :value="fmt_rs($t['withholding_tax'], 2)" />
     </div>
 
+    <div class="flex flex-wrap items-center justify-between gap-2">
+        <span class="text-sm text-muted">The 10% discount applies to each gross line for reporting only. Taxes and ledger balances stay unchanged.</span>
+        <a href="{{ route('imports.sales-export', $import) }}" class="btn btn-sm" download>Customer sales CSV</a>
+    </div>
     <section id="customers" class="card scroll-mt-4" aria-labelledby="cust-h">
         <div class="flex flex-wrap items-center justify-between gap-3">
             <h2 id="cust-h" class="card-title card-title-icon"><span class="card-icon" style="--tone: var(--sky-c1)"><x-icon name="store" /></span>Customer-wise data</h2>
@@ -204,11 +210,11 @@
         @if ($view === 'lines')
             {{-- Every line of the file in one table; with corrections allowed, each row saves on its own. --}}
             <div class="table-wrap">
-                <table class="data">
+                <table class="data" @unless ($canMap) data-cards="1 3 4 5 6 7" @endunless>
                     <thead>
                     <tr>
                         <th scope="col">Customer</th><th scope="col">In the file</th><th scope="col">Product</th>
-                        <th scope="col" class="r">Units</th><th scope="col" class="r">Bonus</th><th scope="col" class="r">Value Rs</th>
+                        <th scope="col" class="r">Units</th><th scope="col" class="r">Bonus</th><th scope="col" class="r">{{ $canMap ? 'Gross value Rs' : 'Net sales Rs' }}</th>
                         <th scope="col" class="sticky-end"><span class="sr-only">{{ $canMap ? 'Save or remove' : 'View' }}</span></th>
                     </tr>
                     </thead>
@@ -241,7 +247,7 @@
                                 </td>
                                 <td class="r">{{ fmt_num($l['units']) }}</td>
                                 <td class="r">{{ fmt_num($l['bonus']) }}@if ($l['bonus_estimated'] ?? false)<span class="ml-1 text-[11px] font-bold text-muted" title="Share of the bonus on the Sales & Stock report: an estimate">est.</span>@endif</td>
-                                <td class="r">{{ fmt_num($l['value']) }}</td>
+                                @include('imports::_gross-net', ['row' => $l])
                                 <td class="sticky-end text-right">
                                     <a href="{{ route('imports.customer', [$import, $l['customer']['index']]) }}" data-drawer="#customer-card" data-drawer-title="{{ $l['customer']['name'] }}" class="icon-btn" aria-label="View {{ $l['customer']['name'] }} with the PDF" title="View with the PDF"><x-icon name="eye" /></a>
                                 </td>
@@ -260,11 +266,11 @@
             <p class="text-[13px] text-muted">{{ $canMap ? 'Correct a misread figure in its row and press Save; value left empty is worked out from the month’s trade price. After each change the lines are checked against the file’s grand total again.' : 'Every line read from the file.' }}</p>
         @else
         <div class="table-wrap">
-            <table class="data">
+            <table class="data" @unless ($editRows) data-cards="1 2 3 4 5 8 9" @endunless>
                 <thead>
                 <tr>
                     <th scope="col">Customer</th><th scope="col">Medical rep</th><th scope="col" class="r">Units</th><th scope="col" class="r">Bonus</th>
-                    <th scope="col" class="r">Value Rs</th><th scope="col" class="r">Sales tax</th><th scope="col" class="r">WHT</th><th scope="col">Status</th>
+                    <th scope="col" class="r">Net sales Rs</th><th scope="col" class="r">Sales tax</th><th scope="col" class="r">WHT</th><th scope="col">Status</th>
                     <th scope="col" class="sticky-end"><span class="sr-only">View</span></th>
                 </tr>
                 </thead>
@@ -290,7 +296,7 @@
                         <td class="text-[13px] {{ $c['reps'] ? '' : 'text-warn' }}">{{ $c['reps'] ?: 'Not assigned' }}</td>
                         <td class="r">{{ fmt_num($c['units']) }}</td>
                         <td class="r">{{ fmt_num($c['bonus']) }}@if ($c['bonus_estimated'])<span class="ml-1 text-[11px] font-bold text-muted" title="Share of the bonus on the Sales & Stock report: an estimate">est.</span>@endif</td>
-                        <td class="r">{{ fmt_num($c['value']) }}</td>
+                        @include('imports::_gross-net', ['row' => $c])
                         <td class="r">{{ fmt_num($c['sales_tax']) }}</td>
                         <td class="r">{{ fmt_num($c['withholding_tax']) }}</td>
                         <td><x-chip :tone="$c['tone']">{{ $c['status'] }}</x-chip></td>
@@ -306,10 +312,10 @@
                                     <button type="button" popovertarget="lines-{{ $c['index'] }}" popovertargetaction="hide" class="btn btn-sm">Close</button>
                                 </div>
                                 <div class="overflow-x-auto">
-                                    <table class="data">
+                                    <table class="data" data-cards="1 2 3 4 5 6">
                                         <thead><tr>
                                             <th scope="col">Medicine</th><th scope="col" class="r">Units</th><th scope="col" class="r">Bonus</th>
-                                            <th scope="col" class="r">Value Rs</th><th scope="col" class="r">Sales tax</th><th scope="col" class="r">WHT</th>
+                                            <th scope="col" class="r">Net sales Rs</th><th scope="col" class="r">Sales tax</th><th scope="col" class="r">WHT</th>
                                         </tr></thead>
                                         <tbody>
                                         @foreach ($c['lines'] as $l)
@@ -321,7 +327,7 @@
                                                 </td>
                                                 <td class="r">{{ fmt_num($l['units']) }}</td>
                                                 <td class="r">{{ fmt_num($l['bonus']) }}@if ($l['bonus_estimated'])<span class="ml-1 text-[11px] font-bold text-muted">est.</span>@endif</td>
-                                                <td class="r">{{ fmt_num($l['value']) }}</td>
+                                                @include('imports::_gross-net', ['row' => $l])
                                                 <td class="r">{{ fmt_num($l['sales_tax']) }}</td>
                                                 <td class="r">{{ fmt_num($l['withholding_tax']) }}</td>
                                             </tr>
@@ -329,7 +335,7 @@
                                         </tbody>
                                         <tfoot><tr>
                                             <td>Total</td><td class="r">{{ fmt_num($c['units']) }}</td><td class="r">{{ fmt_num($c['bonus']) }}</td>
-                                            <td class="r">{{ fmt_num($c['value']) }}</td><td class="r">{{ fmt_num($c['sales_tax']) }}</td><td class="r">{{ fmt_num($c['withholding_tax']) }}</td>
+                                            @include('imports::_gross-net', ['row' => $c])<td class="r">{{ fmt_num($c['sales_tax']) }}</td><td class="r">{{ fmt_num($c['withholding_tax']) }}</td>
                                         </tr></tfoot>
                                     </table>
                                 </div>
@@ -353,7 +359,7 @@
                 <tfoot>
                 <tr>
                     <td>File total · {{ count($customers) }} {{ str('customer')->plural(count($customers)) }}</td><td></td>
-                    <td class="r">{{ fmt_num($totals['units']) }}</td><td class="r">{{ fmt_num($totals['bonus']) }}</td><td class="r">{{ fmt_num($totals['value']) }}</td>
+                    <td class="r">{{ fmt_num($totals['units']) }}</td><td class="r">{{ fmt_num($totals['bonus']) }}</td>@include('imports::_gross-net', ['row' => $totals])
                     <td class="r">{{ fmt_num($totals['sales_tax']) }}</td><td class="r">{{ fmt_num($totals['withholding_tax']) }}</td><td></td><td class="sticky-end"></td>
                 </tr>
                 </tfoot>
@@ -374,8 +380,8 @@
         </section>
     @endif
 
-    <div class="action-bar">
-        <span>{{ fmt_num($t['units']) }} units + {{ fmt_num($t['bonus']) }} bonus sold on · {{ fmt_rs($t['value']) }} sales · ST {{ fmt_rs($t['sales_tax']) }} · WHT {{ fmt_rs($t['withholding_tax']) }}</span>
+    <div class="action-bar max-sm:static">
+        <span>{{ fmt_num($t['units']) }} units + {{ fmt_num($t['bonus']) }} bonus sold on · {{ fmt_rs($t['value'], 2) }} gross · {{ fmt_rs($t['net'], 2) }} net · ST {{ fmt_rs($t['sales_tax'],2) }} · WHT {{ fmt_rs($t['withholding_tax'],2) }}</span>
         @if ($canConfirm)
             <form method="post" data-ajax action="{{ route('imports.confirm', $import) }}">
                 @csrf

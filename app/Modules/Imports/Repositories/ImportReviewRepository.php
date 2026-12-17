@@ -7,6 +7,7 @@ use App\Modules\Distribution\Enums\BonusSource;
 use App\Modules\Distribution\Models\Customer;
 use App\Modules\Imports\Bonus\ImportBonus;
 use App\Modules\Imports\Models\Import;
+use App\Modules\Sales\Support\DistributorDiscount;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 
@@ -17,6 +18,19 @@ use Illuminate\Support\Facades\DB;
  */
 class ImportReviewRepository
 {
+    /** Show each customer total once so the column can be summed without double counting. */
+    public function salesRows(Import $import, array $data): iterable
+    {
+        foreach ($data['customers'] as $customer) {
+            foreach ($customer['lines'] as $index => $line) {
+                yield [$import->distributor->name, $import->period->format('Y-m'), $import->status->label(),
+                    $customer['name'], $customer['code'], $line['product'] ?? $line['name_in_file'],
+                    $line['units'], $line['bonus'], $line['value'], $line['discount'], $line['net'],
+                    $index === 0 ? round($customer['net'], 2) : null];
+            }
+        }
+    }
+
     public function build(Import $import): array
     {
         $period = CarbonImmutable::parse($import->period)->endOfMonth();
@@ -25,15 +39,15 @@ class ImportReviewRepository
         $rows = $import->rows()->get();
         $credits = $import->isConfirmed() ? DB::table('sale_lines as sl')
             ->leftJoin('medical_reps as mr', 'mr.id', '=', 'sl.credited_rep_id')
-            ->where('sl.import_id', $import->id)->whereNotNull('sl.rep_source')
-            ->get(['sl.import_row_id', 'sl.rep_source', 'mr.name'])->keyBy('import_row_id') : collect();
+            ->where('sl.import_id', $import->id)
+            ->get(['sl.import_row_id', 'sl.rep_source', 'mr.name', 'sl.value_tp'])->keyBy('import_row_id') : collect();
         // Also the products the corrected lines were read as, to show the reading without a query per line.
         $products = Product::with('rates')->findMany($rows->pluck('product_id')->merge($rows->pluck('as_read.product_id'))->filter()->unique())->keyBy('id');
         $register = Customer::where('distributor_id', $import->distributor_id)->with('medicalReps:id,name')->get()->keyBy('match_key');
         $bonuses = new ImportBonus($import, $rows, $products, $period);
 
         $grouped = $rows->groupBy(fn ($r) => Customer::matchKey($r->customer_code, $r->customer_name, $r->area));
-        $totals = ['units' => 0, 'bonus' => 0, 'value' => 0, 'sales_tax' => 0, 'withholding_tax' => 0];
+        $totals = ['units' => 0, 'bonus' => 0, 'value' => 0, 'discount' => 0, 'net' => 0, 'sales_tax' => 0, 'withholding_tax' => 0];
         $customers = [];
 
         foreach ($import->customers as $index => $c) {
@@ -41,7 +55,7 @@ class ImportReviewRepository
             $known = $register->get($key);
             $flags = [];
             $lines = [];
-            $sum = ['units' => 0, 'bonus' => 0, 'value' => 0, 'sales_tax' => 0, 'withholding_tax' => 0];
+            $sum = ['units' => 0, 'bonus' => 0, 'value' => 0, 'discount' => 0, 'net' => 0, 'sales_tax' => 0, 'withholding_tax' => 0];
 
             foreach ($grouped->get($key, collect()) as $row) {
                 $product = $row->product_id ? $products->get($row->product_id) : null;
@@ -49,7 +63,10 @@ class ImportReviewRepository
                 $decided = $bonuses->forRow($row);
                 $scheme = $decided['scheme'];
                 $bonus = $decided['bonus'];
-                $value = $row->value ?? ($rate ? round($row->units * $rate->trade_price, 2) : 0);
+                $posted = $credits->get($row->id);
+                $value = (float) ($posted?->value_tp ?? $row->value ?? ($rate ? round($row->units * $rate->trade_price, 2) : 0));
+                $discount = DistributorDiscount::amount($value);
+                $net = round($value - $discount, 2);
                 $st = $rate ? round($value * $rate->sales_tax_rate / 100, 2) : 0;
                 $wht = $rate ? round($value * $rate->withholding_tax_rate / 100, 2) : 0;
 
@@ -71,7 +88,8 @@ class ImportReviewRepository
                 $bonusWhy = $decided['why'];
 
                 $lines[] = [
-                    'credit' => $credits->get($row->id),
+                    'credit' => $posted?->rep_source ? $posted : null,
+                    'discount' => $discount, 'net' => $net,
                     'code_in_file' => $row->product_code, 'name_in_file' => $row->product_name, 'product' => $product?->name, 'units' => $row->units, 'bonus' => $bonus,
                     'value' => $value, 'sales_tax_rate' => $rate?->sales_tax_rate, 'sales_tax' => $st,
                     'withholding_tax_rate' => $rate?->withholding_tax_rate, 'withholding_tax' => $wht, 'note' => $note,
@@ -83,7 +101,7 @@ class ImportReviewRepository
                     'read_as' => $row->wasEdited() && $row->as_read ? 'Read from the PDF as '.$this->readAs($row->as_read, $products) : null,
                 ];
 
-                foreach (['units' => $row->units, 'bonus' => $bonus, 'value' => $value, 'sales_tax' => $st, 'withholding_tax' => $wht] as $k => $v) {
+                foreach (['units' => $row->units, 'bonus' => $bonus, 'value' => $value, 'discount' => $discount, 'net' => $net, 'sales_tax' => $st, 'withholding_tax' => $wht] as $k => $v) {
                     $sum[$k] += $v;
                 }
             }

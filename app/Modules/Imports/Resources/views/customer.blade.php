@@ -53,22 +53,22 @@
         </details>
     @endif
 
-    <div class="grid grid-cols-2 gap-2.5 sm:grid-cols-5">
-        @foreach ([['Units', $c['units']], ['Bonus', $c['bonus']], ['Value, Rs', $c['value']], ['Sales tax', $c['sales_tax']], ['WHT', $c['withholding_tax']]] as [$label, $value])
+    <div class="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+        @foreach ([['Units', $c['units']], ['Bonus', $c['bonus']], ['Gross, Rs', $c['value']], ['Discount (10%)', $c['discount']], ['Net, Rs', $c['net']], ['Sales tax', $c['sales_tax']], ['WHT', $c['withholding_tax']]] as [$label, $value])
             <div class="flex flex-col gap-0.5 rounded-2xl bg-sunk px-3.5 py-2.5">
                 <span class="text-[13px] font-bold text-muted">{{ $label }}</span>
-                <span class="num text-[17px] font-semibold">{{ fmt_num($value) }}</span>
+                <span class="num text-[17px] font-semibold">{{ fmt_num($value, $loop->index < 2 ? 0 : 2) }}</span>
             </div>
         @endforeach
     </div>
 
     @if ($c['lines'] || $canEdit)
         <div class="table-wrap">
-            <table class="data">
+            <table class="data" @unless ($canEdit) data-cards="1 2 3 4 5 6 7" @endunless>
                 <thead>
                 <tr>
                     <th scope="col">In the file</th><th scope="col">Product</th><th scope="col" class="r">Units</th><th scope="col" class="r">Bonus</th>
-                    <th scope="col" class="r">Value Rs</th>
+                    <th scope="col" class="r">{{ $canEdit ? 'Gross value Rs' : 'Net sales Rs' }}</th>
                     @if ($canEdit)
                         <th scope="col" class="sticky-end"><span class="sr-only">Save or remove</span></th>
                     @else
@@ -97,7 +97,7 @@
                             <td class="font-semibold">{{ $l['product'] ?? 'Not linked' }}</td>
                             <td class="r">{{ fmt_num($l['units']) }}</td>
                             <td class="r">{{ fmt_num($l['bonus']) }}@if ($l['bonus_estimated'] ?? false)<span class="ml-1 text-[11px] font-bold text-muted" title="Share of the bonus on the Sales & Stock report: an estimate">est.</span>@endif</td>
-                            <td class="r">{{ fmt_num($l['value']) }}</td>
+                            @include('imports::_gross-net', ['row' => $l])
                             <td class="r">{{ $l['sales_tax_rate'] !== null ? fmt_pct($l['sales_tax_rate']).' · '.fmt_num($l['sales_tax']) : '–' }}</td>
                             <td class="r">{{ $l['withholding_tax_rate'] !== null ? fmt_pct($l['withholding_tax_rate']).' · '.fmt_num($l['withholding_tax']) : '–' }}</td>
                         @endif
@@ -110,7 +110,7 @@
                 <tfoot>
                 <tr>
                     <td>Customer total</td><td></td>
-                    <td class="r">{{ fmt_num($c['units']) }}</td><td class="r">{{ fmt_num($c['bonus']) }}</td><td class="r">{{ fmt_num($c['value']) }}</td>
+                    <td class="r">{{ fmt_num($c['units']) }}</td><td class="r">{{ fmt_num($c['bonus']) }}</td>@include('imports::_gross-net', ['row' => $c])
                     @if ($canEdit)
                         <td class="sticky-end"></td>
                     @else

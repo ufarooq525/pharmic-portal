@@ -13,6 +13,7 @@ use App\Modules\Sales\Enums\ReportType;
 use App\Modules\Sales\Enums\StockMovementType;
 use App\Modules\Sales\Models\SaleLine;
 use App\Modules\Sales\Models\StockMovement;
+use App\Modules\Sales\Support\DistributorDiscount;
 use App\Modules\Sales\Support\ReportRange;
 use App\Modules\Sales\Support\ReportTable;
 use Carbon\CarbonImmutable;
@@ -348,15 +349,17 @@ class ReportRepository
             ->join('distributors', 'distributors.id', '=', 'sale_lines.distributor_id')
             ->leftJoin('customer_medical_rep as cmr', 'cmr.customer_id', '=', 'customers.id')
             ->leftJoin('medical_reps as mr', 'mr.id', '=', DB::raw('CASE WHEN sale_lines.rep_source IS NULL THEN cmr.medical_rep_id ELSE sale_lines.credited_rep_id END'))->toBase()
+            ->selectRaw(DistributorDiscount::sumSql().' AS discount')
             ->selectRaw('distributors.name AS distributor, customers.name AS customer, customers.area, customers.code, mr.name AS rep,
                 SUM(sale_lines.units) AS units, SUM(sale_lines.bonus_units) AS bonus, SUM(sale_lines.value_tp) AS value_tp,
                 SUM(sale_lines.sales_tax) AS sales_tax, SUM(sale_lines.withholding_tax) AS withholding_tax')
             ->groupBy('customers.id', 'distributors.name', 'customers.name', 'customers.area', 'customers.code', 'mr.id', 'mr.name')->orderByDesc('value_tp')->get()
-            ->map(fn ($r) => ['rep' => $r->rep ?? 'Not assigned'] + (array) $r);
+            ->map(fn ($r) => ['net' => round($r->value_tp - $r->discount, 2), 'rep' => $r->rep ?? 'Not assigned'] + (array) $r);
 
         return ReportTable::make([
             'distributor' => ['Distributor', 'text'], 'customer' => ['Customer', 'text'], 'area' => ['Area', 'text'], 'code' => ['Code', 'text'], 'rep' => ['Medical rep', 'text'],
-            'units' => ['Units', 'num'], 'bonus' => ['Bonus', 'num'], 'value_tp' => ['Sales at trade price', 'money'],
+            'units' => ['Units', 'num'], 'bonus' => ['Bonus', 'num'], 'value_tp' => ['Gross sales', 'money'],
+            'discount' => ['Discount (10%)', 'money'], 'net' => ['Net sales', 'money'],
             'sales_tax' => ['Sales tax', 'money'], 'withholding_tax' => ['WHT', 'money'],
         ], $rows);
     }

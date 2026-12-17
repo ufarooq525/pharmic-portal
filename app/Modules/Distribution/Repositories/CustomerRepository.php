@@ -7,6 +7,7 @@ use App\Modules\Billing\Enums\InvoiceStatus;
 use App\Modules\Distribution\Enums\CustomerFilter;
 use App\Modules\Distribution\Models\Customer;
 use App\Modules\Sales\Models\SaleLine;
+use App\Modules\Sales\Support\DistributorDiscount;
 use App\Support\Period;
 use App\Support\PerPage;
 use App\Support\Repositories\Repository;
@@ -93,6 +94,7 @@ class CustomerRepository extends Repository
             ->withSum(['saleLines as month_units' => $month], 'units')
             ->withSum(['saleLines as month_bonus' => $month], 'bonus_units')
             ->withSum(['saleLines as month_value' => $month], 'value_tp')
+            ->addSelect(['month_discount' => $month(SaleLine::query()->whereColumn('customer_id', 'customers.id')->whereNotNull('import_id'))->selectRaw(DistributorDiscount::sumSql())])
             ->withSum(['saleLines as month_sales_tax' => $month], 'sales_tax')
             ->withSum(['saleLines as month_wht' => $month], 'withholding_tax')
             ->when($byArea, fn ($q) => $q->orderBy('area'))->orderBy('name')->orderBy('id')->paginate($all ? 100000 : PerPage::resolve('page', $perPage))->withQueryString();
@@ -121,6 +123,7 @@ class CustomerRepository extends Repository
         return SaleLine::query()->whereIn('customer_id', $ids)->whereDate('period', $period)
             ->when($repId, fn ($lines) => $lines->creditedTo($repId))->toBase()
             ->when($productId, fn ($q) => $q->where('product_id', $productId))
+            ->selectRaw(DistributorDiscount::sumSql().' AS discount')
             ->selectRaw('COALESCE(SUM(units), 0) AS units, COALESCE(SUM(bonus_units), 0) AS bonus, COALESCE(SUM(value_tp), 0) AS value, COALESCE(SUM(sales_tax), 0) AS sales_tax, COALESCE(SUM(withholding_tax), 0) AS wht')
             ->first();
     }

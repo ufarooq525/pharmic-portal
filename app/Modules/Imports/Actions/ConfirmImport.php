@@ -4,6 +4,7 @@ namespace App\Modules\Imports\Actions;
 
 use App\Models\User;
 use App\Modules\Catalog\Models\Product;
+use App\Modules\Catalog\Repositories\PackRateRepository;
 use App\Modules\Distribution\Models\Customer;
 use App\Modules\Distribution\Models\Distributor;
 use App\Modules\Distribution\Repositories\ProductRepRepository;
@@ -54,6 +55,7 @@ class ConfirmImport extends Action
             $customers = $this->registerCustomers($import, $period);
             $credits = $this->assignments->monthly(array_values($customers), $period);
             $products = Product::with('rates')->findMany($import->rows()->distinct()->pluck('product_id'))->keyBy('id');
+            $packDefault = app(PackRateRepository::class)->defaultOn($period->endOfMonth());
             $summary = ['lines' => 0, 'units' => 0, 'bonus' => 0, 'bonus_file' => 0, 'bonus_scheme' => 0, 'bonus_allocated' => 0, 'no_bonus_printed' => 0, 'returns' => 0, 'returned_units' => 0];
 
             foreach ($import->rows as $row) {
@@ -96,6 +98,7 @@ class ConfirmImport extends Action
                     'trade_price' => $row->trade_price ?? $rate->trade_price,
                     'exfp_price' => $rate->exfp_price,
                     'cost_price' => $rate->cost_price,
+                    'pack_incentive' => $rate->pack_incentive ?? $packDefault,
                     'value_tp' => $valueTp,
                     'value_exfp' => $valueExfp,
                     'sales_tax_rate' => $rate->sales_tax_rate,

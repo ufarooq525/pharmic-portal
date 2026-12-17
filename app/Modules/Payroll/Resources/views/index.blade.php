@@ -16,6 +16,13 @@
 <x-layouts.app title="Rep payroll" description="Base salary plus the percentage incentive each medical rep earned on the company's invoices.">
     <x-page-header title="Rep payroll" sub="Base salary plus the percentage incentive each medical rep earned on {{ $period->format('F') }} invoices. Each product line counts for one rep. Returns and cancellations reduce the incentive." />
 
+    @if (auth()->user()->can('imports.view') && auth()->user()->can('invoices.view'))
+        <nav class="tabs" aria-label="Pay calculation">
+            <a class="tab" aria-current="page" href="{{ route('payroll.index', $q) }}">Payroll</a>
+            <a class="tab" href="{{ route('payroll.packs', $q) }}">Per-pack preview</a>
+        </nav>
+    @endif
+
     {{-- The month is the working month (sidebar); previous and next step through it --}}
     <nav class="flex flex-wrap items-center gap-2" aria-label="Payroll month">
         <a href="{{ route('payroll.index', ['period' => $prev]) }}" class="btn btn-icon" aria-label="Previous month, {{ $period->subMonthNoOverflow()->format('F Y') }}" title="Previous month">

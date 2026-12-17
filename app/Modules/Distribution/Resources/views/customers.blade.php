@@ -150,12 +150,12 @@
             <table class="data customer-table" data-cards="{{ $canAssign ? '1 2 3 6 9' : '1 2 5 8' }}">
                 <colgroup>
                     @if ($canAssign)<col style="width:46px">@endif
-                    @foreach ([165,130,68,63,113,102,112,170] as $width)<col style="width:{{ $width }}px">@endforeach
+                    @foreach (($direct ? [165,130,68,63,113,102,112,170] : [150,118,60,58,145,94,108,176]) as $width)<col style="width:{{ $width }}px">@endforeach
                 </colgroup>
                 <thead>
                 <tr>
                     @if ($canAssign)<th scope="col" class="w-10"><label class="sr-only" for="select-all">Tick every customer on this page</label><input id="select-all" type="checkbox" class="size-4 accent-[var(--sky-accent)]" data-select-all></th>@endif
-                    <th scope="col">Customer</th><th scope="col">{{ $direct ? ($canLedger ? 'Current balance' : 'Contact') : 'Distributor' }}</th><th scope="col" class="r">{{ $period->format('M') }} units</th><th scope="col" class="r">Bonus</th><th scope="col" class="r">Sales at trade price (Rs)</th>
+                    <th scope="col">Customer</th><th scope="col">{{ $direct ? ($canLedger ? 'Current balance' : 'Contact') : 'Distributor' }}</th><th scope="col" class="r">{{ $period->format('M') }} units</th><th scope="col" class="r">Bonus</th><th scope="col" class="r">Sales at trade price (Rs) @unless ($direct)<small class="block">Net after 10% off</small>@endunless</th>
                     <th scope="col">{{ $direct ? ($canLedger ? 'Phone' : 'Added') : 'Last bought' }}</th><th scope="col">Status</th><th scope="col">Default medical rep</th>
                 </tr>
                 </thead>
@@ -208,7 +208,11 @@
                         </td>
                         <td class="r">{{ $c->month_units !== null ? fmt_num($c->month_units) : '' }}</td>
                         <td class="r">{{ (float) $c->month_bonus ? fmt_num($c->month_bonus) : '' }}</td>
-                        <td class="r">{{ $c->month_value !== null ? fmt_num($c->month_value) : '' }}</td>
+                        @if (! $direct && $c->month_value !== null)
+                            @include('imports::_gross-net', ['row' => ['value' => $c->month_value, 'discount' => $c->month_discount, 'net' => $c->month_value - $c->month_discount]])
+                        @else
+                            <td class="r">{{ $c->month_value !== null ? fmt_price($c->month_value) : '' }}</td>
+                        @endif
                         <td>{{ $direct ? (($canLedger ? $c->phone : $c->first_seen->format('M Y')) ?: '—') : $c->last_seen->format('M Y') }}</td>
                         <td><x-chip :tone="$tone">{{ $label }}</x-chip></td>
                         <td>
@@ -245,8 +249,12 @@
                     <tr class="font-bold">
                         @if ($canAssign)<td></td>@endif
                         <td colspan="2">Total, {{ $period->format('F Y') }} · {{ fmt_num($customers->total()) }} {{ str('customer')->plural($customers->total()) }}</td>
-                        <td class="r">{{ fmt_num($totals->units) }}</td><td class="r">{{ fmt_num($totals->bonus) }}</td><td class="r">{{ fmt_num($totals->value) }}</td>
-                        <td colspan="3" class="text-[13px] font-normal text-muted">{{ $direct ? 'From direct invoices, net of returns and credit notes.' : 'From the distributors’ files, for checking only. Not part of stock or incentive.' }}</td>
+                        <td class="r">{{ fmt_num($totals->units) }}</td><td class="r">{{ fmt_num($totals->bonus) }}</td>@if ($direct)
+                            <td class="r">{{ fmt_price($totals->value) }}</td>
+                        @else
+                            @include('imports::_gross-net', ['row' => ['value' => $totals->value, 'discount' => $totals->discount, 'net' => $totals->value - $totals->discount]])
+                        @endif
+                        <td colspan="3" class="text-[13px] font-normal text-muted">{{ $direct ? 'From direct invoices, net of returns and credit notes.' : 'From the distributors’ files, for checking only. The discount leaves balances unchanged.' }}</td>
                     </tr>
                     </tfoot>
                 @endif

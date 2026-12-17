@@ -29,7 +29,8 @@
 </td>
 <td class="r">
     <label for="{{ $f }}-value" class="sr-only">Value of {{ $label }}</label>
-    <input id="{{ $f }}-value" name="value" form="{{ $f }}" type="number" step="0.01" value="{{ $l['value_in_file'] }}" placeholder="{{ fmt_num($l['value']) }}" title="Empty: worked out from the month’s trade price" class="field num min-h-9 w-28 py-1 text-right text-[13px]">
+    <input id="{{ $f }}-value" name="value" form="{{ $f }}" type="number" step="0.01" value="{{ $l['value_in_file'] }}" placeholder="{{ fmt_price($l['value']) }}" title="Empty: worked out from the month’s trade price" class="field num min-h-9 w-28 py-1 text-right text-[13px]">
+    <small class="block text-muted">Net after 10% {{ fmt_price($l['net']) }}</small>
 </td>
 <td class="sticky-end whitespace-nowrap text-right">
     <form id="{{ $f }}" method="post" action="{{ route('imports.line.update', [$import, $l['id']]) }}" data-ajax class="inline">

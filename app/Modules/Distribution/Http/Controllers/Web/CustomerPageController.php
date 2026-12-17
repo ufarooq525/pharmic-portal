@@ -51,11 +51,13 @@ class CustomerPageController
         [$period, $filter, $base, $filters, $direct] = $this->query($request);
         $rows = collect($this->customers->list($base, $filter, $period, productId: $filters['product'], repId: $filters['rep'], all: true)->items())->map(fn (Customer $c) => [
             $c->name, $c->code, $c->area, $direct ? $c->phone : $c->distributor->name, $c->medicalReps->first()?->name ?? 'Not assigned',
-            (float) $c->month_units, (float) $c->month_bonus, (float) $c->month_value, (float) $c->month_sales_tax, (float) $c->month_wht, $c->last_seen->format('M Y'),
+            (float) $c->month_units, (float) $c->month_bonus, (float) $c->month_value,
+            ...($direct ? [] : [(float) $c->month_discount, round($c->month_value - $c->month_discount, 2)]),
+            (float) $c->month_sales_tax, (float) $c->month_wht, $c->last_seen->format('M Y'),
         ])->all();
 
         return CsvDownload::make(($direct ? 'direct-customers-' : 'distributor-customers-').$period->format('Y-m').'.csv',
-            ['Customer', 'Code', 'Area', $direct ? 'Phone' : 'Distributor', 'Default medical rep', 'Units', 'Bonus', 'Sales at trade price', 'Sales tax', 'WHT', $direct ? 'Last recorded month' : 'Last bought'], $rows);
+            ['Customer', 'Code', 'Area', $direct ? 'Phone' : 'Distributor', 'Default medical rep', 'Units', 'Bonus', ...($direct ? ['Sales at trade price'] : ['Gross sales', 'Discount (10%)', 'Net sales']), 'Sales tax', 'WHT', $direct ? 'Last recorded month' : 'Last bought'], $rows);
     }
 
     /** @return array{0: CarbonImmutable, 1: CustomerFilter, 2: Builder, 3: array{distributor: ?int, product: ?int, rep: ?int}, 4: bool, 5: int} */
