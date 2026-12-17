@@ -1,5 +1,5 @@
 @php
-    $lines = $invoice->lines->map->toArray()->all();
+    $lines = $invoice->lines->map(fn ($line) => $line->toArray() + ['rep_name' => $line->rep_source ? ($line->creditedRep?->name ?? 'No medical rep') : null])->all();
     $totals = $invoice->only(['units', 'bonus', 'value', 'sales_tax', 'withholding_tax', 'total']);
     $title = $invoice->kind->label().' '.$invoice->number;
     $isReturn = $invoice->kind === \App\Modules\Billing\Enums\InvoiceKind::ReturnInvoice;
@@ -36,7 +36,7 @@
                 <dt class="text-muted">Account</dt><dd class="m-0">{{ $invoice->customer ? ($invoice->distributor->is_direct ? 'Direct customer' : 'Customer of '.$invoice->distributor->name) : 'Distributor' }}</dd>
             @endif
             @unless ($isTransfer)
-                <dt class="text-muted">Medical rep</dt><dd class="m-0">{{ $invoice->medicalRep?->name ?? 'None' }}</dd>
+                <dt class="text-muted">Medical rep</dt><dd class="m-0">{{ $invoice->repLabel() }}</dd>
             @endunless
             @if ($invoice->reference)
                 <dt class="text-muted">Reference</dt><dd class="m-0">{{ $invoice->reference }}</dd>

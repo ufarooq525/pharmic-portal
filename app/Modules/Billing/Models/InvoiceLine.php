@@ -2,13 +2,20 @@
 
 namespace App\Modules\Billing\Models;
 
+use App\Modules\Distribution\Models\MedicalRep;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class InvoiceLine extends Model
 {
     public $timestamps = false;
 
     protected $guarded = ['id'];
+
+    public function creditedRep(): BelongsTo
+    {
+        return $this->belongsTo(MedicalRep::class, 'credited_rep_id');
+    }
 
     protected function casts(): array
     {

@@ -90,9 +90,9 @@ class SalesOverviewRepository
     {
         $rows = $this->invoiceLines->sold($period, filters: $filters)->whereNotNull('i.customer_id')
             ->join('customers as c', 'c.id', '=', 'i.customer_id')
-            ->leftJoin('medical_reps as mr', 'mr.id', '=', 'i.medical_rep_id')
+            ->leftJoin('medical_reps as mr', 'mr.id', '=', DB::raw(InvoiceLineRepository::REP))
             ->groupBy('c.id', 'c.name', 'c.area')
-            ->selectRaw("c.name AS customer, c.area, MAX(mr.name) AS rep, COUNT(DISTINCT CASE WHEN i.kind = 'invoice' THEN i.id END) AS invoices,
+            ->selectRaw("c.name AS customer, c.area, GROUP_CONCAT(DISTINCT mr.name) AS rep, COUNT(DISTINCT CASE WHEN i.kind = 'invoice' THEN i.id END) AS invoices,
                 SUM(il.units) AS units, SUM(il.bonus) AS bonus, SUM(il.value) AS value, SUM(il.total) AS gross")
             ->orderByDesc('value')->get()
             ->map(fn ($r) => ['rep' => $r->rep ?? '–'] + (array) $r);
@@ -110,6 +110,6 @@ class SalesOverviewRepository
             ->when($filters['scope'] ?? null, fn ($q, $ids) => $q->whereIn('sl.distributor_id', $ids))
             ->when($filters['distributor'] ?? null, fn ($q, $id) => $q->where('sl.distributor_id', $id))
             ->when($filters['product'] ?? null, fn ($q, $id) => $q->where('sl.product_id', $id))
-            ->when($filters['rep'] ?? null, fn ($q, $id) => $q->whereIn('sl.customer_id', DB::table('customer_medical_rep')->where('medical_rep_id', $id)->select('customer_id')));
+            ->when($filters['rep'] ?? null, fn ($q, $id) => $q->where(fn ($q) => $q->where('sl.credited_rep_id', $id)->orWhere(fn ($q) => $q->whereNull('sl.rep_source')->whereIn('sl.customer_id', DB::table('customer_medical_rep')->where('medical_rep_id', $id)->select('customer_id')))));
     }
 }

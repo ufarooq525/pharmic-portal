@@ -42,7 +42,9 @@ class RevertImport extends Action
             $invoiced = Invoice::whereIn('customer_id', $customerIds)->distinct()->pluck('customer_id')->flip();
             // Keep work done on a customer even if this was the only file and it is replaced.
             $renamed = DB::table('customer_name_history')->whereIn('customer_id', $customerIds)->pluck('customer_id')->flip();
-            $withRep = DB::table('customer_medical_rep')->whereIn('customer_id', $customerIds)->distinct()->pluck('customer_id')->flip();
+            $withRep = DB::table('customer_medical_rep')->whereIn('customer_id', $customerIds)->select('customer_id')
+                ->union(DB::table('customer_product_reps')->whereIn('customer_id', $customerIds)->select('customer_id'))
+                ->pluck('customer_id')->flip();
 
             $removed = 0;
             foreach (Customer::whereIn('id', $customerIds)->get() as $customer) {

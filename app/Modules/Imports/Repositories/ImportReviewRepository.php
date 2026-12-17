@@ -2,13 +2,13 @@
 
 namespace App\Modules\Imports\Repositories;
 
-use App\Modules\Distribution\Enums\BonusSource;
 use App\Modules\Catalog\Models\Product;
+use App\Modules\Distribution\Enums\BonusSource;
 use App\Modules\Distribution\Models\Customer;
-use App\Modules\Distribution\Models\Distributor;
 use App\Modules\Imports\Bonus\ImportBonus;
 use App\Modules\Imports\Models\Import;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\DB;
 
 /**
  * What an import will post once confirmed, worked out with the month's own rates: bonus by scheme
@@ -23,6 +23,10 @@ class ImportReviewRepository
         $distributor = $import->distributor;
         $checkBonus = $distributor->bonus_source === BonusSource::File;
         $rows = $import->rows()->get();
+        $credits = $import->isConfirmed() ? DB::table('sale_lines as sl')
+            ->leftJoin('medical_reps as mr', 'mr.id', '=', 'sl.credited_rep_id')
+            ->where('sl.import_id', $import->id)->whereNotNull('sl.rep_source')
+            ->get(['sl.import_row_id', 'sl.rep_source', 'mr.name'])->keyBy('import_row_id') : collect();
         // Also the products the corrected lines were read as, to show the reading without a query per line.
         $products = Product::with('rates')->findMany($rows->pluck('product_id')->merge($rows->pluck('as_read.product_id'))->filter()->unique())->keyBy('id');
         $register = Customer::where('distributor_id', $import->distributor_id)->with('medicalReps:id,name')->get()->keyBy('match_key');
@@ -67,6 +71,7 @@ class ImportReviewRepository
                 $bonusWhy = $decided['why'];
 
                 $lines[] = [
+                    'credit' => $credits->get($row->id),
                     'code_in_file' => $row->product_code, 'name_in_file' => $row->product_name, 'product' => $product?->name, 'units' => $row->units, 'bonus' => $bonus,
                     'value' => $value, 'sales_tax_rate' => $rate?->sales_tax_rate, 'sales_tax' => $st,
                     'withholding_tax_rate' => $rate?->withholding_tax_rate, 'withholding_tax' => $wht, 'note' => $note,
@@ -98,7 +103,9 @@ class ImportReviewRepository
                 $totalOk === false => ['Total differs', 'bad'],
                 isset($flags['unmapped']) => ['Link product', 'bad'],
                 $known === null => ['New customer', 'info'],
-                $reps->isEmpty() => ['Needs rep', 'warn'],
+                collect($lines)->contains(fn ($line) => $line['credit']?->rep_source === 'review') => ['Needs review', 'warn'],
+                collect($lines)->contains(fn ($line) => $line['credit']?->rep_source === 'unassigned') => ['Needs rep', 'warn'],
+                $reps->isEmpty() && ! collect($lines)->pluck('credit')->filter()->count() => ['Needs rep', 'warn'],
                 $sum['units'] == 0 => ['No sale', 'mute'],
                 isset($flags['return']) => ['Has return', 'info'],
                 isset($flags['bonus']) => ['Bonus differs', 'warn'],

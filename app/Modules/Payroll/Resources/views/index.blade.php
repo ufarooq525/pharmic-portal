@@ -14,7 +14,7 @@
     $setUpUrl = auth()->user()->can('reps.edit') ? route('reps.index') : null;
 @endphp
 <x-layouts.app title="Rep payroll" description="Base salary plus the percentage incentive each medical rep earned on the company's invoices.">
-    <x-page-header title="Rep payroll" sub="Base salary plus the percentage incentive each medical rep earned on {{ $period->format('F') }} invoices. Each invoice counts for the medical rep chosen on it; returns and cancellations take it back." />
+    <x-page-header title="Rep payroll" sub="Base salary plus the percentage incentive each medical rep earned on {{ $period->format('F') }} invoices. Each product line counts for one rep. Returns and cancellations reduce the incentive." />
 
     {{-- The month is the working month (sidebar); previous and next step through it --}}
     <nav class="flex flex-wrap items-center gap-2" aria-label="Payroll month">
@@ -35,7 +35,7 @@
         <div class="flex flex-wrap items-center gap-3 rounded-2xl border border-dashed border-line bg-surface px-4 py-3.5" role="note">
             <span class="flex size-9 flex-none items-center justify-center rounded-full bg-warn-soft text-warn"><x-icon name="alert" /></span>
             <p class="m-0 min-w-0 flex-1">
-                <b>{{ fmt_rs($noRepSales) }} of {{ $period->format('F') }} invoices earns no incentive</b>: {{ $noRepInvoices }} {{ str('invoice')->plural($noRepInvoices) }} {{ $noRepInvoices === 1 ? 'was' : 'were' }} issued with no medical rep.
+                <b>{{ fmt_rs($noRepSales) }} of {{ $period->format('F') }} invoices earns no incentive</b>: {{ $noRepInvoices }} {{ str('invoice')->plural($noRepInvoices) }} {{ $noRepInvoices === 1 ? 'has' : 'have' }} products with no medical rep.
                 <span class="text-muted">If that was a mistake, cancel the invoice and issue it again with the right rep.</span>
             </p>
             <a href="{{ route('invoices.index', $q) }}" class="btn btn-primary btn-sm">Invoices</a>
@@ -45,7 +45,7 @@
             <span class="flex size-9 flex-none items-center justify-center rounded-full bg-warn-soft text-warn"><x-icon name="alert" /></span>
             <p class="m-0 min-w-0 flex-1">
                 <b>No invoices in {{ $period->format('F Y') }} yet</b>, so there is no incentive to pay for this month.
-                <span class="text-muted">Incentive comes from the invoices you issue, each counted for the medical rep chosen on it.</span>
+                <span class="text-muted">Incentive comes from the invoices you issue, based on the rep credited on each line.</span>
             </p>
             @if (auth()->user()->can('invoices.view') && auth()->user()->can('invoices.issue'))
                 <a href="{{ route('invoices.index', $q + ['new' => 1]) }}" class="btn btn-sm">Create invoice</a>

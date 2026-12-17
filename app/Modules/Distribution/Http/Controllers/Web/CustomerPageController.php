@@ -49,13 +49,13 @@ class CustomerPageController
     public function export(Request $request): StreamedResponse
     {
         [$period, $filter, $base, $filters, $direct] = $this->query($request);
-        $rows = collect($this->customers->list($base, $filter, $period, productId: $filters['product'], all: true)->items())->map(fn (Customer $c) => [
+        $rows = collect($this->customers->list($base, $filter, $period, productId: $filters['product'], repId: $filters['rep'], all: true)->items())->map(fn (Customer $c) => [
             $c->name, $c->code, $c->area, $direct ? $c->phone : $c->distributor->name, $c->medicalReps->first()?->name ?? 'Not assigned',
             (float) $c->month_units, (float) $c->month_bonus, (float) $c->month_value, (float) $c->month_sales_tax, (float) $c->month_wht, $c->last_seen->format('M Y'),
         ])->all();
 
         return CsvDownload::make(($direct ? 'direct-customers-' : 'distributor-customers-').$period->format('Y-m').'.csv',
-            ['Customer', 'Code', 'Area', $direct ? 'Phone' : 'Distributor', 'Medical rep', 'Units', 'Bonus', 'Sales at trade price', 'Sales tax', 'WHT', $direct ? 'Last recorded month' : 'Last bought'], $rows);
+            ['Customer', 'Code', 'Area', $direct ? 'Phone' : 'Distributor', 'Default medical rep', 'Units', 'Bonus', 'Sales at trade price', 'Sales tax', 'WHT', $direct ? 'Last recorded month' : 'Last bought'], $rows);
     }
 
     /** @return array{0: CarbonImmutable, 1: CustomerFilter, 2: Builder, 3: array{distributor: ?int, product: ?int, rep: ?int}, 4: bool, 5: int} */
@@ -70,14 +70,14 @@ class CustomerPageController
             'rep' => $request->integer('rep') ?: null,
         ];
         $period = Period::fromRequest($request);
-        $base = $this->customers->base($request->user()->visibleDistributorIds(), $filters['distributor'], trim((string) $request->query('q')), $filters['rep']);
+        $base = $this->customers->base($request->user()->visibleDistributorIds(), $filters['distributor'], trim((string) $request->query('q')), $filters['rep'], $period);
         $base->where('distributor_id', $direct ? '=' : '!=', $directId);
         if ($request->integer('focus')) {
             $base->whereKey($request->integer('focus'));
         }
         // A product filter narrows the list to the customers who bought that product in the month.
         if ($filters['product']) {
-            $base->whereHas('saleLines', fn ($q) => $q->where('product_id', $filters['product'])->whereDate('period', $period));
+            $base->whereHas('saleLines', fn ($q) => $q->where('product_id', $filters['product'])->whereDate('period', $period)->when($filters['rep'], fn ($lines, $id) => $lines->creditedTo($id)));
         }
 
         $filter = CustomerFilter::tryFrom((string) $request->query('status')) ?? CustomerFilter::All;
@@ -100,7 +100,7 @@ class CustomerPageController
 
         return view('distribution::customers', [
             'period' => $period,
-            'customers' => $customers = $this->customers->list($base, $filter, $period, productId: $filters['product'], all: $request->boolean('print'), byArea: $request->query('sort') === 'area'),
+            'customers' => $customers = $this->customers->list($base, $filter, $period, productId: $filters['product'], repId: $filters['rep'], all: $request->boolean('print'), byArea: $request->query('sort') === 'area'),
             'direct' => $direct,
             'canSeeDirect' => $request->user()->canSeeDistributor($directId),
             'canRename' => ! $direct && $request->user()->can('imports.upload'),
@@ -110,7 +110,7 @@ class CustomerPageController
             'balances' => $canLedger ? $directory->customerBalances($directId, $customers->getCollection()->modelKeys()) : [],
             'matchingIds' => $request->user()->can('customers.assign') && $customers->hasPages() ? $this->customers->matchingIds($base, $filter, $period) : [],
             'sort' => $request->query('sort') === 'area' ? 'area' : 'name',
-            'totals' => $this->customers->totals($base, $filter, $period, $filters['product']),
+            'totals' => $this->customers->totals($base, $filter, $period, $filters['product'], $filters['rep']),
             'filters' => $filters,
             'products' => $this->products->all(['id', 'name'], orderBy: 'name'),
             'repOptions' => $this->reps->all(['id', 'name'], orderBy: 'name'),

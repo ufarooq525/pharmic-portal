@@ -1,12 +1,12 @@
 <x-layouts.app title="My territory" description="Your incentive, payslip, and your customers' sales.">
-    <x-page-header :title="$rep->name.' · '.$rep->territory->name" sub="Your incentive on {{ $period->format('F Y') }} invoices, and your customers’ sales from the distributors’ files.">
+    <x-page-header :title="$rep->name.' · '.$rep->territory->name" sub="Your incentive on {{ $period->format('F Y') }} invoices, and the customer sales credited to you.">
         <a href="{{ route('payroll.payslip', [$rep, 'period' => $period->format('Y-m')]) }}" data-drawer="#payslip" data-drawer-title="My payslip · {{ $period->format('F Y') }}" class="btn btn-primary">My payslip</a>
     </x-page-header>
 
     <div class="grid grid-cols-[repeat(auto-fit,minmax(180px,1fr))] gap-3.5">
-        <x-kpi label="Invoiced (Ex-FP)" :value="fmt_rs($pay['sales'] ?? 0)" note="invoices naming you" />
+        <x-kpi label="Invoiced (Ex-FP)" :value="fmt_rs($pay['sales'] ?? 0)" note="lines credited to you" />
         <x-kpi label="Incentive" :value="fmt_rs($pay['incentive'] ?? 0)" note="on those invoices" />
-        <x-kpi label="Customer sales (Ex-FP)" :value="fmt_rs($customers->sum('sales'))" :note="$customers->where('units', '>', 0)->count().' customers bought · from files'" />
+        <x-kpi label="Customer sales (Ex-FP)" :value="fmt_rs($customers->sum('sales'))" :note="$customers->where('units', '>', 0)->count().' customers bought · direct and distributor sales'" />
         <x-kpi label="Net pay" :value="(float) ($pay['base'] ?? 0) ? fmt_rs($pay['net'] ?? 0) : 'Not set up'" :note="(float) ($pay['base'] ?? 0) ? 'base + incentive' : 'base salary not set yet'" />
     </div>
 

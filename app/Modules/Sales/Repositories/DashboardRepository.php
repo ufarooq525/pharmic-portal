@@ -99,7 +99,7 @@ class DashboardRepository
             ->when($this->scope, fn ($q, $ids) => $q->whereIn('sale_lines.distributor_id', $ids))
             ->when($this->filters['distributor'], fn ($q, $id) => $q->where('sale_lines.distributor_id', $id))
             ->when($this->filters['product'], fn ($q, $id) => $q->where('sale_lines.product_id', $id))
-            ->when($this->filters['rep'], fn ($q, $id) => $q->whereHas('customer.medicalReps', fn ($r) => $r->whereKey($id)));
+            ->when($this->filters['rep'], fn ($q, $id) => $q->creditedTo($id));
     }
 
     /** File checks cover the whole working month even when sales are filtered. */
@@ -142,7 +142,7 @@ class DashboardRepository
             COALESCE(SUM(il.units * (il.exfp_price - il.cost_price)), 0) AS gross_profit,
             COALESCE(SUM(il.bonus * il.cost_price), 0) AS bonus_cost,
             COALESCE(SUM(il.sales_tax), 0) AS sales_tax, COALESCE(SUM(il.withholding_tax), 0) AS withholding_tax,
-            COALESCE(SUM(il.incentive), 0) AS incentive')->first();
+            COALESCE(SUM('.InvoiceLineRepository::EARNED.'), 0) AS incentive')->first();
 
         return array_map('floatval', (array) $row)
             + ['customers' => (float) $this->sales()->whereDate('period', $period)->distinct()->count('customer_id')];
@@ -204,7 +204,7 @@ class DashboardRepository
 
         $noRep = (int) $this->incentives->unassigned($period, $this->incentiveFilters())->invoices;
         if ($noRep) {
-            $actions[] = ['what' => 'Invoices without a medical rep', 'detail' => "{$noRep} {$month} ".($noRep === 1 ? 'invoice earns' : 'invoices earn').' no incentive for anyone', 'cta' => 'Invoices', 'tone' => 'warn', 'url' => route('invoices.index', $q)];
+            $actions[] = ['what' => 'Invoice lines without a medical rep', 'detail' => "{$noRep} {$month} ".($noRep === 1 ? 'invoice has' : 'invoices have').' unassigned products', 'cta' => 'Invoices', 'tone' => 'warn', 'url' => route('invoices.index', $q)];
         }
 
         // The distributors' customers that still need an MR: one row, opening the list already filtered.

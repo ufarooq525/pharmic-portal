@@ -17,6 +17,12 @@ use Illuminate\Support\Facades\DB;
  */
 class InvoiceLineRepository
 {
+    // Preserve legacy reporting. Unassigned new lines have a price but earn no one an incentive.
+    public const EARNED = 'CASE WHEN il.rep_source IS NOT NULL AND il.credited_rep_id IS NULL THEN 0 ELSE il.incentive END';
+
+    // Documents issued before per-line credit keep their original invoice rep.
+    public const REP = '(CASE WHEN il.rep_source IS NULL THEN i.medical_rep_id ELSE il.credited_rep_id END)';
+
     /**
      * @param  array{scope?: ?list<int>, distributor?: ?int, product?: ?int, rep?: ?int}  $filters
      */
@@ -31,7 +37,7 @@ class InvoiceLineRepository
             ->when($filters['scope'] ?? null, fn ($q, $ids) => $q->whereIn('i.distributor_id', $ids))
             ->when($filters['distributor'] ?? null, fn ($q, $id) => $q->where('i.distributor_id', $id))
             ->when($filters['product'] ?? null, fn ($q, $id) => $q->where('il.product_id', $id))
-            ->when($filters['rep'] ?? null, fn ($q, $id) => $q->where('i.medical_rep_id', $id));
+            ->when($filters['rep'] ?? null, fn ($q, $id) => $q->whereRaw(self::REP.' = ?', [$id]));
     }
 
     /**
@@ -48,7 +54,7 @@ class InvoiceLineRepository
             ->when($filters['scope'] ?? null, fn ($q, $ids) => $q->whereIn('i.distributor_id', $ids))
             ->when($filters['account'] ?? null, fn ($q, $key) => self::forAccount($q, $key))
             ->when($filters['product'] ?? null, fn ($q, $id) => $q->where('il.product_id', $id))
-            ->when($filters['rep'] ?? null, fn ($q, $id) => $q->where('i.medical_rep_id', $id));
+            ->when($filters['rep'] ?? null, fn ($q, $id) => $q->whereRaw(self::REP.' = ?', [$id]));
     }
 
     /** "c:7": that direct customer's invoices; "d:12": the distributor's own (not its direct customers'). */

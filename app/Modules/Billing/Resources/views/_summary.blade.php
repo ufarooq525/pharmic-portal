@@ -19,6 +19,16 @@
         <div><dt>Total</dt><dd>{{ fmt_rs($amounts['total'], 2) }}</dd></div>
     </dl>
     @unless ($transfer)
+        @if (collect($preview['lines'])->contains('rep_source', 'product'))
+            <div class="grid gap-1 border-t border-line pt-3 text-sm">
+                <b>Sales credit</b>
+                @foreach (collect($preview['lines'])->groupBy('credited_rep_id') as $group)
+                    <span class="flex justify-between gap-2 @if (! $group->first()['credited_rep_id']) text-warn @endif">
+                        {{ $group->first()['rep_name'] }} <b>{{ fmt_num($group->sum('units')) }} units</b>
+                    </span>
+                @endforeach
+            </div>
+        @endif
         @if (! $preview['hasRep'])
             <span class="text-sm text-warn">No medical rep · No incentive</span>
         @elseif (auth()->user()->can('payroll.view') && auth()->user()->visibleDistributorIds() === null)

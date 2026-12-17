@@ -7,6 +7,7 @@ use App\Modules\Billing\Enums\InvoiceKind;
 use App\Modules\Billing\Enums\InvoiceStatus;
 use App\Modules\Billing\Models\Invoice;
 use App\Modules\Billing\Repositories\InvoiceRepository;
+use App\Modules\Distribution\Repositories\ProductRepRepository;
 use App\Modules\Ledger\Support\Account;
 use App\Modules\Sales\Enums\StockMovementType;
 use App\Modules\Sales\Models\SaleLine;
@@ -29,7 +30,7 @@ use DomainException;
  */
 class IssueInvoice extends Action
 {
-    public function __construct(private readonly InvoiceRepository $invoices) {}
+    public function __construct(private readonly InvoiceRepository $invoices, private readonly ProductRepRepository $assignments) {}
 
     /**
      * Omit medical_rep_id to use the direct customer's rep. Explicit null means no rep.
@@ -48,9 +49,7 @@ class IssueInvoice extends Action
         MonthLock::assertOpen($date, 'its invoices');
 
         $priced = $this->invoices->price($lines, $date, $kind);
-        $repId = array_key_exists('medical_rep_id', $details)
-            ? $details['medical_rep_id']
-            : $account->customer?->medicalReps()->value('medical_reps.id');
+        [$repId, $priced] = $this->assignments->invoice($account, $date, $priced, $details);
         $period = $date->startOfMonth();
 
         $invoice = $this->transaction(function () use ($account, $date, $period, $kind, $priced, $user, $details, $repId) {
@@ -85,6 +84,8 @@ class IssueInvoice extends Action
                 if ($account->isDirectCustomer()) {
                     $valueExfp = round($line['units'] * $line['exfp_price'], 2);
                     SaleLine::create([
+                        'credited_rep_id' => $line['credited_rep_id'],
+                        'rep_source' => $line['rep_source'],
                         'invoice_id' => $invoice->id,
                         'distributor_id' => $account->distributor->id,
                         'customer_id' => $account->customer->id,

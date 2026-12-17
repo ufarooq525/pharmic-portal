@@ -25,6 +25,12 @@ class Invoice extends Model
         ];
     }
 
+    public function repLabel(): string
+    {
+        return $this->lines->map(fn ($line) => ($line->rep_source === null ? $this->medicalRep : $line->creditedRep)?->name ?? 'No medical rep')
+            ->unique()->implode(', ');
+    }
+
     public function lines(): HasMany
     {
         return $this->hasMany(InvoiceLine::class);

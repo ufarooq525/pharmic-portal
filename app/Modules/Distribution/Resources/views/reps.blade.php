@@ -40,7 +40,7 @@
             </table>
         </div>
         {{ $repsPage->links() }}
-        <p class="m-0 text-[13px] text-muted">Each customer belongs to one rep, who sees its sales. Incentive comes from the invoices that name the rep. Link customers to reps on the Customers page, one at a time or by ticking many.</p>
+        <p class="m-0 text-[13px] text-muted">Set a default rep on Customers. Use Product reps to split one customer’s products between reps. Each invoice line credits one rep at most.</p>
     </section>
 
     @if ($canEdit)

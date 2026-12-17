@@ -125,7 +125,7 @@ class InvoiceRepository extends Repository
     public function forMonth(CarbonImmutable $period, ?array $distributorIds, int $perPage = 25, ?Account $account = null, string $search = ''): LengthAwarePaginator
     {
         return $this->paginate($perPage, fn ($q) => $this->scopeToDistributors(
-            $q->with(['distributor:id,name,city,is_direct', 'customer:id,name,area', 'lines', 'medicalRep:id,name'])
+            $q->with(['distributor:id,name,city,is_direct', 'customer:id,name,area', 'lines.creditedRep:id,name', 'medicalRep:id,name'])
                 ->when($search !== '', fn ($query) => $query->where(fn ($match) => $match
                     ->whereLike('number', "%{$search}%")
                     ->orWhereHas('distributor', fn ($d) => $d->whereLike('name', "%{$search}%"))

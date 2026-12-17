@@ -42,9 +42,10 @@
                         @foreach ($reps as $r)
                             <option value="{{ $r->id }}" @selected((string) $chosenRep === (string) $r->id)>{{ $r->name }}</option>
                         @endforeach
+                        <option value="auto" @selected($chosenRep === 'auto')>Direct only · Use product reps and customer default</option>
                         <option value="none" @selected($chosenRep === 'none')>No medical rep (no incentive)</option>
                     </select>
-                    <span class="text-[13px] text-muted">Check the suggested rep or choose No medical rep.</span>
+                    <span class="text-[13px] text-muted">For direct sales, product reps take priority. No medical rep clears credit for every line.</span>
                 </div>
                 <div class="flex flex-col gap-1.5">
                     <label for="inv-date" class="label">Date</label>

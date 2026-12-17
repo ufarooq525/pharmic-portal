@@ -156,7 +156,7 @@
                 <tr>
                     @if ($canAssign)<th scope="col" class="w-10"><label class="sr-only" for="select-all">Tick every customer on this page</label><input id="select-all" type="checkbox" class="size-4 accent-[var(--sky-accent)]" data-select-all></th>@endif
                     <th scope="col">Customer</th><th scope="col">{{ $direct ? ($canLedger ? 'Current balance' : 'Contact') : 'Distributor' }}</th><th scope="col" class="r">{{ $period->format('M') }} units</th><th scope="col" class="r">Bonus</th><th scope="col" class="r">Sales at trade price (Rs)</th>
-                    <th scope="col">{{ $direct ? ($canLedger ? 'Phone' : 'Added') : 'Last bought' }}</th><th scope="col">Status</th><th scope="col">Medical rep</th>
+                    <th scope="col">{{ $direct ? ($canLedger ? 'Phone' : 'Added') : 'Last bought' }}</th><th scope="col">Status</th><th scope="col">Default medical rep</th>
                 </tr>
                 </thead>
                 <tbody>
@@ -226,6 +226,7 @@
                                     </select>
                                     <noscript><button class="btn btn-sm">Save</button></noscript>
                                 </form>
+                                <a href="{{ route('customers.products.edit', ['customer' => $c] + $month) }}" data-force-drawer data-drawer="#product-reps" class="inline-flex items-center min-h-10 text-sm font-semibold text-accent print:hidden">Product reps</a>
                             @else
                                 {{ $c->medicalReps->first()?->name ?? 'Not assigned' }}
                             @endif

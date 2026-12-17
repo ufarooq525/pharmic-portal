@@ -232,7 +232,13 @@
                             @if ($canMap)
                                 @include('imports::_line-row', ['l' => $l, 'label' => ($l['product'] ?? $l['name_in_file']).' of '.$l['customer']['name']])
                             @else
-                                <td class="font-semibold">{{ $l['product'] ?? 'Not linked' }}</td>
+                                <td class="font-semibold">{{ $l['product'] ?? 'Not linked' }}
+                                    @if ($l['credit']?->rep_source === 'review')
+                                        <span class="block text-sm text-warn">Needs review · Rep changed during the month. No rep credited.</span>
+                                    @elseif ($l['credit'])
+                                        <span class="block text-sm text-muted">{{ $l['credit']->name ?? 'No rep credited' }}</span>
+                                    @endif
+                                </td>
                                 <td class="r">{{ fmt_num($l['units']) }}</td>
                                 <td class="r">{{ fmt_num($l['bonus']) }}@if ($l['bonus_estimated'] ?? false)<span class="ml-1 text-[11px] font-bold text-muted" title="Share of the bonus on the Sales & Stock report: an estimate">est.</span>@endif</td>
                                 <td class="r">{{ fmt_num($l['value']) }}</td>

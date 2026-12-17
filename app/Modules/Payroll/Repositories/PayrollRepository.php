@@ -7,6 +7,7 @@ use App\Modules\Payroll\Models\PayrollAdjustment;
 use App\Modules\Sales\Support\MonthLock;
 use App\Support\Period;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -20,11 +21,12 @@ class PayrollRepository
     /**
      * Months that have something to pay: invoices or an adjustment. Newest first.
      *
-     * @return \Illuminate\Support\Collection<int, CarbonImmutable>
+     * @return Collection<int, CarbonImmutable>
      */
-    public function months(): \Illuminate\Support\Collection
+    public function months(): Collection
     {
-        return DB::table('invoices')->whereNotNull('medical_rep_id')->select('period')->distinct()->pluck('period')
+        return DB::table('invoices')->where(fn ($q) => $q->whereNotNull('medical_rep_id')
+            ->orWhereIn('id', DB::table('invoice_lines')->whereNotNull('credited_rep_id')->select('invoice_id')))->select('period')->distinct()->pluck('period')
             ->merge(PayrollAdjustment::query()->select('period')->distinct()->pluck('period'))
             ->map(fn ($p) => CarbonImmutable::parse($p)->startOfMonth())
             ->unique(fn (CarbonImmutable $p) => $p->format('Y-m'))
@@ -73,12 +75,13 @@ class PayrollRepository
     /** A rep's own customers with this month's units and sales from the distributors' files (statistics only). */
     public function territoryCustomers(CarbonImmutable $period, int $repId)
     {
-        return DB::table('customer_medical_rep as cmr')
-            ->join('customers', 'customers.id', '=', 'cmr.customer_id')
+        return DB::table('customers')
+            ->leftJoin('customer_medical_rep as cmr', 'customers.id', '=', 'cmr.customer_id')
             ->join('distributors', 'distributors.id', '=', 'customers.distributor_id')
             ->leftJoin('sale_lines', fn ($j) => $j->on('sale_lines.customer_id', '=', 'customers.id')
-                ->whereBetween('sale_lines.period', [Period::start($period), Period::end($period)]))
-            ->where('cmr.medical_rep_id', $repId)
+                ->whereBetween('sale_lines.period', [Period::start($period), Period::end($period)])
+                ->whereRaw('(CASE WHEN sale_lines.rep_source IS NULL THEN cmr.medical_rep_id ELSE sale_lines.credited_rep_id END) = ?', [$repId]))
+            ->where(fn ($q) => $q->where('cmr.medical_rep_id', $repId)->orWhereNotNull('sale_lines.id'))
             ->groupBy('customers.id', 'customers.name', 'customers.area', 'distributors.name')
             ->orderByRaw('COALESCE(SUM(sale_lines.value_exfp), 0) DESC')
             ->selectRaw('customers.name, customers.area, distributors.name AS distributor,
@@ -89,6 +92,7 @@ class PayrollRepository
 
     /**
      * Why a month can show no incentive: nothing invoiced yet, or invoices with no medical rep chosen.
+     *
      * @return array{monthSales: float, noRepSales: float, noRepInvoices: int}
      */
     public function coverage(CarbonImmutable $period): array

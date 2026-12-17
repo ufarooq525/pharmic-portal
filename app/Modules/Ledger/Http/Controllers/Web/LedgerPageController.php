@@ -2,6 +2,7 @@
 
 namespace App\Modules\Ledger\Http\Controllers\Web;
 
+use App\Models\User;
 use App\Modules\Ledger\Actions\RecordPayment;
 use App\Modules\Ledger\Actions\RemovePayment;
 use App\Modules\Ledger\Actions\UpdateLedgerProfile;
@@ -48,6 +49,7 @@ class LedgerPageController
         return view('ledger::index', compact('period', 'current', 'range', 'preset', 'canRecord', 'entry') + [
             'presets' => self::PRESETS,
             'types' => LedgerRepository::TYPES,
+            'collectors' => $canRecord ? User::where('is_active', true)->orderBy('name')->get(['id', 'name']) : [],
             'statement' => $this->ledger->history($current, $range, $entry),
             'due' => $this->ledger->currentBalance($current),
             'canRemove' => $request->user()->can('ledger.remove'),

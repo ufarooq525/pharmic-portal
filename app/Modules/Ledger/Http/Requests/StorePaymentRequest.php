@@ -23,6 +23,7 @@ class StorePaymentRequest extends FormRequest
             'type' => ['nullable', Rule::enum(PaymentType::class)],
             // How it was paid: needed for a payment, not for a claim.
             'method' => ['nullable', 'required_unless:type,discount_claim,bonus_claim', Rule::enum(PaymentMethod::class)],
+            'collected_by' => ['exclude_if:type,discount_claim,bonus_claim', 'nullable', 'integer', Rule::exists('users', 'id')->where('is_active', true)],
             'reference' => ['nullable', 'string', 'max:100'],
             'note' => ['nullable', 'string', 'max:255'],
         ];
@@ -43,7 +44,7 @@ class StorePaymentRequest extends FormRequest
         return Account::fromKey($this->input('account'), $this->user()?->visibleDistributorIds());
     }
 
-    /** @return array{paid_on: string, amount: float, type: string, method: ?string, reference: ?string, note: ?string} */
+    /** @return array{paid_on: string, amount: float, type: string, method: ?string, collected_by?: ?int, reference: ?string, note: ?string} */
     public function payment(): array
     {
         $type = $this->validated('type') ?: PaymentType::Payment->value;

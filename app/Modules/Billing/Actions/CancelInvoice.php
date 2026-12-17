@@ -45,7 +45,7 @@ class CancelInvoice extends Action
                 'cancel_reason' => $reason,
             ]);
             $note->lines()->createMany($invoice->loadMissing('lines')->lines->map(fn ($l) => ['incentive' => -1 * (float) $l->incentive] + $this->negate(
-                $l->only(['product_id', 'product_name', 'units', 'bonus', 'rate', 'value', 'sales_tax_rate', 'sales_tax', 'withholding_tax_rate', 'withholding_tax', 'total', 'exfp_price', 'cost_price', 'incentive_rate', 'bonus_price']),
+                $l->only(['credited_rep_id', 'rep_source', 'product_id', 'product_name', 'units', 'bonus', 'rate', 'value', 'sales_tax_rate', 'sales_tax', 'withholding_tax_rate', 'withholding_tax', 'total', 'exfp_price', 'cost_price', 'incentive_rate', 'bonus_price']),
             ))->all());
 
             // Undo what issuing did: the stock it moved and, for a direct customer, the sales it posted.

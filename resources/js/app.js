@@ -6,6 +6,7 @@
 
 import './searchable-select.js';
 import './find.js';
+import './product-reps.js';
 import { setupCards } from './phone.js';
 import { focusPicker, priceInvoice, setupInvoice } from './invoice.js';
 import './date-fields.js';
@@ -1347,6 +1348,11 @@ document.addEventListener('click', event => {
 function syncPaymentMethod(type) {
     const method = type.form.querySelector('[data-payment-method]');
     const claim = type.value !== 'payment';
+    const collector = type.form.elements.collected_by;
+    if (collector) {
+        collector.disabled = claim;
+        collector.parentElement.hidden = claim;
+    }
     method.disabled = claim;
     method.parentElement.hidden = claim;
     method.required = !claim;

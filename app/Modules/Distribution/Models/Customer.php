@@ -47,7 +47,7 @@ class Customer extends Model
         return $code ?: PdfImportReader::normalise($name).'|'.($area ?? '');
     }
 
-    /** The customer's medical rep: at most one (unique per customer), share_percent always 100. */
+    /** The customer's default medical rep: at most one (unique per customer), share_percent always 100. */
     public function medicalReps(): BelongsToMany
     {
         return $this->belongsToMany(MedicalRep::class)->withPivot('share_percent')->withTimestamps();

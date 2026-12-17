@@ -90,7 +90,7 @@ class LedgerRepository
             - (float) $account->payments(Payment::query())->where('paid_on', '<', $from)->sum('amount');
 
         $invoices = $account->invoices(Invoice::query())->where('issued_on', '>=', $from)->where('issued_on', '<', $next)
-            ->orderBy('id')->with(['creditNoteFor:id,number', 'medicalRep:id,name'])->withCount('lines')->get()
+            ->orderBy('id')->with(['creditNoteFor:id,number', 'medicalRep:id,name', 'lines.creditedRep:id,name'])->withCount('lines')->get()
             ->map(fn (Invoice $i) => [
                 'date' => CarbonImmutable::parse($i->issued_on),
                 'created_at' => $i->created_at,
@@ -110,7 +110,7 @@ class LedgerRepository
                     'Value '.fmt_num(abs($i->value)),
                     'ST '.fmt_num(abs($i->sales_tax)),
                     'WHT '.fmt_num(abs($i->withholding_tax)),
-                    $i->medicalRep ? 'MR '.$i->medicalRep->name : null,
+                    'MR '.$i->repLabel(),
                     $i->reference ? 'Ref '.$i->reference : null,
                 ])),
                 'what' => $i->kind->label().' '.$i->number,
@@ -119,7 +119,7 @@ class LedgerRepository
                 'credit' => $i->total < 0 ? -$i->total : 0.0,
             ]);
 
-        $payments = $account->payments(Payment::query())->where('paid_on', '>=', $from)->where('paid_on', '<', $next)->orderBy('id')->get()
+        $payments = $account->payments(Payment::query())->where('paid_on', '>=', $from)->where('paid_on', '<', $next)->orderBy('id')->with(['recordedBy:id,name', 'collector:id,name'])->get()
             ->map(fn (Payment $p) => [
                 'date' => CarbonImmutable::parse($p->paid_on),
                 'created_at' => $p->created_at,
@@ -128,7 +128,10 @@ class LedgerRepository
                 'type' => $p->type->label(),
                 'tone' => $p->type->tone(),
                 'number' => 'Entry #'.$p->id,
-                'detail' => implode(' · ', array_filter([$p->method?->label(), $p->reference ? 'Ref '.$p->reference : null, $p->note])),
+                'detail' => implode(' · ', array_filter([$p->method?->label(), $p->reference ? 'Ref '.$p->reference : null, $p->note,
+                    $p->type === PaymentType::Payment ? 'Collected by '.($p->collector?->name ?? 'unknown') : null,
+                    $p->recordedBy ? 'Entered by '.$p->recordedBy->name : null,
+                ])),
                 'what' => $p->type->label().' · Entry #'.$p->id,
                 'payment_id' => $p->id,
                 'is_claim' => $p->type !== PaymentType::Payment,

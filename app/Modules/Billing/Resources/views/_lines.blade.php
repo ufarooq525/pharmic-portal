@@ -10,7 +10,7 @@
         <tbody>
         @foreach ($lines as $l)
             <tr>
-                <td class="font-semibold">{{ $l['product_name'] }}@if ((float) $l['units'] == 0 && (float) $l['bonus'] != 0)<span class="block text-[13px] font-normal text-muted">Bonus item</span>@endif</td>
+                <td class="font-semibold">{{ $l['product_name'] }}@isset($l['rep_name'])<small class="block font-normal text-muted">{{ $l['rep_name'] }}</small>@endisset @if ((float) $l['units'] == 0 && (float) $l['bonus'] != 0)<span class="block text-[13px] font-normal text-muted">Bonus item</span>@endif</td>
                 <td class="r">{{ fmt_num($l['units']) }}</td>
                 <td class="r">{{ fmt_num($l['bonus']) }}@if ((float) ($l['bonus_price'] ?? 0) > 0 && (float) $l['bonus'] != 0)<span class="block text-[13px] text-muted">@ {{ fmt_price($l['bonus_price']) }}</span>@endif</td>
                 {{-- A bonus item on its own is charged at its bonus price, not the trade price. --}}

@@ -14,6 +14,7 @@ use App\Modules\Billing\Repositories\InvoiceRepository;
 use App\Modules\Catalog\Repositories\ProductRepository;
 use App\Modules\Distribution\Models\Distributor;
 use App\Modules\Distribution\Repositories\MedicalRepRepository;
+use App\Modules\Distribution\Repositories\ProductRepRepository;
 use App\Modules\Ledger\Repositories\LedgerRepository;
 use App\Modules\Ledger\Support\Account;
 use App\Support\Period;
@@ -25,7 +26,7 @@ use Illuminate\View\View;
 
 class InvoiceController
 {
-    public function __construct(private readonly InvoiceRepository $invoices) {}
+    public function __construct(private readonly InvoiceRepository $invoices, private readonly ProductRepRepository $assignments) {}
 
     /** The new-invoice form, and the month's invoices, return invoices and credit notes. */
     public function index(Request $request, ProductRepository $products, MedicalRepRepository $reps, LedgerRepository $ledger): View
@@ -97,17 +98,17 @@ class InvoiceController
             $kind = InvoiceKind::TransferOut;
             $lines = $this->invoices->priceTransferOut($request->lines(), $date);
             $to = 'Stock transfer out';
-            $rep = null;
         } else {
             $date = $request->invoiceDate();
             $kind = $request->kind();
             $lines = $this->invoices->price($request->lines(), $date, $kind);
             $account = $request->account();
             $to = $account->name();
-            $details = $request->details();
-            $rep = array_key_exists('medical_rep_id', $details)
-                ? $details['medical_rep_id']
-                : $account->customer?->medicalReps()->value('medical_reps.id');
+            [, $lines] = $this->assignments->invoice($account, $date, $lines, $request->details());
+            $names = $this->assignments->names($lines);
+            foreach ($lines as $key => $line) {
+                $lines[$key]['rep_name'] = $names[$line['credited_rep_id']] ?? 'No medical rep';
+            }
         }
 
         return [
@@ -116,8 +117,8 @@ class InvoiceController
             'to' => $to,
             'kind' => $kind->value,
             'date' => $date->format('j M Y'),
-            'hasRep' => $rep !== null,
-            'incentive' => $rep === null ? 0 : round(array_sum(array_column($lines, 'incentive')), 2),
+            'hasRep' => ! empty(array_filter(array_column($lines, 'credited_rep_id'))),
+            'incentive' => round(collect($lines)->whereNotNull('credited_rep_id')->sum('incentive'), 2),
         ];
     }
 
@@ -174,7 +175,7 @@ class InvoiceController
     {
         abort_unless($invoice->distributor_id === null || $request->user()->canSeeDistributor($invoice->distributor_id), 403);
 
-        return view('billing::print', ['invoice' => $invoice->load(['lines', 'distributor', 'customer', 'issuedBy:id,name', 'creditNoteFor:id,number', 'creditNote:id,number,credit_note_for_id'])]);
+        return view('billing::print', ['invoice' => $invoice->load(['lines.creditedRep:id,name', 'medicalRep:id,name', 'distributor', 'customer', 'issuedBy:id,name', 'creditNoteFor:id,number', 'creditNote:id,number,credit_note_for_id'])]);
     }
 
     /** The kind the form opens on: Transfer out only for those allowed to make one. */

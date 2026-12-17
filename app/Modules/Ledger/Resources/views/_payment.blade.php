@@ -33,6 +33,15 @@
             </select>
         </div>
         <div class="flex flex-col gap-1.5">
+            <label for="p-collector" class="label">Collected by</label>
+            <select id="p-collector" name="collected_by" data-native class="field">
+                <option value="">Unknown</option>
+                @foreach ($collectors as $collector)
+                    <option value="{{ $collector->id }}" @selected((string) old('collected_by') === (string) $collector->id)>{{ $collector->name }}{{ $collector->id === auth()->id() ? ' (you)' : '' }}</option>
+                @endforeach
+            </select>
+        </div>
+        <div class="flex flex-col gap-1.5">
             <label for="p-ref" class="label">Cheque / transaction no.</label>
             <input id="p-ref" name="reference" maxlength="100" value="{{ old('reference') }}" class="field">
         </div>

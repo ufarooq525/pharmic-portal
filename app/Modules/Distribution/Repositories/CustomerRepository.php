@@ -6,6 +6,7 @@ use App\Modules\Billing\Enums\InvoiceKind;
 use App\Modules\Billing\Enums\InvoiceStatus;
 use App\Modules\Distribution\Enums\CustomerFilter;
 use App\Modules\Distribution\Models\Customer;
+use App\Modules\Sales\Models\SaleLine;
 use App\Support\Period;
 use App\Support\PerPage;
 use App\Support\Repositories\Repository;
@@ -24,11 +25,14 @@ class CustomerRepository extends Repository
     }
 
     /** Search, distributor and medical rep filters shared by the list, the totals and the pill counts. */
-    public function base(?array $distributorIds, ?int $distributorId, string $search, ?int $repId = null): Builder
+    public function base(?array $distributorIds, ?int $distributorId, string $search, ?int $repId = null, ?CarbonImmutable $period = null): Builder
     {
         return $this->scopeToDistributors($this->query(), $distributorIds)
             ->when($distributorId, fn (Builder $q) => $q->where('distributor_id', $distributorId))
-            ->when($repId, fn (Builder $q) => $q->whereHas('medicalReps', fn ($r) => $r->whereKey($repId)))
+            ->when($repId, fn (Builder $q) => $q->where(fn ($customer) => $customer
+                ->whereHas('medicalReps', fn ($r) => $r->whereKey($repId))
+                ->orWhereExists(ProductRepRepository::links($period?->endOfMonth() ?? CarbonImmutable::today())->whereColumn('p.customer_id', 'customers.id')->where('p.medical_rep_id', $repId))
+                ->orWhereHas('saleLines', fn ($lines) => $lines->whereDate('period', $period)->where('credited_rep_id', $repId))))
             ->when($search !== '', fn (Builder $q) => $q->where(fn (Builder $w) => $w
                 ->matchingName("%{$search}%")->orWhere('area', 'like', "%{$search}%")->orWhere('code', $search)->orWhereLike('phone', "%{$search}%")));
     }
@@ -80,9 +84,9 @@ class CustomerRepository extends Repository
      * The paginated list with distributor, reps and this month's units, bonus, value and taxes (optionally
      * for one product), all eager-loaded. A print (?print=1) or an export gets every row on one page.
      */
-    public function list(Builder $base, CustomerFilter $filter, CarbonImmutable $period, int $perPage = 30, ?int $productId = null, bool $all = false, bool $byArea = false): LengthAwarePaginator
+    public function list(Builder $base, CustomerFilter $filter, CarbonImmutable $period, int $perPage = 30, ?int $productId = null, bool $all = false, bool $byArea = false, ?int $repId = null): LengthAwarePaginator
     {
-        $month = fn ($q) => $q->whereDate('period', $period)->when($productId, fn ($p) => $p->where('product_id', $productId));
+        $month = fn ($q) => $q->whereDate('period', $period)->when($repId, fn ($lines) => $lines->creditedTo($repId))->when($productId, fn ($p) => $p->where('product_id', $productId));
 
         return $this->filter(clone $base, $filter, $period)
             ->with(['distributor:id,name', 'medicalReps:id,name,territory_id', 'medicalReps.territory:id,name'])
@@ -110,11 +114,12 @@ class CustomerRepository extends Repository
     }
 
     /** The month's totals for every customer in the list (all pages), optionally for one product. */
-    public function totals(Builder $base, CustomerFilter $filter, CarbonImmutable $period, ?int $productId = null): object
+    public function totals(Builder $base, CustomerFilter $filter, CarbonImmutable $period, ?int $productId = null, ?int $repId = null): object
     {
         $ids = $this->filter(clone $base, $filter, $period)->select('customers.id');
 
-        return DB::table('sale_lines')->whereIn('customer_id', $ids)->whereDate('period', $period)
+        return SaleLine::query()->whereIn('customer_id', $ids)->whereDate('period', $period)
+            ->when($repId, fn ($lines) => $lines->creditedTo($repId))->toBase()
             ->when($productId, fn ($q) => $q->where('product_id', $productId))
             ->selectRaw('COALESCE(SUM(units), 0) AS units, COALESCE(SUM(bonus_units), 0) AS bonus, COALESCE(SUM(value_tp), 0) AS value, COALESCE(SUM(sales_tax), 0) AS sales_tax, COALESCE(SUM(withholding_tax), 0) AS wht')
             ->first();
