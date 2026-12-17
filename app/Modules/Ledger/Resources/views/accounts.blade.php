@@ -10,6 +10,9 @@
 @endphp
 <x-layouts.app title="Accounts ledger">
     <x-page-header title="Accounts ledger" sub="Current balances across all months · {{ today()->format('j M Y') }}">
+        @if ($directId && request('type') !== 'distributor')
+            <a class="btn btn-primary" href="{{ route('ledger.direct',$month) }}">Direct sales statement</a>
+        @endif
         <a class="btn" href="{{ route('ledger.balances.export', $month + ['type' => request('type')]) }}" data-no-soft><x-icon name="download" :size="16" /> {{ $period->format('M Y') }} balances (CSV)</a>
     </x-page-header>
     <nav class="tabs" aria-label="Ledger accounts">

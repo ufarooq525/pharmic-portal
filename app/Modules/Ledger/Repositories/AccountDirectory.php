@@ -8,6 +8,11 @@ use Illuminate\Support\Facades\DB;
 
 class AccountDirectory
 {
+    public function visibleDirectId(?array $allowed): ?int
+    {
+        return DB::table('distributors')->where('is_direct', true)->when($allowed !== null, fn ($q) => $q->whereIn('id', $allowed))->value('id');
+    }
+
     /** Legacy links can point at the Direct sales group. It has no shared statement. */
     public function isDirectGroup(string $key, ?array $allowed): bool
     {

@@ -36,12 +36,18 @@
                 <a href="#pay-form" data-drawer="#pay-form" class="btn btn-primary">Record payment</a>
                 <a href="#pay-form" data-drawer="#pay-form" data-claim class="btn">Record claim</a>
             @endif
+            @if ($current->isDirectCustomer())
+                <a class="btn" href="{{ route('ledger.direct', $periodQuery + ['customer'=>$current->customer->id,'from'=>$range->from->toDateString(),'to'=>$range->to->toDateString()]) }}">Sales by rep</a>
+            @endif
             @can('invoices.issue')
                 <a href="{{ route('invoices.index', $accountQuery + ['new' => 1]) }}#new-invoice" class="btn">Create invoice</a>
                 <a href="{{ route('invoices.index', $accountQuery + ['kind' => 'return']) }}#new-invoice" class="btn">Record return</a>
             @endcan
         </div>
     </div>
+    @if ($canRecord && $unmatched->isNotEmpty())
+        @include('ledger::_unmatched')
+    @endif
     <div class="statement-panel flex min-w-0 flex-col gap-4">
         <div class="hidden print:block">
             <x-letterhead />
@@ -95,7 +101,7 @@
             <div><span>Claims</span><strong>{{ fmt_rs($s['claims'], 2) }}</strong></div>
             <div><span>Credit notes</span><strong>{{ fmt_rs($s['creditNotes'], 2) }}</strong></div>
         </div>
-        <p class="m-0 text-sm text-muted">Dr means accounts owe us. Cr means money paid in advance. Sales include sales tax and WHT.</p>
+        <p class="m-0 text-sm text-muted">Payment matches shown through {{ $range->to->format('d-m-Y') }}. Unmatched money already reduces the balance. Dr means accounts owe us. Cr means money paid in advance. Sales include sales tax and WHT.</p>
         @if ($entry)
             <p class="book-info">Showing {{ $types[$entry] }} entries only. Totals and running balances include all transactions in this period.</p>
         @endif
@@ -132,6 +138,19 @@
                                     <span class="font-semibold">{{ $r['number'] }}</span>
                                 @endif
                                 <span class="block text-[12px] text-muted">Created {{ fmt_timestamp($r['created_at']) }}</span>
+                                @if (isset($r['invoice_id'], $bills[$r['invoice_id']]))
+                                    @php($bill = $bills[$r['invoice_id']])
+                                    <span class="block text-[13px] font-semibold">{{ $bill['status'] }} · Matched {{ fmt_rs($bill['paid']/100,2) }} · Due {{ fmt_rs($bill['due']/100,2) }}</span>
+                                @elseif ($r['entry'] === 'invoice' && $r['debit'] > 0)
+                                    <span class="block text-[13px] text-muted">Cancelled · Any matched payment is back on account</span>
+                                @elseif (isset($r['payment_id'],$receipts[$r['payment_id']]))
+                                    @foreach ($receipts[$r['payment_id']]['matches'] as $link)
+                                        <span class="block text-[13px]">Matched {{ fmt_rs($link->paid/100,2) }} to {{ $link->number }} on {{ \Carbon\CarbonImmutable::parse($link->applied_on)->format('d-m-Y') }}</span>
+                                    @endforeach
+                                    @if ($receipts[$r['payment_id']]['free'])
+                                        <span class="block text-[13px] text-warn">{{ fmt_rs($receipts[$r['payment_id']]['free']/100,2) }} unmatched</span>
+                                    @endif
+                                @endif
                                 @if ($r['detail'])
                                     {{-- Compact: the first part (units, or the payment's method); the rest under "Show details". Print shows all. --}}
                                     @php([$head, $rest] = array_pad(explode(' · ', $r['detail'], 2), 2, null))

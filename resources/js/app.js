@@ -11,6 +11,7 @@ import './retail-price.js';
 import { setupCards } from './phone.js';
 import { focusPicker, priceInvoice, setupInvoice } from './invoice.js';
 import './date-fields.js';
+import { refreshMatching } from './receipt-matching.js';
 import './inline-validation.js';
 
 const THEME_KEY = 'pharmic-theme';
@@ -515,6 +516,7 @@ function openDrawer(section, title) {
     drawerBody.classList.remove('drawer-enter');
     void drawerBody.offsetWidth; // restart the fade-in when content replaces the skeleton
     drawerBody.classList.add('drawer-enter');
+    drawerBody.querySelectorAll('[data-matching]').forEach(box => refreshMatching(box.form));
     drawerBody.querySelectorAll('[data-receipt-mode]').forEach(mode => syncReceipt(mode.closest('form')));
     drawerBody.querySelectorAll('[data-permission-form]').forEach(refreshPermissions);
     drawerBody.querySelector('input:not([type=hidden]), select, textarea')?.focus({ preventScroll: true });
@@ -1360,6 +1362,7 @@ function syncPaymentMethod(type) {
         collector.disabled = claim;
         collector.parentElement.hidden = claim;
     }
+    refreshMatching(type.form);
     method.disabled = claim;
     method.parentElement.hidden = claim;
     method.required = !claim;
