@@ -60,7 +60,20 @@ class ReportController
         $keys = array_keys($data['columns']);
 
         $rows = array_map(fn ($row) => array_map(fn ($key) => $row[$key] ?? '', $keys), $data['rows']);
+        if ($report === ReportType::Profit) {
+            foreach ($data['channels'] as $channel => $subtotal) {
+                $rows[] = array_map(fn ($key) => $key === $keys[0] ? ucfirst($channel).' invoice subtotal' : ($subtotal[$key] ?? ''), $keys);
+            }
+        }
         $rows[] = array_map(fn ($key) => $key === $keys[0] ? ($data['totalsLabel'] ?? 'Total') : ($data['totals'][$key] ?? ''), $keys);
+
+        if ($report === ReportType::Profit) {
+            $columns = array_map(fn ($column) => $column[0], $data['columns']);
+            $dates = [$range->from->toDateString(), $range->to->toDateString()];
+
+            return CsvDownload::make('profit-'.$request->filters()['group'].'-'.$range->slug().'.csv',
+                ['From', 'Through', ...$columns], array_map(fn ($row) => [...$dates, ...$row], $rows));
+        }
 
         // Retain the Lotvia monthly export name and main's range-based filenames.
         $brand = $range->preset === 'month' ? str(config('pharmic.brand'))->slug() : 'pharmic';

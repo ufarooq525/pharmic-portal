@@ -3,15 +3,21 @@
 use App\Modules\Distribution\Http\Controllers\Web\CustomerPageController;
 use App\Modules\Distribution\Http\Controllers\Web\DistributorPageController;
 use App\Modules\Distribution\Http\Controllers\Web\MasterDataController;
+use App\Modules\Distribution\Http\Controllers\Web\ProductRepController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware('auth')->prefix('customers')->name('customers.')->group(function () {
     Route::get('/', [CustomerPageController::class, 'index'])->middleware('permission:customers.view')->name('index');
+    Route::get('direct', [CustomerPageController::class, 'index'])->middleware('permission:customers.view')->name('direct.index');
+    Route::get('distributor', [CustomerPageController::class, 'index'])->middleware('permission:customers.view')->name('distributor.index');
     Route::get('export', [CustomerPageController::class, 'export'])->middleware('permission:customers.view')->name('export');
     Route::post('reps/undo', [CustomerPageController::class, 'undoAssignment'])->middleware('permission:customers.assign')->name('reps.undo');
     Route::put('reps', [CustomerPageController::class, 'assignRepsToMany'])->middleware('permission:customers.assign')->name('reps.bulk');
+    Route::get('{customer}/products', [ProductRepController::class, 'edit'])->middleware('permission:customers.assign')->name('products.edit');
+    Route::put('{customer}/products', [ProductRepController::class, 'update'])->middleware('permission:customers.assign')->name('products.update');
     Route::put('{customer}/reps', [CustomerPageController::class, 'assignReps'])->middleware('permission:customers.assign')->name('reps');
+    Route::patch('{customer}/display-name', [CustomerPageController::class, 'renameImported'])->middleware(['permission:customers.view', 'permission:imports.upload'])->name('rename');
     // The company's own customers, invoiced directly.
     Route::post('direct', [CustomerPageController::class, 'storeDirect'])->middleware('permission:customers.add')->name('direct.store');
     Route::patch('{customer}/status', [CustomerPageController::class, 'status'])->middleware('permission:customers.delete')->name('status');

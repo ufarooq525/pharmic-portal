@@ -7,27 +7,29 @@ use App\Modules\Distribution\Repositories\DistributorRepository;
 use App\Modules\Distribution\Repositories\MedicalRepRepository;
 use App\Modules\Imports\Actions\AddImportLine;
 use App\Modules\Imports\Actions\AttachStockReport;
-use App\Modules\Imports\Actions\EditImportCustomer;
-use App\Modules\Imports\Actions\EditImportLine;
-use App\Modules\Imports\Actions\RemoveImportLine;
-use App\Modules\Imports\Http\Requests\ImportCustomerRequest;
-use App\Modules\Imports\Http\Requests\ImportLineRequest;
-use App\Modules\Imports\Models\ImportRow;
 use App\Modules\Imports\Actions\ConfirmImport;
 use App\Modules\Imports\Actions\DiscardImport;
+use App\Modules\Imports\Actions\EditImportCustomer;
+use App\Modules\Imports\Actions\EditImportLine;
 use App\Modules\Imports\Actions\LinkProductName;
 use App\Modules\Imports\Actions\ReadImport;
+use App\Modules\Imports\Actions\RemoveImportLine;
 use App\Modules\Imports\Actions\RevertImport;
 use App\Modules\Imports\Enums\ImportStatus;
 use App\Modules\Imports\Http\Requests\AttachStockReportRequest;
+use App\Modules\Imports\Http\Requests\ImportCustomerRequest;
+use App\Modules\Imports\Http\Requests\ImportLineRequest;
 use App\Modules\Imports\Http\Requests\LinkProductNameRequest;
 use App\Modules\Imports\Http\Requests\RevertImportRequest;
 use App\Modules\Imports\Http\Requests\StoreImportRequest;
 use App\Modules\Imports\Http\Resources\ImportReadResource;
 use App\Modules\Imports\Models\Import;
+use App\Modules\Imports\Models\ImportRow;
 use App\Modules\Imports\Repositories\ImportPdfRepository;
 use App\Modules\Imports\Repositories\ImportRepository;
 use App\Modules\Imports\Repositories\ImportReviewRepository;
+use App\Support\Http\CsvDownload;
+use App\Support\Paginate;
 use App\Support\Period;
 use Carbon\CarbonImmutable;
 use DomainException;
@@ -37,6 +39,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\View\View;
 use RuntimeException;
+use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class ImportPageController
@@ -94,6 +97,18 @@ class ImportPageController
         return redirect()->route('imports.show', $import)->with($flashKey, $message);
     }
 
+    public function salesExport(Request $request, Import $import, ImportReviewRepository $review): StreamedResponse
+    {
+        $this->guard($request, $import);
+        $import->load('distributor');
+        $data = $review->build($import);
+
+        return CsvDownload::make("customer-sales-{$import->id}.csv", [
+            'Distributor', 'Month', 'Status', 'Customer', 'Code', 'Product', 'Units', 'Bonus',
+            'Gross Rs', 'Discount 10% Rs', 'Net Rs', 'Customer net Rs',
+        ], $review->salesRows($import, $data));
+    }
+
     public function show(Request $request, Import $import, ImportReviewRepository $review, ProductRepository $products): View
     {
         $this->guard($request, $import);
@@ -115,8 +130,8 @@ class ImportPageController
             'editRows' => $canMap && $request->boolean('edit'),
             'lineCount' => array_sum(array_map(fn ($c) => count($c['lines']), $data['customers'])),
             // 50 customers (or lines) a page: a file can list hundreds. The checks and totals above still cover the whole file.
-            'shown' => \App\Support\Paginate::collection($customers, 50, 'customers_page', 'customers'),
-            'shownLines' => \App\Support\Paginate::collection($lines, 50, 'lines_page', 'customers'),
+            'shown' => Paginate::collection($customers, 50, 'customers_page', 'customers'),
+            'shownLines' => Paginate::collection($lines, 50, 'lines_page', 'customers'),
             'products' => $products->active(['id', 'name']),
             'canMap' => $canMap,
             'canConfirm' => $user->can('imports.confirm') && $import->status === ImportStatus::NeedsReview && $data['unmapped'] === [],
@@ -330,7 +345,7 @@ class ImportPageController
     }
 
     /** One band of the page showing this customer (its column headings first on a product grid), as a PNG. */
-    public function customerImage(Request $request, Import $import, int $index, int $band): \Symfony\Component\HttpFoundation\Response
+    public function customerImage(Request $request, Import $import, int $index, int $band): Response
     {
         $this->guard($request, $import);
         abort_unless(Storage::exists($import->file_path) && isset($import->customers[$index]), 404);
@@ -340,7 +355,7 @@ class ImportPageController
     }
 
     /** The PDF shown inside the page (the drawer); only this site may frame it. */
-    public function view(Request $request, Import $import): \Symfony\Component\HttpFoundation\Response
+    public function view(Request $request, Import $import): Response
     {
         $this->guard($request, $import);
         abort_unless(Storage::exists($import->file_path), 404);

@@ -3,6 +3,8 @@
 namespace App\Modules\Billing\Http\Controllers\Web;
 
 use App\Modules\Billing\Actions\CancelInvoice;
+use App\Modules\Billing\Actions\CorrectInvoice;
+use App\Modules\Billing\Actions\InvoicePrintDetails;
 use App\Modules\Billing\Actions\IssueInvoice;
 use App\Modules\Billing\Actions\IssueTransferOut;
 use App\Modules\Billing\Enums\InvoiceKind;
@@ -14,6 +16,7 @@ use App\Modules\Billing\Repositories\InvoiceRepository;
 use App\Modules\Catalog\Repositories\ProductRepository;
 use App\Modules\Distribution\Models\Distributor;
 use App\Modules\Distribution\Repositories\MedicalRepRepository;
+use App\Modules\Distribution\Repositories\ProductRepRepository;
 use App\Modules\Ledger\Repositories\LedgerRepository;
 use App\Modules\Ledger\Support\Account;
 use App\Support\Period;
@@ -25,7 +28,7 @@ use Illuminate\View\View;
 
 class InvoiceController
 {
-    public function __construct(private readonly InvoiceRepository $invoices) {}
+    public function __construct(private readonly InvoiceRepository $invoices, private readonly ProductRepRepository $assignments) {}
 
     /** The new-invoice form, and the month's invoices, return invoices and credit notes. */
     public function index(Request $request, ProductRepository $products, MedicalRepRepository $reps, LedgerRepository $ledger): View
@@ -34,6 +37,15 @@ class InvoiceController
         $allowed = $request->user()->visibleDistributorIds();
         $accounts = Account::all($allowed);
         $filter = Account::fromKey($request->query('account'), $allowed);
+
+        $correcting = null;
+        if ($id = $request->integer('correct')) {
+            try {
+                $correcting = $this->invoices->forCorrection($id, $request->user())->load('lines');
+            } catch (DomainException $e) {
+                abort(422, $e->getMessage());
+            }
+        }
 
         $search = mb_substr(trim((string) $request->string('search')), 0, 100);
         $balances = $request->user()->can('ledger.view') ? collect($ledger->month($period, $allowed))
@@ -56,8 +68,9 @@ class InvoiceController
             'customerReps' => $reps->repOfCustomers($accounts->filter->isDirectCustomer()->map(fn ($a) => $a->customer->id)->values()->all()),
             'lastReps' => $this->invoices->lastRepByDistributor($allowed),
             // "Duplicate" on an invoice in the list starts a new one with its bill-to, rep and lines (M2).
-            'duplicate' => ($dup = $request->integer('duplicate')) ? Invoice::with('lines')->where('kind', 'invoice')
-                ->when($allowed !== null, fn ($q) => $q->whereIn('distributor_id', $allowed))->find($dup) : null,
+            'correcting' => $correcting,
+            'duplicate' => $correcting ?? (($dup = $request->integer('duplicate')) ? Invoice::with('lines')->where('kind', 'invoice')
+                ->when($allowed !== null, fn ($q) => $q->whereIn('distributor_id', $allowed))->find($dup) : null),
             'canIssue' => $request->user()->can('invoices.issue'),
             'canTransferOut' => $request->user()->can('invoices.transfer_out'),
             'canCancel' => $request->user()->can('invoices.cancel'),
@@ -85,6 +98,7 @@ class InvoiceController
 
         // Render the same figures and visibility rules as the full-page preview.
         return response()->json([
+            'history' => $preview['history'],
             'summary' => view('billing::_summary', compact('preview'))->render(),
             'breakdown' => view('billing::_lines', ['precision' => 2] + $preview)->render(),
         ]);
@@ -92,37 +106,52 @@ class InvoiceController
 
     private function quote(IssueInvoiceRequest|TransferOutRequest $request): array
     {
+        $history = [];
+        $discountPercent = 0;
+        $original = null;
         if ($request instanceof TransferOutRequest) {
             $date = $request->transferDate();
             $kind = InvoiceKind::TransferOut;
             $lines = $this->invoices->priceTransferOut($request->lines(), $date);
             $to = 'Stock transfer out';
-            $rep = null;
         } else {
             $date = $request->invoiceDate();
             $kind = $request->kind();
-            $lines = $this->invoices->price($request->lines(), $date, $kind);
+            $details = $request->details();
+            $discountPercent = $details['discount_percent'];
+            $lines = $this->invoices->price($request->lines(), $date, $kind, $discountPercent);
             $account = $request->account();
             $to = $account->name();
-            $details = $request->details();
-            $rep = array_key_exists('medical_rep_id', $details)
-                ? $details['medical_rep_id']
-                : $account->customer?->medicalReps()->value('medical_reps.id');
+            if ($id = $request->integer('corrects')) {
+                $original = $this->invoices->forCorrection($id, $request->user());
+                if ($original->account() !== $account->key() || ! $original->issued_on->isSameDay($date)) {
+                    throw new DomainException('Keep the original invoice date and account.');
+                }
+            }
+            $history = $this->invoices->previousSales($account, $date, array_column($lines, 'product_id'), $original?->id);
+            [, $lines] = $this->assignments->invoice($account, $date, $lines, $details);
+            $names = $this->assignments->names($lines);
+            foreach ($lines as $key => $line) {
+                $lines[$key]['rep_name'] = $names[$line['credited_rep_id']] ?? 'No medical rep';
+            }
         }
 
         return [
+            'original' => $original?->only(['number', 'total']),
+            'discount_percent' => $discountPercent,
+            'history' => $history,
             'lines' => $lines,
             'totals' => $this->invoices->totals($lines),
             'to' => $to,
             'kind' => $kind->value,
             'date' => $date->format('j M Y'),
-            'hasRep' => $rep !== null,
-            'incentive' => $rep === null ? 0 : round(array_sum(array_column($lines, 'incentive')), 2),
+            'hasRep' => ! empty(array_filter(array_column($lines, 'credited_rep_id'))),
+            'incentive' => round(collect($lines)->whereNotNull('credited_rep_id')->sum('incentive'), 2),
         ];
     }
 
     /** Normal form submissions also support a preview if background pricing is unavailable. */
-    public function store(IssueInvoiceRequest $request, IssueInvoice $issue): RedirectResponse
+    public function store(IssueInvoiceRequest $request, IssueInvoice $issue, CorrectInvoice $correct): RedirectResponse
     {
         try {
             if ($request->previewing()) {
@@ -130,14 +159,16 @@ class InvoiceController
             }
 
             $account = $request->account();
-            $invoice = $issue->handle($account, $request->invoiceDate(), $request->kind(), $request->lines(), $request->user(), $request->details());
+            $invoice = $request->filled('corrects')
+                ? $correct->handle($request->integer('corrects'), $request->validated('correction_reason'), $account, $request->invoiceDate(), $request->lines(), $request->details(), $request->user())
+                : $issue->handle($account, $request->invoiceDate(), $request->kind(), $request->lines(), $request->user(), $request->details());
         } catch (DomainException $e) {
             return back()->withInput()->withErrors(['invoice' => $e->getMessage()]);
         }
 
         return redirect()->route('invoices.index', ['period' => $invoice->period->format('Y-m'), 'kind' => $invoice->kind->value])
             ->with('issued_invoice', $invoice->id)
-            ->with('status', "{$invoice->kind->label()} {$invoice->number} is issued to {$account->name()}: ".fmt_rs($invoice->total).'. Stock and the ledger are updated.');
+            ->with('status', "{$invoice->kind->label()} {$invoice->number} is issued to {$account->name()}: ".fmt_rs($invoice->total, 2).'. Stock and the ledger are updated.');
     }
 
     /** A transfer out: "Check figures" prices it without saving; "Issue" saves it and takes the stock out. */
@@ -155,7 +186,7 @@ class InvoiceController
 
         return redirect()->route('invoices.index', ['period' => $invoice->period->format('Y-m'), 'kind' => $invoice->kind->value])
             ->with('issued_invoice', $invoice->id)
-            ->with('status', "Transfer out {$invoice->number} is issued: ".fmt_num($invoice->units).' units ('.fmt_rs($invoice->total).') left stock. No ledger was charged.');
+            ->with('status', "Transfer out {$invoice->number} is issued: ".fmt_num($invoice->units).' units ('.fmt_rs($invoice->total, 2).') left stock. No ledger was charged.');
     }
 
     public function cancel(CancelInvoiceRequest $request, Invoice $invoice, CancelInvoice $cancel): RedirectResponse
@@ -174,7 +205,13 @@ class InvoiceController
     {
         abort_unless($invoice->distributor_id === null || $request->user()->canSeeDistributor($invoice->distributor_id), 403);
 
-        return view('billing::print', ['invoice' => $invoice->load(['lines', 'distributor', 'customer', 'issuedBy:id,name', 'creditNoteFor:id,number', 'creditNote:id,number,credit_note_for_id'])]);
+        $invoice->load([
+            'customer', 'distributor', 'replaces:id,number', 'replacement:id,replaces_id,number',
+            'lines.creditedRep:id,name', 'medicalRep:id,name', 'issuedBy:id,name',
+            'creditNoteFor:id,number', 'creditNote:id,number,credit_note_for_id',
+        ]);
+
+        return view('billing::print', ['invoice' => $invoice] + InvoicePrintDetails::forPrint($invoice));
     }
 
     /** The kind the form opens on: Transfer out only for those allowed to make one. */

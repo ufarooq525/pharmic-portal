@@ -52,7 +52,7 @@
         @if ($tasks)
             <nav class="task-links" aria-label="Common tasks">
                 @foreach ($tasks as [$icon, $label, $hint, $url])
-                    <a href="{{ $url }}">
+                    <a href="{{ $url }}" data-task="{{ $icon }}">
                         <i><x-icon :name="$icon" :size="21" /></i>
                         <span><b>{{ $label }}</b><small>{{ $hint }}</small></span>
                         <x-icon name="arrow" :size="16" />

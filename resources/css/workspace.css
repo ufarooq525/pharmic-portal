@@ -10,7 +10,7 @@
 }
 
 .sidebar {
-    background: #10243e;
+    background: linear-gradient(159deg, #142e50, #0c2039 70%);
     border-color: #10243e;
     color: #e3edff;
     width: min(248px, 88vw);
@@ -19,7 +19,7 @@
 .sidebar .sb-head a, .sidebar .sb-head a:hover { color: white; }
 .sidebar .icon-btn, .sidebar .side-link { color: #dce7f8; }
 .sidebar .icon-btn:hover, .sidebar .side-link:hover { color: white; background: #213957; }
-.sidebar .side-link[aria-current=page] { color: white; background: #265abb; box-shadow: none; }
+.sidebar .side-link[aria-current=page] { color: white; background: var(--sky-action); box-shadow: var(--sky-raised); }
 .sidebar .nav-group, .sidebar .sb-user .text-muted { color: #a9bed9; }
 .sidebar .nav-group { margin: 16px 12px 5px; padding: 0; font-size: 10px; letter-spacing: .13em; }
 .sidebar .nav-group:first-child { margin-top: 4px; }
@@ -62,31 +62,57 @@
 .login-title { font: 400 clamp(36px, 4vw, 66px)/1.08 Georgia, serif; letter-spacing: -.04em; max-width: 19ch; }
 .login-hero .login-landscape { width: 100%; max-width: 650px; border-radius: 24px; }
 .valley {
-    padding: clamp(24px,3vw,40px);
+    padding: clamp(18px,2vw,26px); box-shadow: var(--sky-shadow);
     border-radius: 22px;
     background: linear-gradient(90deg, #e2f4ef 35%, transparent 69%), url('../../public/images/lotvia-valley.svg') no-repeat right 64% / clamp(490px,57%,680px) auto, #e2f4ef;
     color: #123b39; overflow-wrap: anywhere;
 }
-.valley h1 { max-width: 67%; font: 400 clamp(32px, 3.4vw, 56px)/1.08 Georgia, serif; letter-spacing: -.045em; margin: 10px 0; }
-.valley p { color: #365d59; margin: 0 0 14px; font-size: 16px; }
+.valley h1 { max-width: 67%; font-size: clamp(26px, 2.45vw, 36px); line-height: 1.2; font-weight: 800; letter-spacing: -.045em; margin: 10px 0; }
+.valley p { color: #365d59; margin: 0 0 8px; font-size: 14px; }
 .valley .eyeline, .valley .workspace-link { color: #106458; }
 [data-theme=dark] .valley { background-color: #163842; background-blend-mode: normal, soft-light; background-image: linear-gradient(90deg, #163842 36%, transparent 74%), url('../../public/images/lotvia-valley.svg'); color: white; }
 [data-theme=dark] .valley :is(.eyeline,.workspace-link,p) { color: #bcf3e9; }
 .task-links { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(225px,100%),1fr)); gap: 14px; }
 .task-links a {
+    --task: #119f98;
+    --task-end: #00635e;
     display: flex; gap: 11px; align-items: center; padding: 19px 14px;
-    background: var(--sky-surface); border-radius: 16px; color: var(--sky-ink);
-    text-decoration: none; box-shadow: var(--sky-shadow); transition: box-shadow .15s;
+    border-radius: 19px; color: var(--sky-ink); text-decoration: none;
+    background: linear-gradient(110deg, color-mix(in srgb, var(--task) 9%, var(--sky-surface)), var(--sky-surface) 74%);
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--task) 28%, var(--sky-line)), var(--sky-shadow);
+    transition: box-shadow .18s;
 }
-.task-links a:hover { box-shadow: 0 0 0 1px var(--sky-accent-text), 0 6px 14px #10243e10; }
+/* Keep the colour tied to the action even when a role has fewer shortcuts. */
+.task-links [data-task="wallet"] { --task: #5085d8; --task-end: #305ab2; }
+.task-links [data-task="warehouse"] { --task: #9174dc; --task-end: #6241ad; }
+.task-links [data-task="upload"] { --task: #de8616; --task-end: #b6570b; }
+.task-links a:hover, .task-links a:focus-visible {
+    box-shadow: 0 0 0 1px var(--task), 0 9px 24px -8px color-mix(in srgb, var(--task) 40%, transparent);
+}
 .task-links i, .billing-summary i, .bill-avatar {
     display: inline-grid; place-items: center; width: 40px; height: 40px; flex: none;
     background: var(--sky-soft); color: var(--sky-accent-text); border-radius: 12px;
 }
-.task-links a:nth-child(2) i, .billing-summary div:nth-child(2) i, .bill-row:nth-child(3n+1) .bill-avatar { color: var(--sky-ok-fg); background: var(--sky-ok-bg); }
-.task-links a:nth-child(3) i, .billing-summary div:nth-child(3) i, .bill-row:nth-child(3n) .bill-avatar { color: var(--sky-warn-fg); background: var(--sky-warn-bg); }
-.task-links a:nth-child(4) i, .billing-summary div:nth-child(4) i { color: #734a97; background: #eee4fb; }
+.task-links i {
+    background: linear-gradient(145deg, var(--task), var(--task-end));
+    color: white; border-radius: 14px;
+    box-shadow: inset 0 1px 2px #ffffffa6, 0 5px 10px -3px color-mix(in srgb, var(--task) 56%, transparent);
+}
 .task-links a > svg { margin-left: auto; color: var(--sky-muted); flex: none; }
+@media screen and (prefers-reduced-motion: no-preference) {
+    .task-links a { animation: fade-in .28s ease-out backwards; }
+    .task-links a:nth-child(2) { animation-delay: 40ms; }
+    .task-links a:nth-child(3) { animation-delay: 80ms; }
+    .task-links a:nth-child(4) { animation-delay: 120ms; }
+    .task-links i, .task-links a > svg { transition: transform .2s var(--ease-out); }
+    @media (hover: hover) {
+        .task-links a:hover i { transform: translateY(-3px) rotate(-4deg); }
+        .task-links a:hover > svg { transform: translateX(3px); }
+    }
+}
+.billing-summary div:nth-child(2) i, .bill-row:nth-child(3n+1) .bill-avatar { color: var(--sky-ok-fg); background: var(--sky-ok-bg); }
+.billing-summary div:nth-child(3) i, .bill-row:nth-child(3n) .bill-avatar { color: var(--sky-warn-fg); background: var(--sky-warn-bg); }
+.billing-summary div:nth-child(4) i { color: #734a97; background: #eee4fb; }
 .task-links b { display: block; font-size: 15px; letter-spacing: -.025em; }
 .task-links small, .bill-name small, .bill-product small { display: block; font-size: 12.5px; color: var(--sky-muted); margin-top: 3px; }
 @container (width < 1000px) { .task-links { grid-template-columns: repeat(2,minmax(0,1fr)); } }
@@ -94,8 +120,19 @@
 .home-grid figure { max-height: 250px; }
 .home-grid .trend-chart { max-height: 235px; }
 .month-numbers, .billing-summary { display: grid; margin: 0; }
-.month-numbers { row-gap: 12px; grid-template-columns: repeat(2,minmax(0,1fr)); padding: 8px 0; }
-.month-numbers > div:nth-child(even) { border-left: 1px solid var(--sky-line); padding-left: 12px; }
+.month-numbers { row-gap: 12px; grid-template-columns: repeat(2,minmax(0,1fr)); padding: 16px; border-radius: 16px; }
+@media screen {
+    .month-numbers {
+        background: linear-gradient(129deg, #074f54, #006f6c 65%, #057770);
+        color: white; box-shadow: var(--sky-raised);
+    }
+    [data-theme=dark] .month-numbers { background: linear-gradient(129deg, #0a414b, #075e5f 80%, #006e67); }
+    .home-grid .month-numbers dt { color: #dcf9f4; }
+    .home-grid .month-numbers > div:nth-child(even) { border-color: #ffffff4a; }
+}
+@media (min-width:721px) {
+    .month-numbers > div:nth-child(even) { border-left: 1px solid var(--sky-line); padding-left: 12px; }
+}
 .month-numbers dt, .billing-summary dt { font-size: 13px; color: var(--sky-muted); font-weight: 600; }
 .month-numbers dd, .billing-summary dd { margin: 3px 0 0; font-size: clamp(17px,1.35vw,23px); line-height: 1.3; font-weight:800; letter-spacing:-.04em; font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
 .dashboard-more .dash-grid > :is([aria-labelledby=dist-h],[aria-labelledby=nosales-h]) { grid-column: 1/-1; }
@@ -217,13 +254,12 @@
     .workspace-actions .btn { padding-inline:9px; }
     .working-month { padding:0 7px; font-size:12px; }
     .working-month input { width:137px; }
-    .working-month svg, .task-links a > svg, .bill-avatar { display:none; }
-    .valley { padding:22px 20px clamp(110px,35vw,230px); background-size:100% 100%,100% auto; background-position:center,right bottom; background-image:linear-gradient(#e2f4ef 37%, transparent 80%),url('../../public/images/lotvia-valley.svg'); }
-    [data-theme=dark] .valley { background-image:linear-gradient(#163842 37%,transparent 80%),url('../../public/images/lotvia-valley.svg'); }
-    .valley h1 { max-width:none; font-size:clamp(27px,7vw,37px); }
-    .valley p { font-size:14px; }
-    .task-links { gap:10px; }
-    .task-links a { padding:13px; flex-direction:column; align-items:flex-start; }
+    .working-month svg, .bill-avatar { display:none; }
+    .valley, [data-theme=dark] .valley { padding:16px; background-image:none; }
+    .valley h1 { max-width:none; font-size:clamp(24px,7vw,32px); margin:5px 0; }
+    .valley p { margin:0; }
+    .work-home .task-links { grid-template-columns:1fr; gap:10px; }
+    .task-links a { padding:12px 14px; }
     .task-links b { font-size:14px; }
     .month-numbers, .work-lanes, .bill-lookup { grid-template-columns:1fr; }
     .month-numbers > div { display:flex; align-items:center; justify-content:space-between; gap:6px; }
@@ -260,6 +296,13 @@
 }
 @media (max-width:1023px) { .report-nav { margin-bottom:16px; } }
 .rep-summary { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:14px; }
+[data-theme="dark"] .payroll-heading .letterhead img { background: white; padding: 4px; border-radius: 8px; }
+.payroll-summary .kpi-value { overflow-wrap: anywhere; }
+@media screen and (max-width: 639px) {
+    .payroll-summary .kpi { padding: 12px; gap: 5px; }
+    .payroll-summary .kpi-value { font-size: clamp(14px, 4vw, 18px); }
+}
+
 .rep-summary .kpi:last-child { background:#143661; color:white; --sky-muted:#c1d6ef; --sky-ink:#fff; }
 @media (max-width:850px) {
     .rep-summary { grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
@@ -291,12 +334,24 @@ html { scrollbar-gutter:stable; }
 .list-search input { padding-right:42px; }
 .list-search input::-webkit-search-cancel-button { display:none; }
 .list-search input:placeholder-shown + button { visibility:hidden; }
-.list-search button { position:absolute; inset:0 0 0 auto; width:40px; font-size:20px; color:var(--sky-accent); }
-.customer-table { table-layout:fixed; min-width:1111px; }
+.list-search button { position:absolute; inset:0 0 0 auto; width:40px; font-size:20px; color:var(--sky-accent-text); }
+.register-filter-toggle.btn { display:none; }
+@media(max-width:639px) {
+    .js .register-filter-toggle.btn { display:flex; justify-content:space-between; }
+    .register-filter-toggle[aria-expanded=true] span { transform:rotate(180deg); }
+    .js .register-filter-toggle[aria-expanded=false] + #register-filters,
+    .js .customer-filters:has(.register-filter-toggle[aria-expanded=false]) + #register-status { display:none; }
+}
+.customer-table { table-layout:fixed; min-width:969px; }
+.customer-table :is(th, td) { padding-inline:8px; }
+@media (min-width:640px) {
+    .direct-filters .list-filters form { grid-template-columns:repeat(2,minmax(0,1fr)); }
+}
 .customer-table th { white-space:normal; }
 .customer-table td { overflow-wrap:anywhere; }
 .customer-table td select { max-width:100%; }
 .tabs[aria-label="Customer status"] { display:grid; width:100%; grid-template-columns:repeat(3,minmax(0,1fr)); }
+.tab[aria-current=page] .text-muted { color: inherit; }
 .tabs[aria-label="Customer status"] .tab { min-height:44px; display:flex; align-items:center; justify-content:center; text-align:center; }
 .bill-lookup { grid-template-columns:repeat(2,minmax(0,1fr)); }
 .table-wrap, .bill-scroll { scroll-margin-top:12px; }

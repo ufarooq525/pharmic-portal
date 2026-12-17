@@ -2,24 +2,29 @@
 
 namespace App\Modules\Catalog\Http\Controllers\Web;
 
-use App\Support\Paginate;
 use App\Modules\Catalog\Actions\AddProductRate;
 use App\Modules\Catalog\Actions\CreateProduct;
-use App\Modules\Catalog\Http\Requests\StoreProductRequest;
+use App\Modules\Catalog\Actions\SetPackDefault;
+use App\Modules\Catalog\Http\Requests\StorePackDefaultRequest;
 use App\Modules\Catalog\Http\Requests\StoreProductRateRequest;
+use App\Modules\Catalog\Http\Requests\StoreProductRequest;
 use App\Modules\Catalog\Models\Product;
+use App\Modules\Catalog\Repositories\PackRateRepository;
 use App\Modules\Catalog\Repositories\ProductRepository;
+use App\Support\Paginate;
 use App\Support\Period;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
 class ProductPageController
 {
-    public function index(Request $request, ProductRepository $products): View
+    public function index(Request $request, ProductRepository $products, PackRateRepository $packRates): View
     {
         return view('catalog::products', [
-            'period' => Period::fromRequest($request),
+            'period' => $period = Period::fromRequest($request),
+            'packDefault' => $packRates->defaultOn($period->endOfMonth()),
             'products' => $list = $products->withRates(),
             'productsPage' => Paginate::collection($request->integer('focus') ? $list->where('id', $request->integer('focus')) : $list, 25),
             'canEdit' => $request->user()->can('products.rates'),
@@ -34,7 +39,14 @@ class ProductPageController
         $product = $create->handle($request->validated(), Period::fromRequest($request));
 
         return redirect()->route('products.index', ['period' => $request->query('period')])
-            ->with('status', "{$product->name} added. It can be invoiced from ".\Carbon\CarbonImmutable::parse($request->validated('effective_from'))->format('j M Y').'.');
+            ->with('status', "{$product->name} added. It can be invoiced from ".CarbonImmutable::parse($request->validated('effective_from'))->format('j M Y').'.');
+    }
+
+    public function storePackDefault(StorePackDefaultRequest $request, SetPackDefault $save): RedirectResponse
+    {
+        $save->handle($request->validated('effective_from'), (float) $request->validated('amount'));
+
+        return back()->with('status', 'Default pack incentive saved. Percentage payroll is unchanged.');
     }
 
     public function storeRate(StoreProductRateRequest $request, Product $product, AddProductRate $add): RedirectResponse

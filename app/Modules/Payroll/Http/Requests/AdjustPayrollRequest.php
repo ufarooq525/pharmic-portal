@@ -10,12 +10,16 @@ class AdjustPayrollRequest extends FormRequest
 {
     protected ?Permission $permission = Permission::PayrollAdjust;
 
+    private const EXTRAS = ['expenses', 'mobile', 'miscellaneous', 'employee_pf', 'company_pf', 'recovery'];
+
     public function rules(): array
     {
-        return [
+        $money = ['nullable', 'numeric', 'decimal:0,2', 'min:0', 'max:10000000'];
+
+        return array_fill_keys(self::EXTRAS, $money) + [
             'period' => ['required', 'date_format:Y-m'],
-            'allowance' => ['nullable', 'numeric', 'min:0', 'max:10000000'],
-            'deductions' => ['nullable', 'numeric', 'min:0', 'max:10000000'],
+            'allowance' => $money,
+            'deductions' => $money,
             'note' => ['nullable', 'string', 'max:255'],
         ];
     }

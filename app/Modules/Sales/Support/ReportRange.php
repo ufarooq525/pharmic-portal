@@ -13,6 +13,7 @@ final class ReportRange
 {
     public const PRESETS = [
         'month' => 'This month', 'last' => 'Last month', 'quarter' => 'This quarter',
+        'ytd' => 'Calendar YTD (Jan)', 'fytd' => 'Financial YTD (Jul)',
         'year' => 'This year', 'fy' => 'Financial year (Jul–Jun)', 'custom' => 'Custom dates',
     ];
 
@@ -39,7 +40,11 @@ final class ReportRange
         // Financial year: July to June, the one the working month falls in.
         $fyStart = $m->month >= 7 ? $m->setDate($m->year, 7, 1) : $m->setDate($m->year - 1, 7, 1);
 
+        $cutoff = $m->isCurrentMonth() ? CarbonImmutable::today() : $m->endOfMonth()->startOfDay();
+
         return match ($preset) {
+            'ytd' => new self($m->startOfYear(), $cutoff, 'ytd'),
+            'fytd' => new self($fyStart, $cutoff, 'fytd'),
             'last' => new self($m->subMonth(), $m->subMonth()->endOfMonth()->startOfDay(), 'last'),
             'quarter' => new self($m->firstOfQuarter(), $m->lastOfQuarter()->startOfDay(), 'quarter'),
             'year' => new self($m->startOfYear(), $m->endOfYear()->startOfDay(), 'year'),
@@ -51,6 +56,9 @@ final class ReportRange
     /** "September 2026", "Jul–Sep 2026", "2026", "Jul 2026 – Jun 2027" or "1 Sep – 15 Sep 2026". */
     public function label(): string
     {
+        if (in_array($this->preset, ['ytd', 'fytd'], true)) {
+            return ($this->preset === 'ytd' ? 'Calendar YTD' : 'Financial YTD').' · '.$this->from->format('d-m-Y').' – '.$this->to->format('d-m-Y');
+        }
         $wholeMonths = $this->from->day === 1 && $this->to->isSameDay($this->to->endOfMonth());
         if ($wholeMonths && $this->from->isSameMonth($this->to)) {
             return $this->from->format('F Y');
@@ -68,6 +76,7 @@ final class ReportRange
     public function slug(): string
     {
         return match ($this->preset) {
+            'ytd','fytd' => $this->preset.'-'.$this->from->toDateString().'_'.$this->to->toDateString(),
             'month', 'last' => $this->from->format('Y-m'),
             'quarter' => $this->from->format('Y').'-Q'.$this->from->quarter,
             'year' => $this->from->format('Y'),

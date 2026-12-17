@@ -23,7 +23,7 @@ class CompanySettingsController
     {
         $save->handle($request->validated(), $request->file('logo'), $request->boolean('remove_logo'), $request->user());
 
-        return redirect()->route('company.edit')->with('status', 'Company settings saved. Invoices and payslips print with them from now on.');
+        return redirect()->route('company.edit')->with('status', 'Company settings saved. New invoices and payslips will use these details.');
     }
 
     /** The uploaded logo. Public, so the sign-in page can show it; cached by the browser until it changes (?v=). */

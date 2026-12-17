@@ -26,7 +26,7 @@ class SaveCompanySettings extends Action
             $settings->logo_path = null;
         }
 
-        $settings->fill([
+        $settings->fill(array_intersect_key($data, array_flip(['warranty_text', 'invoice_footer', 'signatory'])) + [
             'name' => trim($data['name']),
             'address' => $this->clean($data['address'] ?? null),
             'phone' => $this->clean($data['phone'] ?? null),

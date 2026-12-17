@@ -18,6 +18,9 @@ class SaveCompanySettingsRequest extends FormRequest
             'phone' => ['nullable', 'string', 'max:60'],
             'ntn' => ['nullable', 'string', 'max:40'],
             'strn' => ['nullable', 'string', 'max:40'],
+            'warranty_text' => ['nullable', 'string', 'max:3000'],
+            'invoice_footer' => ['nullable', 'string', 'max:800'],
+            'signatory' => ['nullable', 'string', 'max:120'],
             // Pictures only: an SVG could carry script, so it is not accepted as an upload.
             'logo' => ['nullable', 'file', 'mimes:png,jpg,jpeg,webp', 'max:2048', 'dimensions:min_width=200,max_width=6000,max_height=6000'],
             'remove_logo' => ['nullable', 'boolean'],

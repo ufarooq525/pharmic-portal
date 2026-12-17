@@ -8,6 +8,11 @@ use Illuminate\Support\Facades\DB;
 
 class AccountDirectory
 {
+    public function visibleDirectId(?array $allowed): ?int
+    {
+        return DB::table('distributors')->where('is_direct', true)->when($allowed !== null, fn ($q) => $q->whereIn('id', $allowed))->value('id');
+    }
+
     /** Legacy links can point at the Direct sales group. It has no shared statement. */
     public function isDirectGroup(string $key, ?array $allowed): bool
     {
@@ -43,9 +48,16 @@ class AccountDirectory
         return DB::query()->fromSub($accounts, 'positions');
     }
 
-    public function summary(?array $allowed): object
+    /** Reuse the ledger position, including advances, for just the displayed direct customers. */
+    public function customerBalances(int $directId, array $ids): array
     {
-        return $this->positions($allowed)->selectRaw('COUNT(*) AS accounts,
+        return $this->positions([$directId])->where('account_type', 'customer')
+            ->whereIn('client_id', $ids)->pluck('balance', 'client_id')->all();
+    }
+
+    public function summary(?array $allowed, ?string $type = null): object
+    {
+        return $this->positions($allowed)->when($type, fn ($q) => $q->where('account_type', $type))->selectRaw('COUNT(*) AS accounts,
             COUNT(CASE WHEN balance > 0 THEN 1 END) AS outstanding,
             COUNT(CASE WHEN balance < 0 THEN 1 END) AS advance,
             COUNT(CASE WHEN balance = 0 THEN 1 END) AS settled,

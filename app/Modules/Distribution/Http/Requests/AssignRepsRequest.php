@@ -5,7 +5,7 @@ namespace App\Modules\Distribution\Http\Requests;
 use App\Modules\Access\Enums\Permission;
 use App\Support\Http\Requests\FormRequest;
 
-/** The customer's one medical rep, or none. */
+/** The customer's default medical rep, or none. */
 class AssignRepsRequest extends FormRequest
 {
     protected ?Permission $permission = Permission::CustomersAssign;

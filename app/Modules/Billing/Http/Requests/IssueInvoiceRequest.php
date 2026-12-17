@@ -6,6 +6,7 @@ use App\Modules\Access\Enums\Permission;
 use App\Modules\Billing\Enums\InvoiceKind;
 use App\Modules\Distribution\Models\MedicalRep;
 use App\Modules\Ledger\Support\Account;
+use App\Support\Company;
 use App\Support\Http\Requests\FormRequest;
 use Carbon\CarbonImmutable;
 use Illuminate\Validation\Rule;
@@ -17,6 +18,11 @@ use Illuminate\Validation\Rule;
 class IssueInvoiceRequest extends FormRequest
 {
     protected ?Permission $permission = Permission::InvoicesIssue;
+
+    public function authorize(): bool
+    {
+        return parent::authorize() && (! $this->filled('corrects') || $this->user()->can('invoices.cancel'));
+    }
 
     protected function prepareForValidation(): void
     {
@@ -33,14 +39,19 @@ class IssueInvoiceRequest extends FormRequest
             'account' => ['required', 'regex:/^[dc]:\d+$/'],
             'kind' => ['required', Rule::in(array_map(fn ($k) => $k->value, InvoiceKind::issuable()))],
             'issued_on' => ['required', 'date', 'before_or_equal:today'],
-            'medical_rep' => ['nullable', 'regex:/^(none|\d+)$/'],
+            'medical_rep' => ['nullable', 'regex:/^(auto|none|\d+)$/'],
+            'corrects' => ['nullable', 'integer', 'min:1'],
+            'correction_reason' => [Rule::requiredIf($this->filled('corrects') && ! $this->previewing()), 'nullable', 'string', 'max:255'],
+            'discount_percent' => ['nullable', 'numeric', 'decimal:0,2', 'between:0,100'],
+            'warranty' => ['nullable', 'boolean'],
             'reference' => ['nullable', 'string', 'max:100'],
             'note' => ['nullable', 'string', 'max:255'],
             'lines' => ['required', 'array', 'min:1', 'max:100'],
             'lines.*.product_id' => ['required', 'integer', 'exists:products,id'],
             'lines.*.units' => ['numeric', 'min:0', 'max:1000000'],
             'lines.*.bonus' => ['nullable', 'numeric', 'min:0', 'max:1000000'],
-            'lines.*.bonus_price' => ['nullable', 'numeric', 'min:0', 'max:10000000'],
+            'lines.*.trade_price' => ['prohibited'],
+            'lines.*.bonus_price' => ['nullable', 'numeric', 'decimal:0,2', 'min:0', 'max:10000000'],
             'action' => ['nullable', Rule::in(['preview', 'issue'])],
         ];
     }
@@ -59,6 +70,7 @@ class IssueInvoiceRequest extends FormRequest
             'lines.*.bonus.numeric' => 'Line :position: bonus must be a number.',
             'lines.*.bonus.min' => 'Line :position: bonus can’t be below 0.',
             'lines.*.bonus.max' => 'Line :position: that is too much bonus.',
+            'lines.*.bonus_price.decimal' => 'Line :position: enter a bonus price with up to two decimal places.',
             'lines.*.bonus_price.numeric' => 'Line :position: the bonus price must be a number.',
             'lines.*.bonus_price.min' => 'Line :position: the bonus price can’t be below 0.',
         ];
@@ -75,7 +87,16 @@ class IssueInvoiceRequest extends FormRequest
                     $validator->errors()->add("lines.$i.units", 'Line '.($i + 1).': enter units or bonus.');
                 }
             }
+            if ($this->filled('corrects') && $this->input('kind') !== 'invoice') {
+                $validator->errors()->add('kind', 'Correct a sale using a replacement invoice.');
+            }
+            if ($this->boolean('warranty') && ($this->input('kind') !== 'invoice' || blank(Company::get()->warrantyText))) {
+                $validator->errors()->add('warranty', 'Warranty requires saved wording and a sales invoice.');
+            }
             $rep = $this->input('medical_rep');
+            if ($rep === 'auto' && ! str_starts_with((string) $this->string('account'), 'c:')) {
+                $validator->errors()->add('medical_rep', 'Product assignments are for direct customers.');
+            }
             if (is_numeric($rep) && ! MedicalRep::whereKey((int) $rep)->where('is_active', true)->exists()) {
                 $validator->errors()->add('medical_rep', 'Choose an active medical rep.');
             }
@@ -94,14 +115,14 @@ class IssueInvoiceRequest extends FormRequest
      * Reference, note and the medical rep. The rep is left out when not given (a direct customer then
      * gets their own rep); "none" means the invoice earns no one incentive.
      *
-     * @return array{reference: ?string, note: ?string, medical_rep_id?: ?int}
+     * @return array{discount_percent: float, warranty: bool, reference: ?string, note: ?string, medical_rep_id?: ?int}
      */
     public function details(): array
     {
         $rep = $this->validated('medical_rep');
 
-        return ['reference' => $this->validated('reference'), 'note' => $this->validated('note')]
-            + (filled($rep) ? ['medical_rep_id' => $rep === 'none' ? null : (int) $rep] : []);
+        return ['discount_percent' => (float) $this->validated('discount_percent'), 'warranty' => $this->boolean('warranty'), 'reference' => $this->validated('reference'), 'note' => $this->validated('note')]
+            + (filled($rep) && $rep !== 'auto' ? ['medical_rep_id' => $rep === 'none' ? null : (int) $rep] : []);
     }
 
     public function kind(): InvoiceKind

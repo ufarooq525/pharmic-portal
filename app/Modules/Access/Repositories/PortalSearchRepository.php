@@ -16,15 +16,21 @@ class PortalSearchRepository
         $pattern = '%'.$term.'%';
         $results = [];
         if ($user->can('customers.view')) {
-            $customers = Customer::query()
+            $matches = Customer::query()
                 ->when($scope !== null, fn ($q) => $q->whereIn('distributor_id', $scope))
-                ->where(fn ($q) => $q->whereLike('name', $pattern)->orWhereLike('code', $pattern))
-                ->orderBy('name')->limit(6)->get();
+                ->with('distributor:id,name,is_direct')
+                ->where(fn ($q) => $q->matchingName($pattern)->orWhereLike('code', $pattern))
+                ->orderBy('name')->orderBy('id');
+            // A common name in one channel should not crowd the other channel out of search.
+            $customers = (clone $matches)->whereHas('distributor', fn ($q) => $q->where('is_direct', true))->limit(6)->get()
+                ->concat($matches->whereHas('distributor', fn ($q) => $q->sendsFiles())->limit(6)->get());
             foreach ($customers as $customer) {
+                $direct = $customer->distributor->is_direct;
                 $results[] = [
-                    'type' => 'Customer', 'name' => imported_name($customer->name),
-                    'detail' => $customer->area ?: $customer->code,
-                    'url' => route('customers.index', ['focus' => $customer->id]),
+                    'type' => $direct ? 'Direct customer' : 'Distributor customer',
+                    'name' => $direct ? $customer->name : imported_name($customer->name),
+                    'detail' => implode(' · ', array_filter([$direct ? null : $customer->distributor->name, $customer->area, $customer->code])),
+                    'url' => route($direct ? 'customers.direct.index' : 'customers.distributor.index', ['focus' => $customer->id]),
                 ];
             }
         }

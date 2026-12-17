@@ -8,6 +8,7 @@ Route::middleware('auth')->prefix('imports')->name('imports.')->controller(Impor
         Route::get('/', 'index')->name('index');
         Route::get('review', 'review')->name('review');
         Route::get('{import}', 'show')->whereNumber('import')->name('show');
+        Route::get('{import}/sales-export', 'salesExport')->name('sales-export');
         Route::get('{import}/file', 'file')->name('file');
         Route::get('{import}/view', 'view')->name('view');
         Route::get('{import}/stock-report', 'stockReportFile')->name('stock-report.file');

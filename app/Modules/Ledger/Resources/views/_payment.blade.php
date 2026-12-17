@@ -1,6 +1,6 @@
 <section id="pay-form" class="card" aria-labelledby="pay-h" data-drawer-source data-drawer-size="narrow">
     <h2 id="pay-h" class="card-title">Record payment or claim · {{ $current->name() }}</h2>
-    <form method="post" action="{{ route('ledger.payments.store') }}" class="grid gap-4 sm:grid-cols-[repeat(auto-fit,minmax(170px,1fr))]">
+    <form method="post" action="{{ route('ledger.payments.store') }}" class="receipt-fields grid gap-4 sm:grid-cols-[repeat(auto-fit,minmax(170px,1fr))]">
         @csrf
         <input type="hidden" name="account" value="{{ $current->key() }}">
         <p class="m-0 rounded-[12px] bg-sunk px-3.5 py-2.5 text-[13px] sm:col-span-full" data-balance="{{ $due }}">
@@ -9,7 +9,7 @@
         </p>
         <div class="flex flex-col gap-1.5">
             <label for="p-amount" class="label">Amount, Rs</label>
-            <input id="p-amount" name="amount" type="number" required min="1" step="0.01" inputmode="decimal" value="{{ old('amount') }}" class="field num" data-reduces-balance>
+            <input id="p-amount" name="amount" type="number" required min="0.01" step="0.01" inputmode="decimal" value="{{ old('amount') }}" class="field num" data-reduces-balance>
         </div>
         <div class="flex flex-col gap-1.5">
             <label for="p-type" class="label">What it is</label>
@@ -33,6 +33,15 @@
             </select>
         </div>
         <div class="flex flex-col gap-1.5">
+            <label for="p-collector" class="label">Collected by</label>
+            <select id="p-collector" name="collected_by" data-native class="field">
+                <option value="">Unknown</option>
+                @foreach ($collectors as $collector)
+                    <option value="{{ $collector->id }}" @selected((string) old('collected_by') === (string) $collector->id)>{{ $collector->name }}{{ $collector->id === auth()->id() ? ' (you)' : '' }}</option>
+                @endforeach
+            </select>
+        </div>
+        <div class="flex flex-col gap-1.5">
             <label for="p-ref" class="label">Cheque / transaction no.</label>
             <input id="p-ref" name="reference" maxlength="100" value="{{ old('reference') }}" class="field">
         </div>
@@ -40,6 +49,7 @@
             <label for="p-note" class="label">Narration</label>
             <input id="p-note" name="note" maxlength="255" value="{{ old('note') }}" class="field" placeholder="e.g. Payment against Nov-26 sale · Discount claim for Oct-26">
         </div>
+        @include('ledger::_allocation', ['existing'=>false])
         <div class="sm:col-span-full"><button class="btn btn-primary">Record</button></div>
     </form>
 </section>

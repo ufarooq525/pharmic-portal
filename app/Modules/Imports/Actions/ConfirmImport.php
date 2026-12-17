@@ -2,15 +2,17 @@
 
 namespace App\Modules\Imports\Actions;
 
-use App\Modules\Sales\Support\MonthLock;
-use App\Modules\Imports\Bonus\ImportBonus;
-use App\Modules\Imports\Enums\ImportStatus;
 use App\Models\User;
 use App\Modules\Catalog\Models\Product;
+use App\Modules\Catalog\Repositories\PackRateRepository;
 use App\Modules\Distribution\Models\Customer;
 use App\Modules\Distribution\Models\Distributor;
+use App\Modules\Distribution\Repositories\ProductRepRepository;
+use App\Modules\Imports\Bonus\ImportBonus;
+use App\Modules\Imports\Enums\ImportStatus;
 use App\Modules\Imports\Models\Import;
 use App\Modules\Sales\Models\SaleLine;
+use App\Modules\Sales\Support\MonthLock;
 use App\Support\Actions\Action;
 use Carbon\CarbonImmutable;
 use DomainException;
@@ -23,7 +25,7 @@ use Illuminate\Support\Facades\DB;
  */
 class ConfirmImport extends Action
 {
-    public function __construct(private readonly RevertImport $revert) {}
+    public function __construct(private readonly RevertImport $revert, private readonly ProductRepRepository $assignments) {}
 
     public function handle(Import $import, User $user): Import
     {
@@ -51,7 +53,9 @@ class ConfirmImport extends Action
 
             $distributor = $import->distributor;
             $customers = $this->registerCustomers($import, $period);
+            $credits = $this->assignments->monthly(array_values($customers), $period);
             $products = Product::with('rates')->findMany($import->rows()->distinct()->pluck('product_id'))->keyBy('id');
+            $packDefault = app(PackRateRepository::class)->defaultOn($period->endOfMonth());
             $summary = ['lines' => 0, 'units' => 0, 'bonus' => 0, 'bonus_file' => 0, 'bonus_scheme' => 0, 'bonus_allocated' => 0, 'no_bonus_printed' => 0, 'returns' => 0, 'returned_units' => 0];
 
             foreach ($import->rows as $row) {
@@ -74,11 +78,13 @@ class ConfirmImport extends Action
                 $valueTp = $row->value ?? round($row->units * $rate->trade_price, 2);
                 $valueExfp = round($row->units * $rate->exfp_price, 2);
 
-                SaleLine::create([
+                $customerId = $customers[$this->matchKey($row->customer_code, $row->customer_name, $row->area)];
+                $credit = $credits[$customerId][$row->product_id] ?? $credits[$customerId]['default'];
+                SaleLine::create($credit + [
                     'import_id' => $import->id,
                     'import_row_id' => $row->id,
                     'distributor_id' => $import->distributor_id,
-                    'customer_id' => $customers[$this->matchKey($row->customer_code, $row->customer_name, $row->area)],
+                    'customer_id' => $customerId,
                     'product_id' => $row->product_id,
                     'period' => $period,
                     'units' => $row->units,
@@ -92,6 +98,7 @@ class ConfirmImport extends Action
                     'trade_price' => $row->trade_price ?? $rate->trade_price,
                     'exfp_price' => $rate->exfp_price,
                     'cost_price' => $rate->cost_price,
+                    'pack_incentive' => $rate->pack_incentive ?? $packDefault,
                     'value_tp' => $valueTp,
                     'value_exfp' => $valueExfp,
                     'sales_tax_rate' => $rate->sales_tax_rate,
@@ -105,7 +112,9 @@ class ConfirmImport extends Action
                 $summary['lines']++;
                 $summary['units'] += $row->units;
                 $summary['bonus'] += $bonus;
-                $summary[match ($rule) { 'scheme' => 'bonus_scheme', 'allocated' => 'bonus_allocated', default => 'bonus_file' }] += $bonus;
+                $summary[match ($rule) {
+                    'scheme' => 'bonus_scheme', 'allocated' => 'bonus_allocated', default => 'bonus_file'
+                }] += $bonus;
                 $summary['no_bonus_printed'] += $rule === 'none' ? 1 : 0;
                 if ($row->units < 0) {
                     $summary['returns']++;

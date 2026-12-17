@@ -50,6 +50,7 @@ export function priceInvoice(form) {
     const retry = form.querySelector('[data-preview-action]');
     retry.hidden = details.hidden = true;
     details.querySelector('div').replaceChildren();
+    form.querySelectorAll('[data-last-sale]').forEach(note => { note.textContent = ''; });
     form.querySelectorAll('[data-line-error-js], [data-line-error]').forEach(note => {
         const field = form.querySelector('[aria-describedby="' + note.id + '"]');
         field?.removeAttribute('aria-invalid');
@@ -83,7 +84,11 @@ export function priceInvoice(form) {
             }
             if (!response.ok || !data.summary || !data.breakdown) throw new Error('Pricing unavailable');
             result.innerHTML = data.summary;
-            if (!transfer && !form.elements.medical_rep.value) {
+            form.querySelectorAll('#invoice-lines [data-last-sale]').forEach(note => {
+                const id = note.closest('tr').querySelector('select').value;
+                note.textContent = data.history?.[id] || '';
+            });
+            if (!transfer && form.elements.medical_rep && !form.elements.medical_rep.value) {
                 result.querySelector('[value=issue]').disabled = true;
                 result.querySelector('.text-warn')?.remove();
                 result.insertAdjacentHTML('beforeend', '<p class="text-sm text-warn">Choose a medical rep or select No medical rep.</p>');
@@ -116,7 +121,7 @@ for (const type of ['input', 'change']) {
                 requestAnimationFrame(() => focusPicker(product));
             }
         } else if (target.matches('#invoice-lines select')) {
-            const units = target.closest('tr').querySelector('input[type=number]');
+            const units = target.closest('tr').querySelector('input[name$="[units]"]');
             requestAnimationFrame(() => {
                 units.focus();
                 units.select();

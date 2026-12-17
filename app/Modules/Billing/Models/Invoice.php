@@ -2,11 +2,12 @@
 
 namespace App\Modules\Billing\Models;
 
+use App\Models\User;
 use App\Modules\Billing\Enums\InvoiceKind;
 use App\Modules\Billing\Enums\InvoiceStatus;
-use App\Models\User;
 use App\Modules\Distribution\Models\Customer;
 use App\Modules\Distribution\Models\Distributor;
+use App\Modules\Distribution\Models\MedicalRep;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -19,9 +20,16 @@ class Invoice extends Model
     protected function casts(): array
     {
         return [
-            'kind' => InvoiceKind::class, 'status' => InvoiceStatus::class, 'period' => 'date', 'issued_on' => 'date', 'issued_at' => 'datetime', 'cancelled_at' => 'datetime',
+            'print_snapshot' => 'array', 'kind' => InvoiceKind::class, 'status' => InvoiceStatus::class, 'period' => 'date', 'issued_on' => 'date', 'issued_at' => 'datetime', 'cancelled_at' => 'datetime',
+            'discount_percent' => 'float', 'discount_amount' => 'float',
             'units' => 'float', 'bonus' => 'float', 'value' => 'float', 'sales_tax' => 'float', 'withholding_tax' => 'float', 'total' => 'float',
         ];
+    }
+
+    public function repLabel(): string
+    {
+        return $this->lines->map(fn ($line) => ($line->rep_source === null ? $this->medicalRep : $line->creditedRep)?->name ?? 'No medical rep')
+            ->unique()->implode(', ');
     }
 
     public function lines(): HasMany
@@ -42,7 +50,7 @@ class Invoice extends Model
     /** The medical rep whose incentive this invoice counts for (none for a transfer out). */
     public function medicalRep(): BelongsTo
     {
-        return $this->belongsTo(\App\Modules\Distribution\Models\MedicalRep::class);
+        return $this->belongsTo(MedicalRep::class);
     }
 
     public function issuedBy(): BelongsTo
@@ -53,6 +61,16 @@ class Invoice extends Model
     public function creditNote(): HasOne
     {
         return $this->hasOne(self::class, 'credit_note_for_id');
+    }
+
+    public function replaces(): BelongsTo
+    {
+        return $this->belongsTo(self::class, 'replaces_id');
+    }
+
+    public function replacement(): HasOne
+    {
+        return $this->hasOne(self::class, 'replaces_id');
     }
 
     public function creditNoteFor(): BelongsTo
@@ -79,12 +97,16 @@ class Invoice extends Model
 
     public function billTo(): string
     {
+        if ($this->bill_to_snapshot !== null) {
+            return $this->bill_to_snapshot;
+        }
+
         if (! $this->distributor_id) {
             return 'Transfer out (no account)';
         }
 
         return $this->customer
-            ? $this->customer->name.($this->customer->area ? ', '.$this->customer->area : '')
+            ? $this->customer->billingLabel()
             : $this->distributor->name.', '.$this->distributor->city;
     }
 }

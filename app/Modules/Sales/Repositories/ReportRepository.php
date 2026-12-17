@@ -13,12 +13,14 @@ use App\Modules\Sales\Enums\ReportType;
 use App\Modules\Sales\Enums\StockMovementType;
 use App\Modules\Sales\Models\SaleLine;
 use App\Modules\Sales\Models\StockMovement;
+use App\Modules\Sales\Support\DistributorDiscount;
 use App\Modules\Sales\Support\ReportRange;
 use App\Modules\Sales\Support\ReportTable;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Every report returns the same shape, so one Blade view and one CSV export serve them all:
@@ -36,7 +38,7 @@ class ReportRepository
         COALESCE(SUM(il.units), 0) AS units, COALESCE(SUM(il.bonus), 0) AS bonus, COALESCE(SUM(il.value), 0) AS value_tp,
         COALESCE(SUM(il.sales_tax), 0) AS sales_tax, COALESCE(SUM(il.withholding_tax), 0) AS withholding_tax, COALESCE(SUM(il.total), 0) AS gross';
 
-    public function __construct(private readonly InvoiceLineRepository $invoiceLines) {}
+    public function __construct(private readonly InvoiceLineRepository $invoiceLines, private readonly ProfitRepository $profit) {}
 
     /**
      * @param  CarbonImmutable|ReportRange  $when  a month, or any range
@@ -53,6 +55,7 @@ class ReportRepository
 
         return match ($type) {
             ReportType::Summary => $this->summary($lines(), $range, $filters),
+            ReportType::Profit => $this->profit->build($lines(), $filters),
             ReportType::Sales => $this->sales($lines()),
             ReportType::Accounts => $this->accounts($lines()),
             ReportType::Incentive => $this->incentive($range, $filters),
@@ -72,10 +75,12 @@ class ReportRepository
         $byKind = (clone $lines)->groupBy('i.kind')
             ->selectRaw('i.kind, COUNT(DISTINCT i.id) AS docs, COALESCE(SUM(il.units), 0) AS units, COALESCE(SUM(il.bonus), 0) AS bonus,
                 COALESCE(SUM(il.value), 0) AS value_tp, COALESCE(SUM(il.sales_tax), 0) AS sales_tax, COALESCE(SUM(il.withholding_tax), 0) AS withholding_tax,
-                COALESCE(SUM(il.total), 0) AS gross, COALESCE(SUM(il.incentive), 0) AS incentive')->get()->keyBy('kind');
+                COALESCE(SUM(il.total), 0) AS gross, COALESCE(SUM('.InvoiceLineRepository::EARNED.'), 0) AS incentive')->get()->keyBy('kind');
 
         $rows = collect([InvoiceKind::Invoice, InvoiceKind::ReturnInvoice, InvoiceKind::CreditNote])->map(fn (InvoiceKind $k) => [
-            'document' => match ($k) { InvoiceKind::Invoice => 'Invoices', InvoiceKind::ReturnInvoice => 'Return invoices', default => 'Credit notes (cancellations)' },
+            'document' => match ($k) {
+                InvoiceKind::Invoice => 'Invoices', InvoiceKind::ReturnInvoice => 'Return invoices', default => 'Credit notes (cancellations)'
+            },
             'docs' => (int) ($byKind[$k->value]->docs ?? 0),
         ] + array_map('floatval', array_diff_key((array) ($byKind[$k->value] ?? []), ['kind' => 1, 'docs' => 1, 'incentive' => 1]) + ['units' => 0, 'bonus' => 0, 'value_tp' => 0, 'sales_tax' => 0, 'withholding_tax' => 0, 'gross' => 0]));
 
@@ -84,12 +89,15 @@ class ReportRepository
             'value_tp' => ['Sales at trade price', 'money'], 'sales_tax' => ['Sales tax', 'money'], 'withholding_tax' => ['WHT', 'money'], 'gross' => ['Invoiced incl. taxes', 'money'],
         ], $rows, ['docs' => fn () => null]);
         $table['totalsLabel'] = 'Net';
+        $table['channels'] = $this->profit->channels(clone $lines);
 
         // Money in during the same dates: payments and claims of the chosen customer (not split by product or rep).
         $paid = empty($filters['product']) && empty($filters['rep']) ? (float) Payment::query()
             ->whereBetween('paid_on', [$range->from->toDateString(), $range->to->toDateString()])
             ->when($filters['scope'] ?? null, fn ($q, $ids) => $q->whereIn('distributor_id', $ids))
-            ->when($filters['account'] ?? null, function ($q, $key) { InvoiceLineRepository::forAccount($q->getQuery(), $key, 'payments'); })
+            ->when($filters['account'] ?? null, function ($q, $key) {
+                InvoiceLineRepository::forAccount($q->getQuery(), $key, 'payments');
+            })
             ->sum('amount') : null;
 
         $table['kpis'] = [
@@ -141,16 +149,16 @@ class ReportRepository
     /** Per medical rep: what their invoices sold and the incentive they earned; invoices with no rep shown separately. */
     private function incentive(ReportRange $range, array $filters): array
     {
-        $sums = self::SUMS.', COALESCE(SUM(il.units * il.exfp_price), 0) AS sales, COALESCE(SUM(il.incentive), 0) AS incentive';
-        $byRep = $this->invoiceLines->between($range->from, $range->to, $filters)->whereNotNull('i.medical_rep_id')
-            ->groupBy('i.medical_rep_id')->selectRaw('i.medical_rep_id, '.$sums)->get()->keyBy('medical_rep_id');
+        $sums = self::SUMS.', COALESCE(SUM(il.units * il.exfp_price), 0) AS sales, COALESCE(SUM('.InvoiceLineRepository::EARNED.'), 0) AS incentive';
+        $byRep = $this->invoiceLines->between($range->from, $range->to, $filters)->whereRaw(InvoiceLineRepository::REP.' IS NOT NULL')
+            ->groupByRaw(InvoiceLineRepository::REP)->selectRaw(InvoiceLineRepository::REP.' AS medical_rep_id, '.$sums)->get()->keyBy('medical_rep_id');
         $keep = fn ($r) => array_intersect_key((array) $r, array_flip(['invoices', 'units', 'bonus', 'value_tp', 'sales', 'incentive']));
 
         $rows = MedicalRep::with('territory:id,name')->findMany($byRep->keys())->sortByDesc(fn ($m) => $byRep[$m->id]->incentive)
             ->map(fn ($m) => ['rep' => $m->name, 'territory' => $m->territory?->name] + $keep($byRep[$m->id]))->values();
 
         if (! ($filters['rep'] ?? null)) {
-            $none = $this->invoiceLines->between($range->from, $range->to, $filters)->whereNull('i.medical_rep_id')->selectRaw($sums)->first();
+            $none = $this->invoiceLines->between($range->from, $range->to, $filters)->whereRaw(InvoiceLineRepository::REP.' IS NULL')->selectRaw($sums)->first();
             if ((float) $none->units != 0 || (float) $none->bonus != 0 || (int) $none->invoices > 0) {
                 $rows->push(['rep' => 'No medical rep chosen', 'territory' => '–'] + $keep($none));
             }
@@ -159,7 +167,11 @@ class ReportRepository
         return ReportTable::make([
             'rep' => ['Medical rep', 'text'], 'territory' => ['Territory', 'text'], 'invoices' => ['Invoices', 'num'], 'units' => ['Units invoiced', 'num'],
             'bonus' => ['Bonus', 'num'], 'value_tp' => ['Sales at trade price', 'money'], 'sales' => ['Sales invoiced (Ex-FP)', 'money'], 'incentive' => ['Incentive', 'money'],
-        ], $rows);
+        ], $rows, [
+            // A shared invoice contributes to multiple rows but is still one document.
+            'invoices' => fn () => $this->invoiceLines->between($range->from, $range->to, $filters)
+                ->where('i.kind', InvoiceKind::Invoice->value)->distinct()->count('i.id'),
+        ]);
     }
 
     /** One line per month in the dates. */
@@ -178,20 +190,20 @@ class ReportRepository
     private function invoices(QueryBuilder $lines): array
     {
         $rows = $lines->join('distributors as d', 'd.id', '=', 'i.distributor_id')->leftJoin('customers as c', 'c.id', '=', 'i.customer_id')
-            ->leftJoin('medical_reps as mr', 'mr.id', '=', 'i.medical_rep_id')
-            ->groupBy('i.id', 'i.number', 'i.kind', 'i.status', 'i.issued_on', 'i.created_at', 'i.period', 'd.name', 'c.name', 'mr.name')
-            ->selectRaw('i.number, i.kind, i.status, i.created_at, COALESCE(i.issued_on, i.period) AS dated, COALESCE(c.name, d.name) AS billed_to, mr.name AS rep,
-                SUM(il.units) AS units, SUM(il.bonus) AS bonus, SUM(il.value) AS value_tp, SUM(il.sales_tax) AS sales_tax, SUM(il.withholding_tax) AS withholding_tax, SUM(il.total) AS gross')
+            ->leftJoin('medical_reps as mr', 'mr.id', '=', DB::raw(InvoiceLineRepository::REP))
+            ->groupBy('i.id', 'i.number', 'i.kind', 'i.status', 'i.issued_on', 'i.created_at', 'i.period', 'd.name', 'c.name')
+            ->selectRaw('i.number, i.kind, i.status, i.created_at, COALESCE(i.issued_on, i.period) AS dated, COALESCE(c.name, d.name) AS billed_to, GROUP_CONCAT(DISTINCT mr.name) AS rep,
+                SUM(il.units) AS units, SUM(il.bonus) AS bonus, SUM(il.discount_amount) AS discount, SUM(il.value) AS value_tp, SUM(il.sales_tax) AS sales_tax, SUM(il.withholding_tax) AS withholding_tax, SUM(il.total) AS gross')
             ->orderBy('dated')->orderBy('i.number')->get()
             ->map(fn ($r) => [
                 'date' => CarbonImmutable::parse($r->dated)->format('d-m-Y'), 'number' => $r->number, 'created' => fmt_timestamp($r->created_at),
                 'type' => (InvoiceKind::tryFrom($r->kind)?->label() ?? $r->kind).($r->status === 'cancelled' ? ' (cancelled)' : ''),
                 'billed_to' => $r->billed_to, 'rep' => $r->rep ?? '',
-            ] + array_intersect_key((array) $r, array_flip(['units', 'bonus', 'value_tp', 'sales_tax', 'withholding_tax', 'gross'])));
+            ] + array_intersect_key((array) $r, array_flip(['units', 'bonus', 'discount', 'value_tp', 'sales_tax', 'withholding_tax', 'gross'])));
 
         return ReportTable::make([
             'date' => ['Date', 'text'], 'number' => ['Number', 'text'], 'type' => ['Type', 'text'], 'billed_to' => ['Billed to', 'text'], 'rep' => ['Medical rep', 'text'],
-            'units' => ['Units', 'num'], 'bonus' => ['Bonus', 'num'], 'value_tp' => ['Sales at trade price', 'money'],
+            'units' => ['Units', 'num'], 'bonus' => ['Bonus', 'num'], 'discount' => ['TP discount', 'money'], 'value_tp' => ['Sales at trade price', 'money'],
             'sales_tax' => ['Sales tax', 'money'], 'withholding_tax' => ['WHT', 'money'], 'gross' => ['Total incl. taxes', 'money'],
             'created' => ['Created', 'text'],
         ], $rows);
@@ -334,20 +346,22 @@ class ReportRepository
             ->when($filters['scope'] ?? null, fn (Builder $q, $ids) => $q->whereIn('sale_lines.distributor_id', $ids))
             ->when(str_starts_with((string) ($filters['account'] ?? ''), 'd:'), fn (Builder $q) => $q->where('sale_lines.distributor_id', (int) substr($filters['account'], 2)))
             ->when($filters['product'] ?? null, fn (Builder $q, $id) => $q->where('sale_lines.product_id', $id))
-            ->when($filters['rep'] ?? null, fn (Builder $q, $id) => $q->whereHas('customer.medicalReps', fn ($r) => $r->whereKey($id)))
+            ->when($filters['rep'] ?? null, fn (Builder $q, $id) => $q->where('mr.id', $id))
             ->join('customers', 'customers.id', '=', 'sale_lines.customer_id')
             ->join('distributors', 'distributors.id', '=', 'sale_lines.distributor_id')
             ->leftJoin('customer_medical_rep as cmr', 'cmr.customer_id', '=', 'customers.id')
-            ->leftJoin('medical_reps as mr', 'mr.id', '=', 'cmr.medical_rep_id')->toBase()
+            ->leftJoin('medical_reps as mr', 'mr.id', '=', DB::raw('CASE WHEN sale_lines.rep_source IS NULL THEN cmr.medical_rep_id ELSE sale_lines.credited_rep_id END'))->toBase()
+            ->selectRaw(DistributorDiscount::sumSql().' AS discount')
             ->selectRaw('distributors.name AS distributor, customers.name AS customer, customers.area, customers.code, mr.name AS rep,
                 SUM(sale_lines.units) AS units, SUM(sale_lines.bonus_units) AS bonus, SUM(sale_lines.value_tp) AS value_tp,
                 SUM(sale_lines.sales_tax) AS sales_tax, SUM(sale_lines.withholding_tax) AS withholding_tax')
-            ->groupBy('customers.id', 'distributors.name', 'customers.name', 'customers.area', 'customers.code', 'mr.name')->orderByDesc('value_tp')->get()
-            ->map(fn ($r) => ['rep' => $r->rep ?? 'Not assigned'] + (array) $r);
+            ->groupBy('customers.id', 'distributors.name', 'customers.name', 'customers.area', 'customers.code', 'mr.id', 'mr.name')->orderByDesc('value_tp')->get()
+            ->map(fn ($r) => ['net' => round($r->value_tp - $r->discount, 2), 'rep' => $r->rep ?? 'Not assigned'] + (array) $r);
 
         return ReportTable::make([
             'distributor' => ['Distributor', 'text'], 'customer' => ['Customer', 'text'], 'area' => ['Area', 'text'], 'code' => ['Code', 'text'], 'rep' => ['Medical rep', 'text'],
-            'units' => ['Units', 'num'], 'bonus' => ['Bonus', 'num'], 'value_tp' => ['Sales at trade price', 'money'],
+            'units' => ['Units', 'num'], 'bonus' => ['Bonus', 'num'], 'value_tp' => ['Gross sales', 'money'],
+            'discount' => ['Discount (10%)', 'money'], 'net' => ['Net sales', 'money'],
             'sales_tax' => ['Sales tax', 'money'], 'withholding_tax' => ['WHT', 'money'],
         ], $rows);
     }

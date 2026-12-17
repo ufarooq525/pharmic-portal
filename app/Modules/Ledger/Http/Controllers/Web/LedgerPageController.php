@@ -2,14 +2,18 @@
 
 namespace App\Modules\Ledger\Http\Controllers\Web;
 
+use App\Models\User;
+use App\Modules\Ledger\Actions\ApplyReceipt;
 use App\Modules\Ledger\Actions\RecordPayment;
 use App\Modules\Ledger\Actions\RemovePayment;
 use App\Modules\Ledger\Actions\UpdateLedgerProfile;
 use App\Modules\Ledger\Http\Requests\LedgerRequest;
+use App\Modules\Ledger\Http\Requests\MatchReceiptRequest;
 use App\Modules\Ledger\Http\Requests\StorePaymentRequest;
 use App\Modules\Ledger\Http\Requests\UpdateLedgerProfileRequest;
 use App\Modules\Ledger\Models\Payment;
 use App\Modules\Ledger\Repositories\AccountDirectory;
+use App\Modules\Ledger\Repositories\AllocationRepository;
 use App\Modules\Ledger\Repositories\LedgerRepository;
 use App\Modules\Ledger\Support\Account;
 use App\Modules\Ledger\Support\StatementRange;
@@ -23,7 +27,7 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class LedgerPageController
 {
-    public function __construct(private readonly LedgerRepository $ledger) {}
+    public function __construct(private readonly LedgerRepository $ledger, private readonly AllocationRepository $allocations) {}
 
     public function index(LedgerRequest $request, AccountDirectory $directory): View
     {
@@ -38,16 +42,27 @@ class LedgerPageController
                 $request->query->set('type', 'customer');
             }
             $accounts = $directory->page($allowed, ['type' => $request->query('type')] + $request->validated(), PerPage::resolve('page', 25));
-            $summary = $directory->summary($allowed);
+            $summary = $directory->summary($allowed, $request->query('type'));
 
-            return view('ledger::accounts', compact('period', 'accounts', 'summary', 'canRecord'));
+            $directId = $directory->visibleDirectId($allowed);
+
+            return view('ledger::accounts', compact('directId', 'period', 'accounts', 'summary', 'canRecord'));
         }
         [$range, $preset] = $this->choice($request, $current);
         $entry = $request->validated('entry');
 
-        return view('ledger::index', compact('period', 'current', 'range', 'preset', 'canRecord', 'entry') + [
+        $today = today()->toDateString();
+        $through = $range->to->toDateString();
+        $bills = $this->allocations->invoices($current, $through);
+        $receipts = $this->allocations->receipts($current, $through);
+        $open = $canRecord ? ($through === $today ? $bills : $this->allocations->invoices($current, $today))->where('due', '>', 0) : collect();
+        $unmatched = $canRecord ? ($through === $today ? $receipts : $this->allocations->receipts($current, $today))->where('free', '>', 0) : collect();
+        $matching = $canRecord ? $request->integer('match') : null;
+
+        return view('ledger::index', compact('bills', 'receipts', 'open', 'unmatched', 'matching') + compact('period', 'current', 'range', 'preset', 'canRecord', 'entry') + [
             'presets' => self::PRESETS,
             'types' => LedgerRepository::TYPES,
+            'collectors' => $canRecord ? User::where('is_active', true)->orderBy('name')->get(['id', 'name']) : [],
             'statement' => $this->ledger->history($current, $range, $entry),
             'due' => $this->ledger->currentBalance($current),
             'canRemove' => $request->user()->can('ledger.remove'),
@@ -63,9 +78,16 @@ class LedgerPageController
 
     public function store(StorePaymentRequest $request, RecordPayment $record): RedirectResponse
     {
-        $payment = $record->handle($request->account(), $request->payment(), $request->user());
+        $payment = $record->handle($request->account(), $request->payment(), $request->user(), $request->safe()->only(['allocation', 'matches']));
 
         return back()->with('status', $payment->type->label().' of '.fmt_rs($payment->amount, 2).' recorded for '.$request->account()->name().'.');
+    }
+
+    public function matchReceipt(MatchReceiptRequest $request, int $payment, ApplyReceipt $apply): RedirectResponse
+    {
+        $amount = $apply->handle($request->account(), $payment, $request->validated(), $request->user());
+
+        return back()->with('status', fmt_rs($amount / 100, 2).' matched. Account balance unchanged.');
     }
 
     public function destroy(Request $request, Payment $payment, RemovePayment $remove): RedirectResponse
@@ -96,10 +118,15 @@ class LedgerPageController
     public function exportBalances(Request $request): StreamedResponse
     {
         $period = Period::fromRequest($request);
+        $type = $request->validate(['type' => ['nullable', 'in:customer,distributor']])['type'] ?? null;
+        $accounts = $this->ledger->month($period, $request->user()->visibleDistributorIds());
+        if ($type) {
+            $accounts = array_filter($accounts, fn ($r) => $r['account']->isDirectCustomer() === ($type === 'customer'));
+        }
         $rows = array_map(fn ($r) => [$r['account']->name(), $r['account']->sub(), $r['opening'], $r['invoiced'], $r['due'], $r['received'], $r['balance'], fmt_timestamp(($r['account']->customer ?? $r['account']->distributor)->created_at)],
-            $this->ledger->month($period, $request->user()->visibleDistributorIds()));
+            $accounts);
 
-        return CsvDownload::make('balances-'.$period->format('Y-m').'.csv',
+        return CsvDownload::make(($type ? $type.'-' : '').'balances-'.$period->format('Y-m').'.csv',
             ['Account', 'City / area', 'Opening', 'Invoiced '.$period->format('M Y').' (less returns)', 'Total due', 'Received '.$period->format('M Y'), 'Balance at '.$period->endOfMonth()->format('j M Y'), 'Account created'], $rows);
     }
 

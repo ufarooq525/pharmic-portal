@@ -24,6 +24,11 @@ final class Period
     {
         $value = $request->query('period');
 
+        // Payroll has its own calendar. Even old ?period links must leave the working cookie alone.
+        if ($request->routeIs('payroll.*')) {
+            return self::valid($value) ? CarbonImmutable::createFromFormat('!Y-m', $value) : CarbonImmutable::today()->startOfMonth();
+        }
+
         if (self::valid($value)) {
             if ($request->cookie(self::COOKIE) !== $value) {
                 Cookie::queue(self::COOKIE, $value, 60 * 24 * 365);
@@ -31,6 +36,12 @@ final class Period
 
             return CarbonImmutable::createFromFormat('!Y-m', $value);
         }
+
+        return self::remembered($request);
+    }
+
+    public static function remembered(Request $request): CarbonImmutable
+    {
         $remembered = $request->cookie(self::COOKIE);
         if (self::valid($remembered)) {
             return CarbonImmutable::createFromFormat('!Y-m', $remembered);

@@ -56,7 +56,19 @@
                         @error('strn')<p id="strn-error" class="field-error">{{ $message }}</p>@enderror
                     </div>
                 </div>
-                <p class="m-0 text-[13px] text-muted">An empty field prints as a marked blank until it is filled in.</p>
+                <div class="border-t border-line pt-4 grid gap-3">
+                    <h3 class="font-bold">Invoice printing</h3>
+                    <label class="label">Warranty and exclusions
+                        <textarea id="warranty-text" name="warranty_text" maxlength="3000" rows="5" class="field">{{ old('warranty_text', $company->warrantyText) }}</textarea>
+                    </label>
+                    <p class="m-0 text-sm text-muted">Use your approved wording. Staff can choose whether to print it on each invoice.</p>
+                    <label class="label">Footer
+                        <textarea name="invoice_footer" maxlength="800" rows="2" class="field">{{ old('invoice_footer', $company->invoiceFooter) }}</textarea>
+                    </label>
+                    <label class="label">Authorized signatory
+                        <input name="signatory" maxlength="120" class="field" value="{{ old('signatory', $company->signatory) }}">
+                    </label>
+                </div>
                 <div><button class="btn btn-primary" data-busy-label="Saving…">Save</button></div>
             </form>
         </section>

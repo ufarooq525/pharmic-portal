@@ -53,6 +53,12 @@
                         @if ($canEdit)
                             <a href="#profile-form" data-drawer="#profile-form" class="btn btn-sm row-icon" title="Edit distributor" aria-label="Edit distributor {{ $current->name }}"><x-icon name="pencil" :size="17" /></a>
                         @endif
+                        @can('customers.view')
+                            <a class="btn btn-sm" href="{{ route('customers.distributor.index', ['distributor' => $current->id]) }}">Customers ({{ $current->customers_count }})</a>
+                        @endcan
+                        @can('imports.view')
+                            <a class="btn btn-sm" href="{{ route('imports.index', ['distributor' => $current->id]) }}">Customer-wise files</a>
+                        @endcan
                         @can('ledger.view')
                             <a class="btn btn-sm" href="{{ route('ledger.index', ['account' => 'd:'.$current->id]) }}">Statement</a>
                         @endcan

@@ -8,6 +8,11 @@
     // The "for whom" filters this report uses, in one order everywhere.
     $filterOptions = array_intersect_key(['account' => ['Customer', $customers], 'product' => ['Product', $products], 'rep' => ['Medical rep', $reps]], array_flip($uses));
     $keepRange = ['range' => $range->preset] + $range->query() + ['period' => $period->format('Y-m')];
+    $profit = $type==='profit';
+    $goLive=\Carbon\CarbonImmutable::parse(config('pharmic.go_live'));
+    if ($profit) {
+        $keepRange+=['group'=>$filters['group'],'channel'=>$filters['channel']];
+    }
     $notes = [
         'summary' => 'Invoices, return invoices and credit notes in these dates; the Net line is what counts. Transfers out are not sales and are left out. Payments and claims received are for the chosen customer, in the same dates.',
         'accounts' => 'Each distributor and each direct customer, biggest first. Share is their part of sales at trade price in these dates.',
@@ -26,22 +31,25 @@
     </x-page-header>
 
     {{-- What: the reports, in two groups --}}
-    <nav class="flex flex-col gap-2" aria-label="Reports">
+    <nav class="flex flex-col gap-2 no-print" aria-label="Reports">
         @foreach ($groups as $group => $types)
             @if (count($types))
                 <div class="flex flex-wrap items-center gap-2">
                     <span class="w-14 text-[13px] font-bold text-muted">{{ $group }}</span>
                     <div class="tabs flex-wrap">
                         @foreach ($types as $t)
-                            <a href="{{ route('reports.show', ['type' => $t->value] + request()->query()) }}" class="tab" @if ($type === $t->value) aria-current="page" @endif>{{ $t->tab() }}</a>
+                            <a href="{{ route('reports.show', ['type' => $t->value] + request()->except(['page','channel','group','print'])) }}" class="tab" @if ($type === $t->value) aria-current="page" @endif>{{ $t->tab() }}</a>
                         @endforeach
+                        @if ($group === 'Sales')
+                            <a class="tab" href="{{ route('reports.performance',['period'=>$period->format('Y-m'),'range'=>in_array($range->preset,['ytd','fytd'])?$range->preset:'month','rep'=>$filters['rep']??null]) }}">Rep performance</a>
+                        @endif
                     </div>
                 </div>
             @endif
         @endforeach
     </nav>
 
-    <section class="card flex flex-col gap-4" aria-labelledby="rep-h">
+    <section @class(['card flex flex-col gap-4','profit-sheet'=>$profit]) aria-labelledby="rep-h">
         <div class="flex flex-wrap items-end justify-between gap-3">
             <h2 id="rep-h" class="card-title card-title-icon"><span class="card-icon" style="--tone: var(--sky-c2)"><x-icon name="chart" /></span>{{ $report->label() }}</h2>
             <div class="report-filters">
@@ -76,22 +84,42 @@
             </div>
         </div>
 
-        <p class="text-sm text-muted">{{ $range->label() }}, {{ $source }}.</p>
+        @if ($profit || in_array($range->preset, ['ytd','fytd'], true))
+            <p class="m-0 text-sm text-muted">{{ $range->from->format('d-m-Y') }} – {{ $range->to->format('d-m-Y') }} · {{ $profit ? 'Company invoices less returns and credit notes' : $source }}.</p>
+            @if ($range->from->lt($goLive))
+                <p class="m-0 rounded-xl bg-warn-soft p-3 text-sm text-warn" role="note">Partial history · The portal went live on {{ $goLive->format('d-m-Y') }}. Earlier figures may be incomplete.</p>
+            @endif
+        @else
+            <p class="text-sm text-muted">{{ $range->label() }}, {{ $source }}.</p>
+        @endif
 
         @if (! empty($kpis))
             <div class="grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-3.5">
                 @foreach ($kpis as $label => [$value, $kpiNote])
-                    <x-kpi :label="$label" :value="$value === null ? '–' : fmt_rs($value)" :note="$kpiNote" />
+                    <x-kpi :label="$label" :value="$value === null ? '–' : fmt_rs($value, 2)" :note="$kpiNote" />
                 @endforeach
             </div>
         @endif
 
+        @if ($profit)
+            @include('sales::_profit')
+        @else
+        @if ($type === 'summary' && $channels)
+            <div class="flex flex-wrap items-center gap-x-5 gap-y-2 rounded-xl border border-line px-4 py-3">
+                <b>Net TP by channel</b>
+                @foreach ($channels as $channel=>$amounts)
+                    <span>{{ $channel === 'direct' ? 'Direct customers' : 'Distributors' }} · <b>{{ fmt_rs($amounts['value_tp'],2) }}</b></span>
+                @endforeach
+                <a class="font-bold no-print" href="{{ route('reports.show',['type'=>'profit'] + request()->except(['page','print','group','channel'])) }}">View profit →</a>
+            </div>
+        @endif
         @include('sales::_report-table', ['empty' => match ($type) {
             'aging' => 'Nobody owes anything on that day.',
             'stock' => 'No stock movements in these dates.',
             default => 'No invoices match these choices for '.$range->label().'.',
         }])
 
+        @endif
         @if (! empty($note))<p class="m-0 text-[13px] font-semibold">{{ $note }}</p>@endif
         @isset($notes[$type])<p class="m-0 text-[13px] text-muted">{{ $notes[$type] }}</p>@endisset
     </section>

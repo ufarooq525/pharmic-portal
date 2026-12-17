@@ -7,6 +7,7 @@ use App\Modules\Billing\Enums\InvoiceKind;
 use App\Modules\Billing\Enums\InvoiceStatus;
 use App\Modules\Billing\Models\Invoice;
 use App\Modules\Billing\Repositories\InvoiceRepository;
+use App\Modules\Distribution\Repositories\ProductRepRepository;
 use App\Modules\Ledger\Support\Account;
 use App\Modules\Sales\Enums\StockMovementType;
 use App\Modules\Sales\Models\SaleLine;
@@ -29,12 +30,13 @@ use DomainException;
  */
 class IssueInvoice extends Action
 {
-    public function __construct(private readonly InvoiceRepository $invoices) {}
+    public function __construct(private readonly InvoiceRepository $invoices, private readonly ProductRepRepository $assignments) {}
 
     /**
+     * Omit medical_rep_id to use the direct customer's rep. Explicit null means no rep.
+     *
      * @param  list<array{product_id: int, units: float, bonus: ?float}>  $lines
      * @param  array{reference?: ?string, note?: ?string, medical_rep_id?: ?int}  $details
-     *   medical_rep_id: the rep the invoice counts for; null for none. Left out, a direct customer's own rep.
      */
     public function handle(Account $account, CarbonImmutable $date, InvoiceKind $kind, array $lines, User $user, array $details = []): Invoice
     {
@@ -46,10 +48,8 @@ class IssueInvoice extends Action
         }
         MonthLock::assertOpen($date, 'its invoices');
 
-        $priced = $this->invoices->price($lines, $date, $kind);
-        $repId = array_key_exists('medical_rep_id', $details)
-            ? $details['medical_rep_id']
-            : $account->customer?->medicalReps()->value('medical_reps.id');
+        $priced = $this->invoices->price($lines, $date, $kind, $details['discount_percent'] ?? 0);
+        [$repId, $priced] = $this->assignments->invoice($account, $date, $priced, $details);
         $period = $date->startOfMonth();
 
         $invoice = $this->transaction(function () use ($account, $date, $period, $kind, $priced, $user, $details, $repId) {
@@ -58,6 +58,10 @@ class IssueInvoice extends Action
                 'kind' => $kind,
                 'distributor_id' => $account->distributor->id,
                 'customer_id' => $account->customer?->id,
+                'discount_percent' => $details['discount_percent'] ?? 0,
+                'print_snapshot' => InvoicePrintDetails::snapshot($account, (bool) ($details['warranty'] ?? false)),
+                'replaces_id' => $details['replaces_id'] ?? null,
+                'bill_to_snapshot' => $account->customer?->billingLabel() ?? $account->distributor->name.', '.$account->distributor->city,
                 'medical_rep_id' => $repId,
                 'period' => $period->toDateString(),
                 'issued_on' => $date->toDateString(),
@@ -83,6 +87,8 @@ class IssueInvoice extends Action
                 if ($account->isDirectCustomer()) {
                     $valueExfp = round($line['units'] * $line['exfp_price'], 2);
                     SaleLine::create([
+                        'credited_rep_id' => $line['credited_rep_id'],
+                        'rep_source' => $line['rep_source'],
                         'invoice_id' => $invoice->id,
                         'distributor_id' => $account->distributor->id,
                         'customer_id' => $account->customer->id,
@@ -113,7 +119,7 @@ class IssueInvoice extends Action
             return $invoice;
         });
 
-        $this->log('Issued '.mb_strtolower($kind->label()), "{$invoice->number} to {$account->name()}, {$date->format('j M Y')}, ".fmt_rs($invoice->total));
+        $this->log('Issued '.mb_strtolower($kind->label()), "{$invoice->number} to {$account->name()}, {$date->format('j M Y')}, ".fmt_rs($invoice->total, 2));
 
         return $invoice;
     }
