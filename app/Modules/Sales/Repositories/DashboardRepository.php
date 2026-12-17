@@ -7,6 +7,7 @@ use App\Modules\Billing\Repositories\InvoiceRepository;
 use App\Modules\Catalog\Models\Product;
 use App\Modules\Distribution\Models\Distributor;
 use App\Modules\Distribution\Models\MedicalRep;
+use App\Modules\Distribution\Repositories\SalaryRepository;
 use App\Modules\Imports\Enums\ImportStatus;
 use App\Modules\Imports\Models\Import;
 use App\Modules\Imports\Models\ImportRow;
@@ -215,14 +216,14 @@ class DashboardRepository
 
         // Medical reps missing set-up (base salary or phone): payroll and WhatsApp payslips need both (M12).
         if (auth()->user()?->can('reps.view') && $this->scope === null) {
-            $reps = MedicalRep::where('is_active', true)
-                ->where(fn ($w) => $w->whereNull('base_salary')->orWhere('base_salary', '<=', 0)->orWhereNull('phone')->orWhere('phone', ''))
-                ->orderBy('name')->get(['name', 'base_salary', 'phone']);
+            $rates = app(SalaryRepository::class)->rates(CarbonImmutable::today());
+            $reps = MedicalRep::where('is_active', true)->orderBy('name')->get(['id', 'name', 'base_salary', 'phone'])
+                ->filter(fn ($r) => ! (float) $rates->get($r->id, $r->base_salary) || blank($r->phone));
             if ($reps->isNotEmpty()) {
-                $noSalary = $reps->filter(fn ($r) => ! (float) $r->base_salary)->count();
+                $noSalary = $reps->filter(fn ($r) => ! (float) $rates->get($r->id, $r->base_salary))->count();
                 $noPhone = $reps->filter(fn ($r) => blank($r->phone))->count();
                 $actions[] = ['what' => $reps->count().' medical '.str('rep')->plural($reps->count()).' not fully set up',
-                    'detail' => collect([$noSalary ? "{$noSalary} without a base salary" : null, $noPhone ? "{$noPhone} without a phone number" : null])->filter()->join(', ').'. Payroll needs both.',
+                    'detail' => collect([$noSalary ? "{$noSalary} without a gross salary" : null, $noPhone ? "{$noPhone} without a phone number" : null])->filter()->join(', ').'. Payroll needs both.',
                     'cta' => 'Medical reps', 'tone' => 'warn', 'url' => route('reps.index')];
             }
         }

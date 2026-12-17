@@ -296,6 +296,13 @@
 }
 @media (max-width:1023px) { .report-nav { margin-bottom:16px; } }
 .rep-summary { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:14px; }
+[data-theme="dark"] .payroll-heading .letterhead img { background: white; padding: 4px; border-radius: 8px; }
+.payroll-summary .kpi-value { overflow-wrap: anywhere; }
+@media screen and (max-width: 639px) {
+    .payroll-summary .kpi { padding: 12px; gap: 5px; }
+    .payroll-summary .kpi-value { font-size: clamp(14px, 4vw, 18px); }
+}
+
 .rep-summary .kpi:last-child { background:#143661; color:white; --sky-muted:#c1d6ef; --sky-ink:#fff; }
 @media (max-width:850px) {
     .rep-summary { grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }

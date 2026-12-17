@@ -141,7 +141,7 @@
                         <input type="hidden" name="{{ $key }}" value="{{ $value }}">
                     @endif
                 @endforeach
-                <label for="period" class="sr-only">Working month</label>
+                <label for="period" class="sr-only">{{ request()->routeIs('payroll.*') ? 'Payroll month' : 'Working month' }}</label>
                 <x-icon name="clock" :size="16" />
                 <input id="period" name="period" type="month" value="{{ $period->format('Y-m') }}" class="min-h-8 min-w-0 cursor-pointer border-0 bg-transparent px-0 font-bold text-ink" data-autosubmit>
                 <noscript><button class="btn btn-sm">Go</button></noscript>
@@ -150,7 +150,7 @@
                 <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"/></svg>
                 <span class="max-sm:sr-only" data-theme-label>Dark mode</span>
             </button>
-                @include('partials.quick-actions')
+                @include('partials.quick-actions', ['period' => $working])
             </div>
         </header>
 
@@ -168,7 +168,7 @@
                     @can('months.close')<a href="{{ route('workspace.close', ['period' => $period->format('Y-m')]) }}#month-lock" class="btn btn-sm">Review month</a>@endcan
                 </div>
             @endif
-            @if ($period->lt(today()->startOfMonth()))
+            @if (! request()->routeIs('payroll.*') && $period->lt(today()->startOfMonth()))
                 <div class="month-prompt" role="note">
                     <span>{{ today()->format('F Y') }} has started. Switch to {{ today()->format('F') }}?</span>
                     <a class="btn btn-sm" href="{{ request()->fullUrlWithQuery(['period' => today()->format('Y-m'), 'page' => null, 'range' => null, 'from' => null, 'to' => null]) }}">Switch</a>

@@ -17,6 +17,11 @@ class MedicalRepRepository extends Repository
         return MedicalRep::class;
     }
 
+    public function lock(int $id): MedicalRep
+    {
+        return MedicalRep::query()->lockForUpdate()->findOrFail($id);
+    }
+
     public function withTerritory(bool $activeOnly = false): Collection
     {
         return $this->query()->with('territory:id,name')->when($activeOnly, fn ($q) => $q->where('is_active', true))->orderBy('name')->get();

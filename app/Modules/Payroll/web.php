@@ -10,6 +10,7 @@ Route::middleware('auth')->prefix('payroll')->name('payroll.')->controller(Payro
         Route::get('pack-preview', 'packs')->name('packs');
         Route::get('pack-preview/export', 'exportPacks')->name('packs.export');
     });
+    Route::post('{rep}/payments', 'record')->middleware(['permission:payroll.view', 'permission:payroll.adjust', 'all-distributors'])->name('record');
     Route::put('{rep}', 'adjust')->middleware(['permission:payroll.adjust', 'all-distributors'])->name('adjust');
     Route::get('{rep}/payslip', 'payslip')->name('payslip'); // checked in the controller: payroll.view, or the rep themself
 });

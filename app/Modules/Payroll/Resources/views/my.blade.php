@@ -7,7 +7,7 @@
         <x-kpi label="Invoiced (Ex-FP)" :value="fmt_rs($pay['sales'] ?? 0)" note="lines credited to you" />
         <x-kpi label="Incentive" :value="fmt_rs($pay['incentive'] ?? 0)" note="on those invoices" />
         <x-kpi label="Customer sales (Ex-FP)" :value="fmt_rs($customers->sum('sales'))" :note="$customers->where('units', '>', 0)->count().' customers bought · direct and distributor sales'" />
-        <x-kpi label="Net pay" :value="(float) ($pay['base'] ?? 0) ? fmt_rs($pay['net'] ?? 0) : 'Not set up'" :note="(float) ($pay['base'] ?? 0) ? 'base + incentive' : 'base salary not set yet'" />
+        <x-kpi label="Net pay" :value="(float) ($pay['base'] ?? 0) ? fmt_rs($pay['net'] ?? 0, 2) : 'Not set up'" :note="(float) ($pay['base'] ?? 0) ? 'after deductions' : 'gross salary not set yet'" />
     </div>
 
     <section class="card" aria-labelledby="my-h">

@@ -10,7 +10,9 @@ use App\Modules\Distribution\Models\MedicalRep;
 use App\Modules\Distribution\Repositories\DistributorRepository;
 use App\Modules\Distribution\Repositories\MedicalRepRepository;
 use App\Modules\Distribution\Repositories\ProductAliasRepository;
+use App\Modules\Distribution\Repositories\SalaryRepository;
 use App\Support\Paginate;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -20,10 +22,12 @@ class MasterDataController
 {
     public function __construct(private readonly MedicalRepRepository $reps) {}
 
-    public function reps(Request $request): View
+    public function reps(Request $request, SalaryRepository $salaries): View
     {
         return view('distribution::reps', [
             'reps' => $reps = $this->reps->withTerritory(),
+            'rates' => $salaries->rates(CarbonImmutable::today()),
+            'history' => $request->user()->can('reps.edit') && $request->integer('edit') ? $salaries->history($request->integer('edit')) : collect(),
             'repsPage' => Paginate::collection($reps, 25),
             'territories' => $this->reps->territories(),
             'linked' => $this->reps->customerCounts(),

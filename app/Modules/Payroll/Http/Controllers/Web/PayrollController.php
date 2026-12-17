@@ -4,9 +4,13 @@ namespace App\Modules\Payroll\Http\Controllers\Web;
 
 use App\Modules\Distribution\Models\MedicalRep;
 use App\Modules\Payroll\Actions\AdjustPayroll;
+use App\Modules\Payroll\Actions\RecordPay;
 use App\Modules\Payroll\Http\Requests\AdjustPayrollRequest;
+use App\Modules\Payroll\Http\Requests\RecordPayRequest;
 use App\Modules\Payroll\Repositories\PackPreviewRepository;
+use App\Modules\Payroll\Repositories\PayrollLedger;
 use App\Modules\Payroll\Repositories\PayrollRepository;
+use App\Modules\Sales\Support\MonthLock;
 use App\Support\Http\CsvDownload;
 use App\Support\Paginate;
 use App\Support\Period;
@@ -17,18 +21,23 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class PayrollController
 {
-    public function __construct(private readonly PayrollRepository $payroll) {}
+    public function __construct(private readonly PayrollRepository $payroll, private readonly PayrollLedger $ledger) {}
 
     public function index(Request $request): View
     {
         $period = Period::fromRequest($request);
 
+        $canEdit = $request->user()->can('payroll.adjust') && ! MonthLock::isClosed($period);
+        $editing = $canEdit ? $request->integer('edit') : null;
+
         return view('payroll::index', [
             'period' => $period,
             'rows' => $this->payroll->month($period),
             'months' => $this->payroll->months(),
-            'canEdit' => $request->user()->can('payroll.adjust'),
-            'editing' => $request->integer('edit') ?: null,
+            'canEdit' => $canEdit, 'editing' => $editing,
+            'recoverable' => $editing ? $this->ledger->recoverable($editing, $period) : 0,
+            'paying' => $canEdit ? $request->integer('pay') : null,
+            'advance' => $request->boolean('advance'),
         ] + $this->payroll->coverage($period));
     }
 
@@ -66,9 +75,17 @@ class PayrollController
     public function adjust(AdjustPayrollRequest $request, MedicalRep $rep, AdjustPayroll $adjust): RedirectResponse
     {
         $period = $request->period();
-        $adjust->handle($rep, $period, (float) $request->validated('allowance'), (float) $request->validated('deductions'), $request->validated('note'));
+        $adjust->handle($rep, $period, $request->safe()->except('period'));
 
         return redirect()->route('payroll.index', ['period' => $period->format('Y-m')])->with('status', "{$rep->name}’s {$period->format('F')} pay is updated.");
+    }
+
+    public function record(RecordPayRequest $request, MedicalRep $rep, RecordPay $record): RedirectResponse
+    {
+        $record->handle($rep, $request->validated(), $request->user());
+        $kind = $request->validated('kind') === 'salary' ? 'Salary payment' : 'Advance';
+
+        return redirect()->route('payroll.index', ['period' => $request->validated('period')])->with('status', $kind.' of '.fmt_rs($request->validated('amount'), 2).' recorded for '.$rep->name.'.');
     }
 
     /** Payslip to print or save as PDF. A medical rep can open only their own. */
@@ -79,6 +96,6 @@ class PayrollController
         $period = Period::fromRequest($request);
         $row = $this->payroll->month($period, $rep->id)[0] ?? abort(404);
 
-        return view('payroll::payslip', ['period' => $period, 'row' => $row, 'breakdown' => $this->payroll->breakdown($period, $rep->id)]);
+        return view('payroll::payslip', ['period' => $period, 'row' => $row, 'breakdown' => $this->payroll->breakdown($period, $rep->id), 'staff' => $user->can('payroll.view') && $user->visibleDistributorIds() === null] + $this->ledger->statement($rep->id, $period));
     }
 }
