@@ -70,6 +70,14 @@ class ProfitRepository
         ];
     }
 
+    /** Home uses the report's month groups and the same missing-price safeguards in one query. */
+    public function invoiceMonths(Builder $lines): array
+    {
+        $lines->selectRaw('COUNT(DISTINCT i.id) AS documents');
+
+        return array_column($this->grouped($lines, 'month'), null, 'month_key');
+    }
+
     private function metrics(array $row): array
     {
         $row['review'] = implode(' and ', array_filter([$row['missing_cost'] ? 'Missing cost' : null, $row['missing_rate'] ? 'Missing Ex-FP' : null]));
