@@ -5,6 +5,7 @@ namespace App\Modules\Distribution\Repositories;
 use App\Modules\Distribution\Models\MedicalRep;
 use App\Modules\Distribution\Models\Territory;
 use App\Support\Repositories\Repository;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Collection as BaseCollection;
 use Illuminate\Support\Facades\DB;
@@ -14,6 +15,11 @@ class MedicalRepRepository extends Repository
     protected function model(): string
     {
         return MedicalRep::class;
+    }
+
+    public function lock(int $id): MedicalRep
+    {
+        return MedicalRep::query()->lockForUpdate()->findOrFail($id);
     }
 
     public function withTerritory(bool $activeOnly = false): Collection
@@ -41,6 +47,9 @@ class MedicalRepRepository extends Repository
     /** rep id => number of customers linked, in one grouped query. */
     public function customerCounts(): BaseCollection
     {
-        return DB::table('customer_medical_rep')->groupBy('medical_rep_id')->selectRaw('medical_rep_id, COUNT(*) AS n')->pluck('n', 'medical_rep_id');
+        $pairs = DB::table('customer_medical_rep')->select('customer_id', 'medical_rep_id')
+            ->union(ProductRepRepository::links(CarbonImmutable::today()));
+
+        return DB::query()->fromSub($pairs, 'links')->groupBy('medical_rep_id')->selectRaw('medical_rep_id, COUNT(*) AS n')->pluck('n', 'medical_rep_id');
     }
 }

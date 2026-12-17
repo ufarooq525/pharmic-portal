@@ -6,9 +6,12 @@
 
 import './searchable-select.js';
 import './find.js';
+import './product-reps.js';
+import './retail-price.js';
 import { setupCards } from './phone.js';
 import { focusPicker, priceInvoice, setupInvoice } from './invoice.js';
 import './date-fields.js';
+import { refreshMatching } from './receipt-matching.js';
 import './inline-validation.js';
 
 const THEME_KEY = 'pharmic-theme';
@@ -21,6 +24,18 @@ function applyTheme(theme) {
         if (label) label.textContent = theme === 'dark' ? 'Light mode' : 'Dark mode';
     });
 }
+
+// A handover locks encrypted work without discarding unsent drafts.
+function lockOfflineWork() {
+    try { localStorage.removeItem('lotvia-offline-active'); } catch { /* Storage is disabled. */ }
+}
+try {
+    const activeOffline = localStorage.getItem('lotvia-offline-active');
+    if (activeOffline && activeOffline !== document.querySelector('meta[name="portal-user"]')?.content) lockOfflineWork();
+} catch { /* Storage is disabled. */ }
+document.addEventListener('submit', event => {
+    if (event.target.matches('[data-lock-offline]')) lockOfflineWork();
+}, true);
 
 document.addEventListener('click', (event) => {
     const toggle = event.target.closest('[data-theme-toggle]');
@@ -513,6 +528,7 @@ function openDrawer(section, title) {
     drawerBody.classList.remove('drawer-enter');
     void drawerBody.offsetWidth; // restart the fade-in when content replaces the skeleton
     drawerBody.classList.add('drawer-enter');
+    drawerBody.querySelectorAll('[data-matching]').forEach(box => refreshMatching(box.form));
     drawerBody.querySelectorAll('[data-receipt-mode]').forEach(mode => syncReceipt(mode.closest('form')));
     drawerBody.querySelectorAll('[data-permission-form]').forEach(refreshPermissions);
     drawerBody.querySelector('input:not([type=hidden]), select, textarea')?.focus({ preventScroll: true });
@@ -560,10 +576,11 @@ document.addEventListener('click', event => {
     if (event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
     const action = event.target.closest('[data-start-bill]');
     const editor = document.getElementById('new-invoice');
-    if (action && editor) {
+    // A dummy document cannot switch into a posting form. Follow the normal link instead.
+    const kind = action && editor?.querySelector('input[name="kind"][value="' + action.dataset.startBill + '"]');
+    if (kind && !editor.querySelector('[name=corrects]')) {
         event.preventDefault();
         editor.open = true;
-        const kind = editor.querySelector('input[name="kind"][value="' + action.dataset.startBill + '"]');
         if (!kind.checked) kind.click();
         editor.scrollIntoView({block:'start'});
         const account = editor.querySelector('#inv-account');
@@ -1261,6 +1278,11 @@ function applyInvoiceKind(form) {
     const radio = form?.querySelector('input[data-kind-label]:checked');
     if (!radio) return;
     const transfer = radio.dataset.transfer === '1';
+    const warranty = form.querySelector('[data-warranty]');
+    if (warranty) {
+        warranty.hidden = radio.value !== 'invoice';
+        warranty.querySelector('input').disabled = warranty.hidden;
+    }
     if (radio.dataset.action) form.action = radio.dataset.action;
     form.querySelectorAll('[data-account-only]').forEach((el) => {
         el.hidden = transfer;
@@ -1340,13 +1362,19 @@ document.addEventListener('change', (event) => {
 
 
 document.addEventListener('click', event => {
-    const toggle = event.target.closest('.book-filter-toggle');
+    const toggle = event.target.closest('.book-filter-toggle, .register-filter-toggle');
     if (toggle) toggle.setAttribute('aria-expanded', String(toggle.getAttribute('aria-expanded') !== 'true'));
 });
 
 function syncPaymentMethod(type) {
     const method = type.form.querySelector('[data-payment-method]');
     const claim = type.value !== 'payment';
+    const collector = type.form.elements.collected_by;
+    if (collector) {
+        collector.disabled = claim;
+        collector.parentElement.hidden = claim;
+    }
+    refreshMatching(type.form);
     method.disabled = claim;
     method.parentElement.hidden = claim;
     method.required = !claim;

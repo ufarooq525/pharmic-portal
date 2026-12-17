@@ -12,7 +12,7 @@ class ProductRate extends Model
     {
         return [
             'effective_from' => 'date',
-            'exfp_price' => 'float', 'trade_price' => 'float', 'cost_price' => 'float',
+            'retail_price' => 'float', 'pack_incentive' => 'float', 'exfp_price' => 'float', 'trade_price' => 'float', 'cost_price' => 'float',
             'sales_tax_rate' => 'float', 'withholding_tax_rate' => 'float', 'incentive_rate' => 'float',
         ];
     }

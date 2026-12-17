@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex,nofollow,noarchive">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#11283f">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; connect-src 'self'; script-src 'self'">
+<title>Offline work · Lotvia</title>
+<link rel="stylesheet" href="./work.css">
+<script src="./work.js" type="module"></script>
+</head>
+<body>
+<header><div class="wrap"><a href="../dashboard" class="brand"><span>+</span> Lotvia</a><span class="state" id="network">Checking connection</span><button id="lock" hidden>Lock</button></div></header>
+<main class="wrap">
+<div class="heading"><div><small>FIELD WORK</small><h1>Offline work</h1></div><a href="../dashboard">Back to portal →</a></div>
+<div id="notice" role="status" tabindex="-1" hidden></div>
+<div id="screen" aria-live="polite"><section>Checking this browser…</section></div>
+<noscript>Enable JavaScript to use offline work.</noscript>
+</main>
+<template id="access">
+<section class="access">
+<small id="person"></small><h2>Unlock saved work</h2>
+<form autocomplete="off">
+<label id="name-label">Device name<input name="device" maxlength="60" placeholder="e.g. Peshawar office laptop"></label>
+<label>Offline passphrase<input type="password" name="phrase" autocomplete="off" minlength="12" maxlength="200" required></label>
+<label id="repeat-label">Repeat passphrase<input type="password" name="repeat" autocomplete="off"></label>
+<p id="passhelp"></p><button class="primary">Unlock</button>
+</form></section>
+</template>
+<template id="work">
+<div class="toolbar">
+<div><b id="device"></b><p id="stamp"></p></div>
+<button id="refresh">Refresh data</button>
+</div>
+<section class="welcome">
+<div><small>NEW ENTRY</small><h2>What would you like to record?</h2></div>
+<div class="actions"><button id="invoice" class="primary">+ Invoice draft</button><button id="payment">+ Provisional payment</button></div>
+<p>Saved only on this device until you review and confirm online. No official number, stock change or ledger entry yet.</p>
+</section>
+<section><div class="heading"><h2>Pending <span id="count"></span></h2><small>ON THIS DEVICE</small></div><div id="pending"></div></section>
+<p id="expires"></p>
+</template>
+<template id="edit">
+<section><small id="draft-id"></small><h2></h2>
+<form autocomplete="off">
+<div class="fields">
+<label>Account<input name="customer" list="accounts" placeholder="Type a name, city or account key" required><datalist id="accounts"></datalist></label>
+<label>Date<input type="date" name="day" required></label>
+</div>
+<div id="sale">
+<div class="fields"><label>Medical rep<select name="medical_rep"></select></label>
+<label>Discount on billed TP (%)<input name="discount_percent" type="number" min="0" max="100" step="0.01" inputmode="decimal"></label></div>
+<h3>Products</h3><div id="lines"></div><button type="button" id="add">+ Add product</button>
+<p>Rates, taxes, stock and product rep assignments are checked online.</p></div>
+<div id="receipt">
+<div class="fields"><label>Amount (Rs)<input name="amount" type="number" min="0.01" max="999999999" step="0.01" inputmode="decimal"></label>
+<label>Method<select name="method"></select></label>
+<label>Collected by<select name="collected_by"></select></label>
+<label>Apply payment<select name="allocation"><option value="oldest">Oldest unpaid invoices first</option><option value="account">Keep on account</option></select></label></div>
+<p>Provisional only. This is not a receipt. Check the current ledger before posting.</p>
+</div>
+<div class="fields"><label>Reference (optional)<input name="reference" maxlength="100"></label><label>Note (optional)<input name="note" maxlength="255"></label></div>
+<div class="actions foot"><button class="primary">Save on device</button><button type="button" id="cancel">Cancel</button></div>
+</form></section>
+</template>
+<template id="product">
+<div class="line">
+<label>Product<select name="product" required></select></label>
+<label>Units<input type="number" name="units" min="0" max="1000000" step="any" inputmode="decimal" required></label>
+<label>Bonus<input type="number" name="bonus" min="0" max="1000000" step="any" inputmode="decimal"></label>
+<label>Bonus price<input type="number" name="bonus_price" min="0" max="10000000" step="0.01" inputmode="decimal"></label>
+<button type="button" aria-label="Remove product">×</button>
+</div>
+</template>
+</body></html>

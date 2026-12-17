@@ -35,7 +35,7 @@ export function setupCards(root) {
     const sync = () => {
         const button = result.querySelector('button[value=issue]');
         issue.disabled = !button || button.disabled;
-        issue.textContent = button?.textContent.trim() || 'Issue';
+        issue.textContent = button?.textContent.trim() || (form.elements.kind.value === 'dummy' ? 'Save dummy' : 'Issue');
         form.querySelector('[data-phone-total]').textContent = result.querySelector('.bill-prices > div:last-child dd')?.textContent || '—';
     };
     // Forward the original button click so validation and confirmation stay identical.

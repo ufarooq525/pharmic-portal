@@ -10,6 +10,6 @@ class PayrollAdjustment extends Model
 
     protected function casts(): array
     {
-        return ['period' => 'date', 'allowance' => 'float', 'deductions' => 'float'];
+        return ['period' => 'date', 'frozen_slip' => 'array', 'allowance' => 'float', 'deductions' => 'float'];
     }
 }

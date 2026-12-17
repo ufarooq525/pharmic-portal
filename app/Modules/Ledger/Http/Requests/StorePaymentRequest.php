@@ -16,13 +16,14 @@ class StorePaymentRequest extends FormRequest
 
     public function rules(): array
     {
-        return [
+        return MatchReceiptRequest::matchingRules() + [
             'account' => ['required', 'regex:/^[dc]:\d+$/'],
             'paid_on' => ['required', 'date', 'before_or_equal:today'],
-            'amount' => ['required', 'numeric', 'gt:0', 'max:999999999'],
+            'amount' => ['required', 'numeric', 'decimal:0,2', 'gt:0', 'max:999999999'],
             'type' => ['nullable', Rule::enum(PaymentType::class)],
             // How it was paid: needed for a payment, not for a claim.
             'method' => ['nullable', 'required_unless:type,discount_claim,bonus_claim', Rule::enum(PaymentMethod::class)],
+            'collected_by' => ['exclude_if:type,discount_claim,bonus_claim', 'nullable', 'integer', Rule::exists('users', 'id')->where('is_active', true)],
             'reference' => ['nullable', 'string', 'max:100'],
             'note' => ['nullable', 'string', 'max:255'],
         ];
@@ -43,12 +44,12 @@ class StorePaymentRequest extends FormRequest
         return Account::fromKey($this->input('account'), $this->user()?->visibleDistributorIds());
     }
 
-    /** @return array{paid_on: string, amount: float, type: string, method: ?string, reference: ?string, note: ?string} */
+    /** @return array{paid_on: string, amount: float, type: string, method: ?string, collected_by?: ?int, reference: ?string, note: ?string} */
     public function payment(): array
     {
         $type = $this->validated('type') ?: PaymentType::Payment->value;
 
         return ['type' => $type, 'method' => $type === PaymentType::Payment->value ? $this->validated('method') : null]
-            + $this->safe()->except(['account', 'type', 'method']);
+            + $this->safe()->except(['account', 'type', 'method', 'allocation', 'matches']);
     }
 }

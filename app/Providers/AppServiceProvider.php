@@ -2,11 +2,11 @@
 
 namespace App\Providers;
 
-use App\Modules\Imports\Enums\ImportStatus;
 use App\Models\User;
 use App\Modules\Access\Enums\Permission;
 use App\Modules\Access\Support\Navigation;
 use App\Modules\Distribution\Models\Distributor;
+use App\Modules\Imports\Enums\ImportStatus;
 use App\Modules\Imports\Models\Import;
 use App\Support\Period;
 use Illuminate\Database\Eloquent\Model;
@@ -47,10 +47,11 @@ class AppServiceProvider extends ServiceProvider
         View::composer('components.layouts.app', function ($view) {
             $request = request();
             $period = Period::fromRequest($request);
-            $query = ['period' => $period->format('Y-m')];
+            $working = $request->routeIs('payroll.*') ? Period::remembered($request) : $period;
+            $query = ['period' => $working->format('Y-m')];
             $user = $request->user();
 
-            $confirmed = Import::whereDate('period', $period)->where('status', ImportStatus::Confirmed)->distinct()->count('distributor_id');
+            $confirmed = Import::whereDate('period', $working)->where('status', ImportStatus::Confirmed)->distinct()->count('distributor_id');
             $badges = [
                 'pending' => max(0, Distributor::sendsFiles()->count() - $confirmed) ?: null,
             ];
@@ -61,9 +62,9 @@ class AppServiceProvider extends ServiceProvider
                 $user ? Navigation::for($user) : [],
             );
 
-            $view->with('period', $period)->with('navGroups', array_map(fn ($items) => array_map(fn ($i) => [
+            $view->with('working', $working)->with('period', $period)->with('navGroups', array_map(fn ($items) => array_map(fn ($i) => [
                 'route' => $i[0],
-                'url' => route($i[0], $query),
+                'url' => route($i[0], $i[0] === 'payroll.index' ? [] : $query),
                 'label' => $i[1],
                 'active' => $request->routeIs(...$i[2]),
                 'badge' => $i[3],

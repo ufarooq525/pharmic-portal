@@ -5,10 +5,11 @@ namespace App\Modules\Payroll\Repositories;
 use App\Modules\Billing\Repositories\InvoiceLineRepository;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Query\Builder;
+use Illuminate\Support\Collection;
 
 /**
  * Medical rep incentive, from the company's own invoices (goods leaving its stock). Every invoice,
- * return invoice and credit note of the month counts for the medical rep chosen on it: a return or a
+ * return invoice and credit note of the month counts for the medical rep credited on each line: a return or a
  * cancellation takes its incentive back. Transfers out earn nothing. Distributors' monthly files are
  * statistics only and play no part here.
  *
@@ -30,18 +31,18 @@ class IncentiveRepository
     /**
      * Sales and incentive per medical rep, keyed by rep id.
      *
-     * @return \Illuminate\Support\Collection<int, object{medical_rep_id: int, invoices: int, units: float, sales: float, incentive: float}>
+     * @return Collection<int, object{medical_rep_id: int, invoices: int, units: float, sales: float, incentive: float}>
      */
-    public function byRep(CarbonImmutable $period, array $filters = []): \Illuminate\Support\Collection
+    public function byRep(CarbonImmutable $period, array $filters = []): Collection
     {
-        return $this->lines($period, $filters)->whereNotNull('i.medical_rep_id')
-            ->groupBy('i.medical_rep_id')->selectRaw('i.medical_rep_id, '.self::SUMS)->get()->keyBy('medical_rep_id');
+        return $this->lines($period, $filters)->whereRaw(InvoiceLineRepository::REP.' IS NOT NULL')
+            ->groupByRaw(InvoiceLineRepository::REP)->selectRaw(InvoiceLineRepository::REP.' AS medical_rep_id, '.self::SUMS)->get()->keyBy('medical_rep_id');
     }
 
     /** Invoices of the month with no medical rep chosen: their incentive goes to nobody. */
     public function unassigned(CarbonImmutable $period, array $filters = []): object
     {
-        return $this->lines($period, array_diff_key($filters, ['rep' => true]))->whereNull('i.medical_rep_id')->selectRaw(self::SUMS)->first();
+        return $this->lines($period, array_diff_key($filters, ['rep' => true]))->whereRaw(InvoiceLineRepository::REP.' IS NULL')->selectRaw(self::SUMS)->first();
     }
 
     /** Everything invoiced in the month, with or without a rep. */

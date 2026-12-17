@@ -20,7 +20,7 @@ class CreateProduct extends Action
         $product = $this->transaction(function () use ($data, $period) {
             $product = Product::create(['name' => $data['name'], 'code' => $data['code'], 'is_active' => true]);
             $this->addRate->handle($product, array_intersect_key($data, array_flip([
-                'effective_from', 'exfp_price', 'trade_price', 'cost_price', 'sales_tax_rate', 'withholding_tax_rate', 'incentive_rate', 'bonus_buy', 'bonus_free',
+                'effective_from', 'pack_incentive', 'retail_price', 'exfp_price', 'trade_price', 'cost_price', 'sales_tax_rate', 'withholding_tax_rate', 'incentive_rate', 'bonus_buy', 'bonus_free',
             ])));
             if (filled($data['opening'] ?? null) && (float) $data['opening'] > 0) {
                 $this->correct->handle($product, ['opening' => (float) $data['opening']], $period);

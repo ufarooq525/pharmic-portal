@@ -2,15 +2,22 @@
 @php($noBonus = $noBonus ?? false)
 <tr data-row>
     <td>
-        <label for="l-{{ $i }}-p">Product, line {{ is_int($i) ? $i + 1 : '' }}</label>
+        <label for="l-{{ $i }}-p">Product{{ is_int($i) ? ', line '.($i + 1) : '' }}</label>
         <select id="l-{{ $i }}-p" name="lines[{{ $i }}][product_id]" class="field min-h-10 py-1.5" data-search>
             <option value="">Choose a product…</option>
             @foreach ($products as $p)
                 <option value="{{ $p->id }}" @selected((string) ($line['product_id'] ?? '') === (string) $p->id)>{{ $p->name }}</option>
             @endforeach
         </select>
+        @if ($dummy ?? false)
+            <div class="mt-2 flex items-center gap-2">
+                <span class="text-xs font-bold text-muted">TP (Rs)</span>
+                <input id="l-{{ $i }}-tp" name="lines[{{ $i }}][trade_price]" aria-label="Trade price{{ is_int($i) ? ' for line '.($i + 1) : '' }}" type="number" min="0" max="10000000" step="0.01" inputmode="decimal" value="{{ $line['trade_price'] ?? '' }}" class="field num min-h-10 min-w-0 flex-1 py-1.5 text-right" placeholder="Dated price">
+            </div>
+        @endif
+        <small class="block mt-1 text-muted" data-last-sale>{{ $preview['history'][$line['product_id'] ?? ''] ?? '' }}</small>
         {{-- This line's own problem, under the product (the same words as the summary at the top) --}}
-        @if (is_int($i) && ($lineError = $errors->first("lines.$i.product_id") ?: $errors->first("lines.$i.units") ?: $errors->first("lines.$i.bonus") ?: $errors->first("lines.$i.bonus_price")))
+        @if (is_int($i) && ($lineError = $errors->first("lines.$i.product_id") ?: $errors->first("lines.$i.units") ?: $errors->first("lines.$i.bonus") ?: $errors->first("lines.$i.trade_price") ?: $errors->first("lines.$i.bonus_price")))
             <p class="field-error mt-1.5" id="l-{{ $i }}-error" data-line-error>{{ $lineError }}</p>
         @endif
     </td>

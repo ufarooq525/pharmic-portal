@@ -7,6 +7,7 @@ use App\Modules\Billing\Repositories\InvoiceRepository;
 use App\Modules\Catalog\Models\Product;
 use App\Modules\Distribution\Models\Distributor;
 use App\Modules\Distribution\Models\MedicalRep;
+use App\Modules\Distribution\Repositories\SalaryRepository;
 use App\Modules\Imports\Enums\ImportStatus;
 use App\Modules\Imports\Models\Import;
 use App\Modules\Imports\Models\ImportRow;
@@ -99,7 +100,7 @@ class DashboardRepository
             ->when($this->scope, fn ($q, $ids) => $q->whereIn('sale_lines.distributor_id', $ids))
             ->when($this->filters['distributor'], fn ($q, $id) => $q->where('sale_lines.distributor_id', $id))
             ->when($this->filters['product'], fn ($q, $id) => $q->where('sale_lines.product_id', $id))
-            ->when($this->filters['rep'], fn ($q, $id) => $q->whereHas('customer.medicalReps', fn ($r) => $r->whereKey($id)));
+            ->when($this->filters['rep'], fn ($q, $id) => $q->creditedTo($id));
     }
 
     /** File checks cover the whole working month even when sales are filtered. */
@@ -142,7 +143,7 @@ class DashboardRepository
             COALESCE(SUM(il.units * (il.exfp_price - il.cost_price)), 0) AS gross_profit,
             COALESCE(SUM(il.bonus * il.cost_price), 0) AS bonus_cost,
             COALESCE(SUM(il.sales_tax), 0) AS sales_tax, COALESCE(SUM(il.withholding_tax), 0) AS withholding_tax,
-            COALESCE(SUM(il.incentive), 0) AS incentive')->first();
+            COALESCE(SUM('.InvoiceLineRepository::EARNED.'), 0) AS incentive')->first();
 
         return array_map('floatval', (array) $row)
             + ['customers' => (float) $this->sales()->whereDate('period', $period)->distinct()->count('customer_id')];
@@ -204,25 +205,25 @@ class DashboardRepository
 
         $noRep = (int) $this->incentives->unassigned($period, $this->incentiveFilters())->invoices;
         if ($noRep) {
-            $actions[] = ['what' => 'Invoices without a medical rep', 'detail' => "{$noRep} {$month} ".($noRep === 1 ? 'invoice earns' : 'invoices earn').' no incentive for anyone', 'cta' => 'Invoices', 'tone' => 'warn', 'url' => route('invoices.index', $q)];
+            $actions[] = ['what' => 'Invoice lines without a medical rep', 'detail' => "{$noRep} {$month} ".($noRep === 1 ? 'invoice has' : 'invoices have').' unassigned products', 'cta' => 'Invoices', 'tone' => 'warn', 'url' => route('invoices.index', $q)];
         }
 
         // The distributors' customers that still need an MR: one row, opening the list already filtered.
         $needRep = $this->distributorData($period)['needRep'];
         if ($needRep) {
-            $actions[] = ['what' => "{$needRep} distributor ".str('customer')->plural($needRep).' need a medical rep', 'detail' => 'Customers from the '.$month.' files with no MR yet', 'cta' => 'Assign', 'tone' => 'warn', 'url' => route('customers.index', $q + ['status' => 'needs_rep'])];
+            $actions[] = ['what' => "{$needRep} distributor ".str('customer')->plural($needRep).' need a medical rep', 'detail' => 'Customers from the '.$month.' files with no MR yet', 'cta' => 'Assign', 'tone' => 'warn', 'url' => route('customers.distributor.index', $q + ['status' => 'needs_rep', 'distributor' => 0])];
         }
 
         // Medical reps missing set-up (base salary or phone): payroll and WhatsApp payslips need both (M12).
         if (auth()->user()?->can('reps.view') && $this->scope === null) {
-            $reps = MedicalRep::where('is_active', true)
-                ->where(fn ($w) => $w->whereNull('base_salary')->orWhere('base_salary', '<=', 0)->orWhereNull('phone')->orWhere('phone', ''))
-                ->orderBy('name')->get(['name', 'base_salary', 'phone']);
+            $rates = app(SalaryRepository::class)->rates(CarbonImmutable::today());
+            $reps = MedicalRep::where('is_active', true)->orderBy('name')->get(['id', 'name', 'base_salary', 'phone'])
+                ->filter(fn ($r) => ! (float) $rates->get($r->id, $r->base_salary) || blank($r->phone));
             if ($reps->isNotEmpty()) {
-                $noSalary = $reps->filter(fn ($r) => ! (float) $r->base_salary)->count();
+                $noSalary = $reps->filter(fn ($r) => ! (float) $rates->get($r->id, $r->base_salary))->count();
                 $noPhone = $reps->filter(fn ($r) => blank($r->phone))->count();
                 $actions[] = ['what' => $reps->count().' medical '.str('rep')->plural($reps->count()).' not fully set up',
-                    'detail' => collect([$noSalary ? "{$noSalary} without a base salary" : null, $noPhone ? "{$noPhone} without a phone number" : null])->filter()->join(', ').'. Payroll needs both.',
+                    'detail' => collect([$noSalary ? "{$noSalary} without a gross salary" : null, $noPhone ? "{$noPhone} without a phone number" : null])->filter()->join(', ').'. Payroll needs both.',
                     'cta' => 'Medical reps', 'tone' => 'warn', 'url' => route('reps.index')];
             }
         }
