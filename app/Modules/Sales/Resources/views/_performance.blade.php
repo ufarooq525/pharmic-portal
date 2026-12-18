@@ -9,7 +9,13 @@
     if (!$rep) $sections['Medical reps']=$team;
     $sections['Products']=$products;
     if ($range->preset!=='month') $sections['Months with sales']=$months;
-    if ($rep) $sections[$personal?'My customers':'Customers']=$customers;
+    $followUp = $rep && request()->boolean('follow_up');
+    if ($rep) {
+        $customerRows = $followUp
+            ? $customers->where('current', true)->where('bought', 0)
+            : $customers;
+        $sections[$personal?'My customers':'Customers'] = $customerRows;
+    }
     if ($review->isNotEmpty()) $sections['Unassigned · excluded from rep totals']=$review;
 @endphp
 <section class="card rep-sheet flex flex-col gap-4">
@@ -75,6 +81,9 @@
             @endforeach
         </details>
     @endif
+    @if ($preview && !$personal && !$rep && $range->preset === 'month' && $range->to->isLastOfMonth())
+        <a class="btn btn-sm no-print" href="{{ route('payroll.distributor',['period'=>$period->format('Y-m'),'review'=>1]) }}">Review held distributor sales</a>
+    @endif
     @if ($review->isNotEmpty())
         <a class="text-sm font-bold text-warn" href="#rep-review">{{ fmt_rs($review->sum('net'),2) }} unassigned · Review excluded sales ↓</a>
     @endif
@@ -90,14 +99,23 @@
     @php
         $isTeam=$items===$team;
         $isReview=$items===$review;
-        $isCustomers=$items===$customers;
-        $pageName='group'.$loop->index;
+        $isCustomers=$rep && $items===$customerRows;
+        $pageName=$isCustomers ? 'customers' : 'group'.$loop->index;
         $list=\App\Support\Paginate::collection($items->map(fn($item,$key)=>$item+['key'=>$key]),25,$pageName,'rep-'.$pageName);
     @endphp
     <section class="card rep-breakdown" id="{{ $isReview?'rep-review':'rep-'.$pageName }}">
         <h2 class="card-title mb-3">{{ $heading }} · {{ $items->count() }}</h2>
+        @if ($isCustomers)
+            <nav class="mb-3 flex flex-wrap gap-2 no-print" aria-label="Customer follow-up">
+                <a class="btn btn-sm" @if (!$followUp) aria-current="page" @endif href="{{ route($route, ['rep'=>$personal?null:$rep]+$params) }}#rep-{{ $pageName }}">All customers</a>
+                <a class="btn btn-sm" @if ($followUp) aria-current="page" @endif href="{{ route($route, ['rep'=>$personal?null:$rep,'follow_up'=>1]+$params) }}#rep-{{ $pageName }}">No credited purchases ({{ $totals['without_purchase'] }})</a>
+            </nav>
+            @if ($followUp)
+                <p class="mb-3 text-sm text-muted">Only this list is filtered. These customers are assigned now and have no positive net units credited to this rep in the selected period. Check missing files and unassigned sales before following up.</p>
+            @endif
+        @endif
         @if ($list->isEmpty())
-            <x-empty>{{ $isCustomers?'No customers linked yet.':'No credited sales in this period.' }}</x-empty>
+            <x-empty>{{ $isCustomers?($followUp?'No assigned customers need follow-up.':'No customers linked yet.'):'No credited sales in this period.' }}</x-empty>
         @else
             <div class="profit-list">
                 <div class="profit-grid profit-head" aria-hidden="true">
@@ -113,6 +131,9 @@
                                 @elseif ($isTeam)
                                     <a class="font-bold text-accent underline" href="{{ route($route,['rep'=>$line['key']]+$params) }}">{{ $line['name'] }}</a>
                                     <small>{{ $line['assigned'] }} assigned now</small>
+                                    @if ($line['without_purchase'])
+                                        <a class="block py-2 text-sm font-bold text-accent underline" href="{{ route($route, ['rep'=>$line['key'],'follow_up'=>1]+$params) }}#rep-customers">{{ $line['without_purchase'] }} without credited purchases</a>
+                                    @endif
                                 @else
                                     <b>{{ $line['name'] }}</b>
                                 @endif
