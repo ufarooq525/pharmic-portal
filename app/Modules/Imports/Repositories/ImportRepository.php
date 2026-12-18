@@ -16,9 +16,24 @@ class ImportRepository extends Repository
     }
 
     /** The latest file per distributor for a month, keyed by distributor id. */
-    public function latestPerDistributor(CarbonImmutable $period): Collection
+    public function latestPerDistributor(CarbonImmutable $period, ?array $visibleIds = null): Collection
     {
-        return $this->query()->whereDate('period', $period)->latest('id')->get()->unique('distributor_id')->keyBy('distributor_id');
+        return $this->scopeToDistributors($this->query(), $visibleIds)->whereDate('period', $period)->latest('id')->get()->unique('distributor_id')->keyBy('distributor_id');
+    }
+
+    /** Only the files index spans months. Use report dates, even for a late upload. */
+    public function fileMonths(array $visibleIds): Collection
+    {
+        return $this->query()->toBase()->whereIn('distributor_id', $visibleIds)
+            ->selectRaw('SUBSTR(period, 1, 7) as sales_month, COUNT(DISTINCT distributor_id) as received,
+                COUNT(DISTINCT CASE WHEN status = ? THEN distributor_id END) as confirmed', [ImportStatus::Confirmed->value])
+            ->groupByRaw('SUBSTR(period, 1, 7)')->orderByDesc('sales_month')->get()->keyBy('sales_month');
+    }
+
+    public function recentFiles(array $visibleIds): Collection
+    {
+        return $this->query()->with('distributor:id,name')->whereIn('distributor_id', $visibleIds)
+            ->latest('id')->take(6)->get(['id', 'distributor_id', 'period', 'status', 'created_at']);
     }
 
     public function latestFor(int $distributorId): ?Import

@@ -3,25 +3,33 @@
     $layouts = \App\Modules\Imports\Enums\ReportLayout::options();
     $canUpload = auth()->user()->can('imports.upload');
     $q = ['period' => $period->format('Y-m')];
-    // Default to the first distributor whose file is not confirmed yet.
+    $month = $period->format('F Y');
+    $confirmedFiles = $imports->filter(fn ($file) => $file->isConfirmed());
     $current = $distributors->firstWhere('id', $selected)
-        ?? $distributors->first(fn ($d) => ($imports->get($d->id)?->status) !== $confirmed)
+        ?? $distributors->first(fn ($d) => $confirmedFiles->has($d->id))
+        ?? $distributors->first(fn ($d) => $imports->has($d->id))
         ?? $distributors->first();
     $currentImport = $current ? $imports->get($current->id) : null;
+    $otherMonths = $months->except($q['period']);
+    $suggested = $otherMonths->first(fn ($row) => $row->confirmed > 0) ?? $otherMonths->first();
+    if ($suggested && $confirmedFiles->isEmpty()) {
+        $otherMonths = $otherMonths->sortByDesc(fn ($row) => $row === $suggested);
+    }
 @endphp
 <x-layouts.app title="Distributor files" description="Upload and review distributor customer-wise files for {{ $period->format('F Y') }}.">
-    <x-page-header title="Distributor files" sub="Upload each distributor’s customer-wise PDF. The portal reads it, checks the totals and holds it for review. It feeds Distributor customers and Customer-wise sales only: it never changes stock, the ledger, your reports or incentive." />
+    <x-page-header title="Distributor files" sub="Choose the month covered by the sales report. A PDF uploaded later still belongs to its sales month." />
+    @include('imports::_file-months')
 
     <div class="flex flex-wrap items-start gap-5">
-        <div class="flex w-full flex-col gap-4 xl:max-w-[340px] xl:flex-[1_1_300px]">
+        <div class="flex w-full flex-col gap-4 xl:max-w-[365px] xl:flex-[1_1_320px]">
         <nav aria-label="Distributors" class="flex flex-col gap-1 rounded-[20px] bg-surface p-2.5 shadow-[var(--sky-shadow)] max-xl:max-h-56 max-xl:overflow-y-auto">
             <h2 class="m-0 px-3 py-1 text-sm font-bold">1. Choose a distributor</h2>
             @foreach ($distributors as $d)
                 @php($import = $imports->get($d->id))
-                @php([$label, $tone] = $import ? [$import->status->label(), $import->status->tone()] : ['Not received', 'mute'])
+                @php([$label, $tone] = $import ? [$import->status->label(), $import->status->tone()] : ['Not received · '.$period->format('M'), 'mute'])
                 <a href="{{ route('imports.index', $q + ['distributor' => $d->id]) }}" @if ($current?->id === $d->id) aria-current="page" @endif
-                   class="flex min-h-14 shrink-0 items-center justify-between gap-2.5 rounded-[14px] border-2 px-3 py-2.5 text-ink no-underline {{ $current?->id === $d->id ? 'border-accent bg-soft' : 'border-transparent hover:bg-sunk' }}">
-                    <span class="flex min-w-0 flex-col"><b class="font-bold">{{ $d->name }}</b><span class="text-[13px] text-muted">{{ $d->city }}</span>
+                   class="flex min-h-14 min-w-0 shrink-0 items-center justify-between gap-2.5 rounded-[14px] border-2 px-3 py-2.5 text-ink no-underline {{ $current?->id === $d->id ? 'border-accent bg-soft' : 'border-transparent hover:bg-sunk' }}">
+                    <span class="flex min-w-0 flex-col"><b class="break-words font-bold">{{ $d->name }}</b><span class="text-[13px] text-muted">{{ $d->city }}</span>
                         @if ($import)
                             <span class="text-[12px] text-muted">Uploaded {{ fmt_timestamp($import->created_at) }}</span>
                         @endif
@@ -30,19 +38,6 @@
                 </a>
             @endforeach
         </nav>
-
-        @if ($recent->isNotEmpty())
-            {{-- Last files uploaded, any month --}}
-            <section class="flex flex-col gap-1 rounded-[20px] bg-surface p-2.5 shadow-[var(--sky-shadow)]" aria-labelledby="recent-h">
-                <h2 id="recent-h" class="m-0 px-3 pt-1.5 pb-1 text-[13px] font-extrabold tracking-[0.06em] text-muted uppercase">Recent files</h2>
-                @foreach ($recent as $r)
-                    <a href="{{ route('imports.show', $r) }}" class="flex items-center justify-between gap-2.5 rounded-[12px] px-3 py-2 text-ink no-underline hover:bg-sunk">
-                        <span class="flex min-w-0 flex-col"><b class="truncate text-[13.5px]">{{ $r->distributor->name }}</b><span class="text-[13px] text-muted">{{ $r->period->format('M Y') }} · Uploaded {{ fmt_timestamp($r->created_at) }}</span></span>
-                        <x-chip :tone="$r->status->tone()" class="whitespace-nowrap">{{ $r->status->label() }}</x-chip>
-                    </a>
-                @endforeach
-            </details>
-        @endif
         </div>
 
         <div class="flex min-w-0 flex-[999_1_560px] flex-col gap-4">
@@ -56,7 +51,7 @@
                         <x-chip :tone="$currentImport->status->tone()" class="text-[13px]">{{ $currentImport->status->label() }}</x-chip>
                     </div>
                     <div class="flex flex-wrap gap-2">
-                        <a href="{{ route('imports.show', $currentImport) }}" class="btn btn-primary">{{ $currentImport->status === $confirmed ? 'View customer sales' : '3. Review sales' }}</a>
+                        <a href="{{ route('imports.show', [$currentImport] + $q) }}" class="btn btn-primary">{{ $currentImport->status === $confirmed ? 'View customer sales' : 'Review sales' }}</a>
                         <a href="{{ route('imports.file', $currentImport) }}" class="btn">Open the PDF</a>
                         @if ($currentImport->status === $confirmed && auth()->user()->can('imports.revert'))
                             <form method="post" data-ajax class="action-apart" action="{{ route('imports.reverse', $currentImport) }}" data-confirm="Revert {{ possessive($current->name) }} {{ $period->format('F') }} import and remove the file? Its sales come out of the reports. Invoices, stock and incentive are not affected.">
@@ -129,9 +124,23 @@
                         <span class="text-[13px] text-muted">Up to 10 MB. Nothing changes reports until it is confirmed.</span>
                     </div>
                 </form>
+            @elseif (! $current)
+                <x-empty>No distributors are available for your account.</x-empty>
             @elseif (! $canUpload && ! $currentImport)
                 <x-empty>No file from {{ $current?->name }} for {{ $period->format('F Y') }} yet.</x-empty>
             @endif
         </div>
     </div>
+    @if ($recent->isNotEmpty())
+        {{-- Last files uploaded, any month --}}
+        <section class="grid gap-1 rounded-[20px] bg-surface p-2.5 shadow-[var(--sky-shadow)] sm:grid-cols-2 xl:grid-cols-3" aria-labelledby="recent-h">
+            <h2 id="recent-h" class="col-span-full m-0 px-3 pt-1.5 pb-1 text-[13px] font-extrabold tracking-[0.06em] text-muted uppercase">Recent files · All months</h2>
+            @foreach ($recent as $r)
+                <a href="{{ route('imports.show', [$r, 'period' => $r->period->format('Y-m')]) }}" class="flex min-w-0 items-center justify-between gap-2.5 rounded-[12px] px-3 py-2 text-ink no-underline hover:bg-sunk">
+                    <span class="flex min-w-0 flex-col"><b class="break-words text-[13.5px]">{{ $r->distributor->name }}</b><span class="text-[13px] text-muted">{{ $r->period->format('M Y') }} · Uploaded {{ fmt_timestamp($r->created_at) }}</span></span>
+                    <x-chip :tone="$r->status->tone()" class="whitespace-nowrap">{{ $r->status->label() }}</x-chip>
+                </a>
+            @endforeach
+        </section>
+    @endif
 </x-layouts.app>
