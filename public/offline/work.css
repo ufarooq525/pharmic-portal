@@ -29,6 +29,9 @@ button:hover{box-shadow:0 4px 12px #11283f21}
 button:active{transform:translateY(1px)}
 button.primary{background:var(--button);color:white;border-color:transparent}
 .danger{color:var(--warn)}
+#remaining{display:block;color:var(--accent)}
+#remaining.warn{color:var(--warn);padding:6px 8px;margin-top:6px}
+#refresh:disabled{opacity:.6;cursor:not-allowed}
 #lock{background:transparent;color:white;border-color:#536b80}
 #notice,.warn{margin-top:16px;border-radius:12px;padding:14px}
 #notice:not(.warn){background:var(--tint);color:var(--accent)}
