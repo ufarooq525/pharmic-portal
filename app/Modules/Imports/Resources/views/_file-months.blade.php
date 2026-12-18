@@ -5,7 +5,7 @@
             @if ($imports->isEmpty())
                 <p class="text-sm text-muted">No files are visible for {{ $month }}. Check the report dates before uploading again.</p>
             @else
-                <p class="text-sm text-muted">{{ $confirmedFiles->count() }} confirmed · {{ $imports->count() - $confirmedFiles->count() }} to review · {{ $distributors->count() - $imports->count() }} not received</p>
+                <p class="text-sm text-muted">{{ $confirmedFiles->count() }} confirmed · {{ $imports->reject->isConfirmed()->count() }} to review · {{ $distributors->count() - $imports->count() }} not received</p>
             @endif
         </div>
     </div>

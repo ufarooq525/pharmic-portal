@@ -4,7 +4,6 @@
     $canUpload = auth()->user()->can('imports.upload');
     $q = ['period' => $period->format('Y-m')];
     $month = $period->format('F Y');
-    $confirmedFiles = $imports->filter(fn ($file) => $file->isConfirmed());
     $current = $distributors->firstWhere('id', $selected)
         ?? $distributors->first(fn ($d) => $confirmedFiles->has($d->id))
         ?? $distributors->first(fn ($d) => $imports->has($d->id))
@@ -51,6 +50,10 @@
                         <x-chip :tone="$currentImport->status->tone()" class="text-[13px]">{{ $currentImport->status->label() }}</x-chip>
                     </div>
                     <div class="flex flex-wrap gap-2">
+                        @if (!$currentImport->isConfirmed() && $confirmedFiles->has($current->id))
+                            <p class="w-full text-sm text-muted">This replacement is awaiting review. The previous confirmed file still supplies the sales figures.</p>
+                            <a class="btn" href="{{ route('imports.show', [$confirmedFiles->get($current->id)] + $q) }}">View confirmed sales</a>
+                        @endif
                         <a href="{{ route('imports.show', [$currentImport] + $q) }}" class="btn btn-primary">{{ $currentImport->status === $confirmed ? 'View customer sales' : 'Review sales' }}</a>
                         <a href="{{ route('imports.file', $currentImport) }}" class="btn">Open the PDF</a>
                         @if ($currentImport->status === $confirmed && auth()->user()->can('imports.revert'))

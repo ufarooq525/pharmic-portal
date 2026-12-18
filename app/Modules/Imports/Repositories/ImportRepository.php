@@ -16,9 +16,16 @@ class ImportRepository extends Repository
     }
 
     /** The latest file per distributor for a month, keyed by distributor id. */
-    public function latestPerDistributor(CarbonImmutable $period, ?array $visibleIds = null): Collection
+    public function latestPerDistributor(CarbonImmutable $period): Collection
     {
-        return $this->scopeToDistributors($this->query(), $visibleIds)->whereDate('period', $period)->latest('id')->get()->unique('distributor_id')->keyBy('distributor_id');
+        return $this->query()->whereDate('period', $period)->latest('id')->get()->unique('distributor_id')->keyBy('distributor_id');
+    }
+
+    /** A pending replacement does not supersede the posted file until confirmed. */
+    public function filesForMonth(CarbonImmutable $period, array $visibleIds): Collection
+    {
+        return $this->query()->whereIn('distributor_id', $visibleIds)
+            ->whereDate('period', $period)->latest('id')->get();
     }
 
     /** Only the files index spans months. Use report dates, even for a late upload. */

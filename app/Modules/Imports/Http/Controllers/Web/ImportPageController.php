@@ -63,11 +63,13 @@ class ImportPageController
 
         $visible = $distributors->visible($request->user()->visibleDistributorIds());
         $ids = $visible->pluck('id')->all();
+        $files = $this->imports->filesForMonth($period, $ids);
 
         return view('imports::index', [
             'period' => $period,
             'distributors' => $visible,
-            'imports' => $this->imports->latestPerDistributor($period, $ids),
+            'imports' => $files->unique('distributor_id')->keyBy('distributor_id'),
+            'confirmedFiles' => $files->filter->isConfirmed()->unique('distributor_id')->keyBy('distributor_id'),
             'selected' => $request->integer('distributor') ?: null,
             'months' => $this->imports->fileMonths($ids),
             'recent' => $this->imports->recentFiles($ids),

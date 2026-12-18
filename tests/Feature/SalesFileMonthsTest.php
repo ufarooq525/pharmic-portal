@@ -37,6 +37,24 @@ class SalesFileMonthsTest extends TestCase
             ->assertSee(route('sales.stock', ['distributor' => $file->distributor_id]));
     }
 
+    public function test_pending_replacement_leaves_the_original_sales_accessible(): void
+    {
+        $this->travelTo('2026-12-16');
+        $this->seed();
+        $this->seed(DemoSeeder::class);
+        $this->actingAs(User::firstOrFail());
+        $file = Import::firstOrFail();
+        $replacement = $file->replicate();
+        $replacement->status = ImportStatus::NeedsReview;
+        $replacement->save();
+
+        $this->get('/imports?period=2026-11&distributor='.$file->distributor_id)->assertOk()
+            ->assertSee('3 confirmed · 1 to review')
+            ->assertSee('View confirmed sales')->assertSee('Review sales')
+            ->assertSee(route('imports.show', [$file, 'period' => '2026-11']))
+            ->assertSee(route('imports.show', [$replacement, 'period' => '2026-11']));
+    }
+
     public function test_review_files_and_other_distributors_do_not_count_as_confirmed_sales(): void
     {
         $this->travelTo('2026-12-16');
