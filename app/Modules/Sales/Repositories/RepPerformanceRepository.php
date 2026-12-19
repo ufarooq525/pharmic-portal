@@ -48,15 +48,14 @@ class RepPerformanceRepository
             $assigned = $assigned->where('medical_rep_id', $rep);
         } else {
             $byRep = $credited->groupBy('rep_id');
-            $counts = $assigned->countBy('medical_rep_id');
+            $assignments = $assigned->groupBy('medical_rep_id');
             $team = $roster->map(fn ($name, $id) => [
-                'name' => $name, 'assigned' => $counts->get($id, 0),
+                'name' => $name,
                 'outstanding' => $shares === null ? null : $shares->get($id, 0) / 100,
-            ] + $this->summary($byRep->get($id, collect()), $preview))->sortByDesc('net');
+            ] + $this->repSummary($assignments->get($id, collect()), $byRep->get($id, collect()), $preview))->sortByDesc('net');
         }
 
-        $totals = $this->summary($credited, $preview);
-        $totals['assigned'] = $assigned->pluck('customer_id')->unique()->count();
+        $totals = $this->repSummary($assigned, $credited, $preview);
         $totals['outstanding'] = $shares === null ? null : ($rep === null ? $shares->except([0])->sum() : $shares->get($rep, 0)) / 100;
         $products = $credited->groupBy('product_id')->map(fn ($rows) => ['name' => $rows->first()['product']] + $this->summary($rows, $preview))->sortByDesc('net');
         $months = $credited->groupBy('month')->sortKeysDesc()->map(fn ($rows, $month) => ['name' => CarbonImmutable::parse($month.'-01')->format('M Y')] + $this->summary($rows, $preview));
@@ -69,7 +68,24 @@ class RepPerformanceRepository
         return compact('roster', 'team', 'totals', 'products', 'months', 'sources', 'review', 'coverage', 'customers', 'rep', 'range', 'personal', 'preview');
     }
 
-    private function summary(Collection $lines, bool $preview): array
+    // Past buyers may now be assigned elsewhere. Compare identities, not counts.
+    private function repSummary(Collection $assigned, Collection $lines, bool $preview): array
+    {
+        $ids = $assigned->pluck('customer_id')->unique();
+        $buyers = $this->buyers($lines);
+
+        return [
+            'assigned' => $ids->count(),
+            'without_purchase' => $ids->diff($buyers)->count(),
+        ] + $this->summary($lines, $preview, $buyers);
+    }
+
+    private function buyers(Collection $lines): Collection
+    {
+        return $lines->groupBy('customer_id')->filter(fn ($rows) => $rows->sum('units') > 0)->keys();
+    }
+
+    private function summary(Collection $lines, bool $preview, ?Collection $buyers = null): array
     {
         $gross = round($lines->sum('gross'), 2);
         $discount = round($lines->sum('discount'), 2);
@@ -81,7 +97,7 @@ class RepPerformanceRepository
             'units' => $lines->sum('units'), 'bonus' => $lines->sum('bonus'),
             'gross' => $gross, 'discount' => $discount, 'net' => $net, 'direct' => $directNet, 'reported' => round($net - $directNet, 2),
             'exfp' => round($lines->sum('exfp'), 2), 'eligible' => round($eligible->sum('exfp'), 2),
-            'bought' => $lines->groupBy('customer_id')->filter(fn ($rows) => $rows->sum('units') > 0)->count(),
+            'bought' => ($buyers ?? $this->buyers($lines))->count(),
             'held' => $lines->whereNotNull('reason')->where('units', '!=', 0)->count(),
         ];
         if ($preview) {
@@ -95,11 +111,12 @@ class RepPerformanceRepository
     private function customers(Collection $assigned, Collection $credited, bool $preview): Collection
     {
         $byCustomer = $credited->groupBy('customer_id');
-        $ids = $assigned->pluck('customer_id')->concat($byCustomer->keys())->unique()->values();
+        $current = $assigned->pluck('customer_id')->flip();
+        $ids = $current->keys()->concat($byCustomer->keys())->unique()->values();
 
         return DB::table('customers as c')->join('distributors as d', 'd.id', '=', 'c.distributor_id')
             ->whereIntegerInRaw('c.id', $ids)->orderBy('c.name')->get(['c.id', 'c.name', 'c.area', 'd.name as distributor'])
-            ->map(fn ($c) => (array) $c + $this->summary($byCustomer->get($c->id, collect()), $preview))->sortByDesc('net');
+            ->map(fn ($c) => (array) $c + ['current' => $current->has($c->id)] + $this->summary($byCustomer->get($c->id, collect()), $preview))->sortByDesc('net');
     }
 
     /** A confirmed file is a whole month. List gaps only from go-live and within the selected scope. */

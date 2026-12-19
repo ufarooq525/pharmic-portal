@@ -55,6 +55,9 @@
     <section class="card gap-3">
         <h2 class="card-title">Customer and product details</h2>
         <p class="text-sm text-muted">The rep saved at confirmation gets credit for eligible packs. Bonus packs and held lines earn no preview amount. A later assignment leaves previously confirmed credits unchanged.</p>
+        @if (!empty($filters['review']))
+            <p class="rounded-xl bg-soft p-3 text-sm">Review the sales month, customer and product against the original PDF. Assignment changes apply to future confirmations only. Leave disputed credit on hold for owner review.</p>
+        @endif
         @forelse($details as $row)
             <article class="grid gap-3 border-t border-line py-3 text-sm md:grid-cols-4">
                 <div class="min-w-0 break-words"><b>{{ $row['customer'] }}</b><span class="block text-muted">{{ $row['distributor'] }}</span></div>
@@ -66,6 +69,17 @@
                     @if($row['reason'])<b class="text-warn">Held · {{ $row['reason'] }}</b>
                     @else<b>Preview {{ fmt_rs($row['amount'],2) }}</b>@endif
                 </div>
+                @if ($row['reason'])
+                    <nav class="flex flex-wrap gap-2 no-print md:col-span-4" aria-label="Check {{ $row['customer'] }} · {{ $row['product'] }}">
+                        <a class="btn btn-sm" href="{{ route('imports.index', $month + ['distributor'=>$row['distributor_id']]) }}">Check sales file</a>
+                        @can('customers.view')
+                            <a class="btn btn-sm" href="{{ route('customers.distributor.index', $month + ['distributor'=>$row['distributor_id'],'q'=>$row['customer']]) }}">Find customer</a>
+                            @can('customers.assign')
+                                <a class="btn btn-sm" href="{{ route('customers.products.edit', ['customer'=>$row['customer_id']]+$month) }}">Product assignments</a>
+                            @endcan
+                        @endcan
+                    </nav>
+                @endif
             </article>
         @empty
             <p>No confirmed distributor sales match these filters.</p>
