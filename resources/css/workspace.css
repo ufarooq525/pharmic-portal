@@ -236,6 +236,14 @@
 .bill-customer { display:grid; grid-template-columns:minmax(0,1fr) minmax(176px,30%); gap:14px; }
 .bill-fields [data-bill-breakdown] .table-wrap { overflow-x:auto; }
 .bill-total { position:sticky; top:85px; }
+.bill-fields [data-last-sale]:not(:empty) {
+    padding:6px 9px;
+    border-left:3px solid var(--sky-accent);
+    border-radius:6px;
+    color:var(--sky-accent-text);
+    background:var(--sky-soft);
+    font-weight:600;
+}
 .bill-total small, .bill-recipient small { display:block; font-size:13px; line-height:1.5; color:var(--sky-muted); }
 .bill-recipient, [data-bill-result]:not(:has([data-invoice-review])) { background:var(--sky-sunk); padding:14px; border-radius:12px; font-size:14px; overflow-wrap:anywhere; }
 .bill-recipient small { margin-top:4px; }
