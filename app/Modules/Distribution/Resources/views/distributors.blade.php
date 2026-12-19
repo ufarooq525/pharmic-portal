@@ -41,7 +41,7 @@
                         </div>
                         @if ($lastImport)
                             <div class="flex flex-col items-start gap-1">
-                                <a href="{{ route('imports.show', $lastImport->id) }}" class="chip chip-{{ $lastImport->status->tone() }} text-[13px]">
+                                <a href="{{ route('imports.show', [$lastImport->id, 'period' => $lastImport->period->format('Y-m')]) }}" class="chip chip-{{ $lastImport->status->tone() }} text-[13px]">
                                     Last file: {{ \Carbon\CarbonImmutable::parse($lastImport->period)->format('M Y') }} · {{ $lastImport->status->label() }}
                                 </a>
                                 <span class="text-[13px] text-muted">Uploaded {{ fmt_timestamp($lastImport->created_at) }}</span>
@@ -58,6 +58,9 @@
                         @endcan
                         @can('imports.view')
                             <a class="btn btn-sm" href="{{ route('imports.index', ['distributor' => $current->id]) }}">Customer-wise files</a>
+                            @can('dashboard.view')
+                                <a class="btn btn-sm" href="{{ route('sales.stock', ['distributor' => $current->id]) }}">Distributor stock</a>
+                            @endcan
                         @endcan
                         @can('ledger.view')
                             <a class="btn btn-sm" href="{{ route('ledger.index', ['account' => 'd:'.$current->id]) }}">Statement</a>

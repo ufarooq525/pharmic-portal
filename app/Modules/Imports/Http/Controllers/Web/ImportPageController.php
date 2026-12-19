@@ -61,15 +61,18 @@ class ImportPageController
     {
         $period = Period::fromRequest($request);
 
+        $visible = $distributors->visible($request->user()->visibleDistributorIds());
+        $ids = $visible->pluck('id')->all();
+        $files = $this->imports->filesForMonth($period, $ids);
+
         return view('imports::index', [
             'period' => $period,
-            'distributors' => $distributors->visible($request->user()->visibleDistributorIds()),
-            'imports' => $this->imports->latestPerDistributor($period),
+            'distributors' => $visible,
+            'imports' => $files->unique('distributor_id')->keyBy('distributor_id'),
+            'confirmedFiles' => $files->filter->isConfirmed()->unique('distributor_id')->keyBy('distributor_id'),
             'selected' => $request->integer('distributor') ?: null,
-            // The last files uploaded, any month, so an earlier file is one click away.
-            'recent' => Import::with('distributor:id,name')
-                ->when($request->user()->visibleDistributorIds() !== null, fn ($q) => $q->whereIn('distributor_id', $request->user()->visibleDistributorIds()))
-                ->latest('id')->take(6)->get(['id', 'distributor_id', 'period', 'status', 'created_at']),
+            'months' => $this->imports->fileMonths($ids),
+            'recent' => $this->imports->recentFiles($ids),
         ]);
     }
 
