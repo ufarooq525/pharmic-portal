@@ -167,6 +167,8 @@
                     @endif
                     @if ($canIssue && $canCancel && $inv->kind === InvoiceKind::Invoice && $inv->status === InvoiceStatus::Issued && $inv->issued_on && ! \App\Modules\Sales\Support\MonthLock::isClosed($inv->period))
                         <a href="{{ route('invoices.index', $q + ['correct' => $inv->id]) }}#new-invoice" class="btn btn-sm">Correct invoice</a>
+                    @elseif ($canIssue && $canCancel && $inv->kind === InvoiceKind::Invoice)
+                        <span class="text-sm text-muted">Correction unavailable · {{ $inv->status !== InvoiceStatus::Issued ? 'already reversed' : (! $inv->issued_on ? 'missing original date' : 'month closed') }}</span>
                     @endif
                     @include('billing::_cancel')
                     <a class="workspace-link back-to-list" href="#issued">Back to list</a>

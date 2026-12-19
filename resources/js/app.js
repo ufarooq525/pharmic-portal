@@ -1284,7 +1284,8 @@ function applyInvoiceKind(form) {
     const warranty = form.querySelector('[data-warranty]');
     if (warranty) {
         warranty.hidden = radio.value !== 'invoice';
-        warranty.querySelector('input').disabled = warranty.hidden;
+        const checkbox = warranty.querySelector('input[name="warranty"]');
+        if (checkbox) checkbox.disabled = warranty.hidden;
     }
     if (radio.dataset.action) form.action = radio.dataset.action;
     form.querySelectorAll('[data-account-only]').forEach((el) => {

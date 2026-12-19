@@ -89,11 +89,6 @@
                         <label for="inv-ref" class="label">Reference (optional)</label>
                         <input id="inv-ref" name="reference" maxlength="100" value="{{ old('reference', $correcting?->reference) }}" class="field" placeholder="Order or delivery no.">
                     </div>
-                    <div class="flex min-w-0 flex-1 flex-col gap-1.5" data-account-only @if ($isTransfer) hidden @endif>
-                        <label for="inv-discount" class="label">TP discount (%)</label>
-                        <input id="inv-discount" name="discount_percent" type="number" min="0" max="100" step="0.01" inputmode="decimal" aria-describedby="discount-help" value="{{ old('discount_percent', $duplicate?->discount_percent) }}" placeholder="0" class="field" @disabled($isTransfer)>
-                        <small id="discount-help" class="text-muted">Billed units only. Bonus stays unchanged.</small>
-                    </div>
                 </div>
             </div>
 
@@ -133,8 +128,20 @@
                     </label>
                     <details><summary class="link-btn">Read warranty</summary><p class="whitespace-pre-line text-sm">{{ $terms }}</p></details>
                 </div>
-            @elseif (auth()->user()->can('users.manage') && ! $correcting)
-                <a class="link-btn" href="{{ route('company.edit') }}#warranty-text">Set up invoice warranty</a>
+            @else
+                <div data-warranty @if ($chosenKind !== InvoiceKind::Invoice) hidden @endif>
+                    <label class="flex items-center gap-2 font-semibold">
+                        <input type="checkbox" class="size-4" disabled aria-describedby="warranty-help"> Print warranty
+                    </label>
+                    <p class="mt-1 text-sm text-muted" id="warranty-help">
+                        @can('users.manage')
+                            <a class="link-btn" href="{{ route('company.edit') }}#warranty-text" target="_blank" rel="noopener">Set up invoice warranty</a>
+                            in Company settings before starting your next invoice.
+                        @else
+                            Ask an administrator to add warranty text in Company settings.
+                        @endcan
+                    </p>
+                </div>
             @endif
             @endunless
             <details class="fold" data-bill-breakdown @if (! $preview) hidden @endif>
@@ -144,6 +151,11 @@
         </section>
         <aside class="card bill-total" aria-label="Invoice totals">
             <h2 class="card-title">Bill summary</h2>
+            <div class="flex min-w-0 flex-1 flex-col gap-1.5" data-account-only @if ($isTransfer) hidden @endif>
+                <label for="inv-discount" class="label">TP discount (%)</label>
+                <input id="inv-discount" name="discount_percent" type="number" min="0" max="100" step="0.01" inputmode="decimal" aria-describedby="discount-help" value="{{ old('discount_percent', $duplicate?->discount_percent) }}" placeholder="0" class="field" @disabled($isTransfer)>
+                <small id="discount-help" class="text-muted">Applies to billed units at trade price before tax. Bonus stays unchanged.</small>
+            </div>
             <div data-bill-result aria-live="polite" aria-atomic="true">
                 @if ($preview)
                     @include('billing::_summary', ['preview' => $preview])
