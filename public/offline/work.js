@@ -38,6 +38,7 @@ function action(target, label, callback, cls = '') {
     return button;
 }
 function status(online) {
+    if ($('#refresh')) $('#refresh').disabled = !navigator.onLine;
     $('#network').textContent = online ? 'Online' : 'Offline';
     $('#network').classList.toggle('offline', !online);
 }
@@ -115,6 +116,16 @@ window.addEventListener('online', () => {
     status(true);
     if (vault && !busy && current()) run(async()=>{ await refresh(); if (!editOpen) home(); if ($('#notice').hidden) notice('Reconnected. Review pending drafts before posting.'); });
 });
+function updateRemaining() {
+    const label = $('#remaining');
+    if (!label || !vault || !current()) return;
+    const minutes = Math.max(0, Math.ceil((end() - Date.now()) / 60000));
+    const time = minutes >= 60 ? Math.floor(minutes / 60) + 'h ' + minutes % 60 + 'm' : minutes + 'm';
+    label.textContent = time + ' of offline access remaining';
+    label.classList.toggle('warn', minutes <= 60);
+}
+setInterval(updateRemaining, 30000);
+
 function expiry() {
     clearTimeout(timer);
     timer = setTimeout(()=>lock('Offline time expired. Sign in online to refresh.'), Math.max(0,end()-Date.now()));
@@ -219,7 +230,13 @@ function home(){
     $('#stamp').textContent='Last sync · '+stamp(work().localSync);
     $('#expires').textContent='Offline access until '+stamp(end())+'. Refresh online to extend it. Clearing this browser removes saved drafts.';
     if(session?.owner) add($('#expires'),'a','Manage devices','inline').href='../offline-access/devices';
-    $('#count').textContent=work().drafts.length;
+    updateRemaining();
+    $('#refresh').disabled = !navigator.onLine;
+    const count = work().drafts.length;
+    $('#count').textContent = count;
+    $('#pending-help').hidden = !count;
+    $('#pending-help').textContent = count + (count === 1 ? ' draft needs' : ' drafts need') +
+        ' online review. Reconnecting never posts a draft automatically.';
     $('#refresh').onclick=()=>run(async()=>{await refresh();home();notice('Data refreshed. Nothing was posted.');});
     for(const kind of ['invoice','payment']){
         $('#'+kind).hidden=!current()[kind];

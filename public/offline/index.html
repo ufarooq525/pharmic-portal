@@ -31,7 +31,7 @@
 </template>
 <template id="work">
 <div class="toolbar">
-<div><b id="device"></b><p id="stamp"></p></div>
+<div><b id="device"></b><p id="stamp"></p><strong id="remaining"></strong></div>
 <button id="refresh">Refresh data</button>
 </div>
 <section class="welcome">
@@ -39,7 +39,7 @@
 <div class="actions"><button id="invoice" class="primary">+ Invoice draft</button><button id="payment">+ Provisional payment</button></div>
 <p>Saved only on this device until you review and confirm online. No official number, stock change or ledger entry yet.</p>
 </section>
-<section><div class="heading"><h2>Pending <span id="count"></span></h2><small>ON THIS DEVICE</small></div><div id="pending"></div></section>
+<section><div class="heading"><h2>Pending <span id="count"></span></h2><small>ON THIS DEVICE</small></div><p id="pending-help"></p><div id="pending"></div></section>
 <p id="expires"></p>
 </template>
 <template id="edit">
