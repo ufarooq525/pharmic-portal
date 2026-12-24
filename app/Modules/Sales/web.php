@@ -33,7 +33,6 @@ Route::middleware('auth')->group(function () {
         Route::get('sales/export', [SalesOverviewController::class, 'export'])->name('sales.export');
         // Customer-wise sales now live on Distributor customers (one home for that list); old addresses go there.
         Route::get('customer-wise', fn (Request $r) => redirect()->to('/customers'.($r->getQueryString() ? '?'.$r->getQueryString() : ''), 301))->name('customer-wise.index');
-        Route::get('reports/customers', fn (Request $r) => redirect()->to('/customers'.($r->getQueryString() ? '?'.$r->getQueryString() : ''), 301));
         Route::get('reports/performance', [RepPerformanceController::class, 'show'])->name('reports.performance');
         Route::get('reports/performance/export', [RepPerformanceController::class, 'export'])->name('reports.performance.export');
         Route::get('reports/{type?}', [ReportController::class, 'show'])->whereIn('type', ReportType::values())->name('reports.show');
