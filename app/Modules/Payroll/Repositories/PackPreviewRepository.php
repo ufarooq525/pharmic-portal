@@ -101,7 +101,7 @@ class PackPreviewRepository
             };
 
             return [
-                'month' => substr($r->period, 0, 7), 'customer_id' => $r->customer_id, 'product_id' => $r->product_id,
+                'month' => substr($r->period, 0, 7), 'date' => $r->sale_date ? substr($r->sale_date, 0, 10) : null, 'customer_id' => $r->customer_id, 'product_id' => $r->product_id,
                 'gross' => (float) $r->gross, 'discount' => $r->source === 'Direct' ? (float) $r->discount : DistributorDiscount::amount((float) $r->gross),
                 'source' => $r->source, 'reference' => $r->reference, 'customer' => $r->customer,
                 'distributor_id' => $r->distributor_id ?? null, 'distributor' => $r->distributor, 'product' => $r->product,
