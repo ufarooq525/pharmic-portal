@@ -36,12 +36,12 @@
             </p>
         @endif
         <div class="table-wrap">
-            <table class="data" data-cards="1 5 8 9">
+            <table class="data" data-cards="1 5 9 10">
                 <thead>
                 <tr>
                     <th scope="col">Product</th><th scope="col" class="r">{{ $editRows && $canReceive ? 'Starting stock' : 'Opening' }}</th>
                     <th scope="col" class="r" title="Stock received + return invoices">In</th><th scope="col" class="r" title="Invoiced units + bonus + Transfer out">Out</th>
-                    <th scope="col" class="r">Closing</th><th scope="col" class="r">Value at cost</th><th scope="col" class="r">Lasts</th><th scope="col">Status</th>
+                    <th scope="col" class="r">Closing</th><th scope="col" class="r">Value at cost</th><th scope="col" class="r" title="Closing stock × Ex-FP price">Value at Ex-FP</th><th scope="col" class="r">Lasts</th><th scope="col">Status</th>
                     <th scope="col" class="sticky-end"><span class="sr-only">Actions</span></th>
                 </tr>
                 </thead>
@@ -73,6 +73,7 @@
                         <td class="r" title="Invoiced {{ fmt_num($r['sold']) }} + bonus {{ fmt_num($r['bonus']) }} · transferred out {{ fmt_num($r['transferred']) }}">{{ fmt_num($r['stock_out']) }}</td>
                         <td class="r font-extrabold">{{ fmt_num($r['closing']) }}</td>
                         <td class="r">{{ fmt_num($r['value_cost']) }}</td>
+                        <td class="r">{{ fmt_num($r['value_exfp']) }}</td>
                         <td class="r">{{ $r['cover'] !== null ? fmt_num($r['cover'], 1).' mo' : '–' }}</td>
                         <td><x-chip :tone="$levels[$r['level']][1]">{{ $levels[$r['level']][0] }}</x-chip></td>
                         <td class="sticky-end whitespace-nowrap text-right">
@@ -91,13 +92,13 @@
                 <tfoot>
                 <tr>
                     <td>Total</td><td class="r">{{ fmt_num($sum('opening')) }}</td><td class="r">{{ fmt_num($sum('stock_in')) }}</td><td class="r">{{ fmt_num($sum('stock_out')) }}</td>
-                    <td class="r">{{ fmt_num($sum('closing')) }}</td><td class="r">{{ fmt_num($sum('value_cost')) }}</td><td></td><td></td><td class="sticky-end"></td>
+                    <td class="r">{{ fmt_num($sum('closing')) }}</td><td class="r">{{ fmt_num($sum('value_cost')) }}</td><td class="r">{{ fmt_num($sum('value_exfp')) }}</td><td></td><td></td><td class="sticky-end"></td>
                 </tr>
                 </tfoot>
             </table>
         </div>
         {{ $stockPage->links() }}
-        <p class="text-[13px] text-muted"><b>In</b> = stock received + return invoices. <b>Out</b> = units invoiced with their bonus, plus transfers out (expired or damaged). <b>Closing</b> = opening + in − out. <b>Lasts</b> = how many months the closing stock covers at the last three months’ pace. Prices and tax rates are under Products & prices.</p>
+        <p class="text-[13px] text-muted"><b>In</b> = stock received + return invoices. <b>Out</b> = units invoiced with their bonus, plus transfers out (expired or damaged). <b>Closing</b> = opening + in − out. <b>Value at Ex-FP</b> = closing × the product’s Ex-FP price. <b>Lasts</b> = how many months the closing stock covers at the last three months’ pace. Prices and tax rates are under Products & prices.</p>
     </section>
 
     @if ($canReceive)
