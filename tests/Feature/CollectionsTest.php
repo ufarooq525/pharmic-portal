@@ -86,6 +86,30 @@ class CollectionsTest extends TestCase
         $this->assertDatabaseCount('invoice_allocations', 2);
     }
 
+    public function test_home_traces_each_claim_total_to_the_accounts_it_came_from(): void
+    {
+        $this->issue();
+        $this->pay(300, ['type' => 'discount_claim']);
+        $this->pay(200, ['type' => 'discount_claim']);
+        $this->pay(40, ['type' => 'bonus_claim']);
+        $distributor = Distributor::where('is_direct', false)->orderBy('id')->firstOrFail();
+        $this->pay(1000, ['type' => 'discount_claim', 'account' => 'd:'.$distributor->id]);
+        $this->pay(5000);
+
+        $home = $this->get(route('dashboard', ['period' => '2026-11']))->assertOk();
+        $claims = $home->viewData('business')['claimsByAccount'];
+        $this->assertEquals([['d:'.$distributor->id, 1, 1000], [$this->account, 2, 500]],
+            $claims['discount_claim']->map(fn ($c) => [$c->account, (int) $c->entries, (float) $c->amount])->all());
+        $this->assertEquals(40, (float) $claims['bonus_claim']->sole()->amount);
+        $this->assertArrayNotHasKey('payment', $claims->all());
+        $home->assertSee('Discount claims by account')->assertSee('Phase Five Clinic')->assertSee($distributor->name);
+
+        // Without the ledger permission the totals stay, the accounts do not.
+        $this->actingAs(User::factory()->role('data_entry')->create());
+        $this->get(route('dashboard', ['period' => '2026-11']))->assertOk()->assertDontSee('Discount claims by account')
+            ->assertViewHas('business', fn ($b) => $b['claimsByAccount']->isEmpty());
+    }
+
     public function test_manual_matches_are_atomic_and_limited_to_the_same_account_and_available_money(): void
     {
         $a = $this->issue();
