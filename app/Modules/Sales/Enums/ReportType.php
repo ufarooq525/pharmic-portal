@@ -51,11 +51,11 @@ enum ReportType: string
         };
     }
 
-    /** The tabs, in groups. Customer-wise sales live on Distributor customers, not here. */
+    /** The tabs, in groups. Customer-wise (distributor files) sits beside By medical rep, to verify reps' distributor sales. */
     public static function groups(): array
     {
         return [
-            'Sales' => [self::Summary, self::Profit, self::Sales, self::Accounts, self::Incentive, self::Months, self::Invoices],
+            'Sales' => [self::Summary, self::Profit, self::Sales, self::Accounts, self::Incentive, self::Customers, self::Months, self::Invoices],
             'More' => [self::Bonus, self::Taxes, self::Aging, self::Stock],
         ];
     }
@@ -66,6 +66,7 @@ enum ReportType: string
         return match ($this) {
             self::Aging => Permission::LedgerView,
             self::Stock => Permission::StockView,
+            self::Customers => Permission::ImportsView,
             default => null,
         };
     }
