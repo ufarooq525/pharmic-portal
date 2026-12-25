@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\User;
 use App\Modules\Billing\Models\Invoice;
 use App\Modules\Catalog\Models\Product;
+use App\Modules\Distribution\Actions\SaveDirectCustomer;
 use App\Modules\Distribution\Models\Distributor;
 use App\Modules\Distribution\Models\MedicalRep;
 use App\Modules\Sales\Enums\ReportType;
@@ -104,7 +105,9 @@ class LotviaIntegrationTest extends TestCase
     public function test_home_starts_at_launch_and_matches_summary_after_returns_and_cancellation(): void
     {
         $this->travelTo('2026-10-25 10:00:00');
-        $this->get('/dashboard?period=2026-09')->assertOk()->assertSee('No company invoices')->assertSee('Create invoice');
+        // Home counts direct-customer invoices as sales (shipments to distributors are apart).
+        $this->draft['account'] = 'c:'.SaveDirectCustomer::run(['name' => 'Home store'], null)->id;
+        $this->get('/dashboard?period=2026-09')->assertOk()->assertSee('No sales')->assertSee('Create invoice');
         $this->post('/invoices', $this->draft)->assertSessionHasNoErrors();
         $first = Invoice::firstOrFail();
         $this->post('/invoices', ['kind' => 'return'] + $this->draft)->assertSessionHasNoErrors();
@@ -116,16 +119,17 @@ class LotviaIntegrationTest extends TestCase
         $dashboard = app(DashboardRepository::class);
         $this->assertSame([], $dashboard->invoiceMonths($month->subMonths(2), null));
         $this->assertCount(6, $dashboard->invoiceMonths($month->addMonths(7), null));
-        $home = $this->get('/dashboard?period=2026-10')->assertOk()->assertSee('From your invoices, at trade price')
+        $home = $this->get('/dashboard?period=2026-10')->assertOk()->assertSee('Direct invoices + distributor files, at net trade price')
             ->assertDontSee('Distributor-reported sales')->assertSee(fmt_rs($net, 2));
         $this->assertSame(['2026-09', '2026-10'], array_column($home->viewData('invoiceMonths'), 'month'));
         $this->assertEquals($net, $home->viewData('invoiceMonths')[1]['value']);
         $this->get('/sales?period=2026-10')->assertOk()->assertSee('Distributor customers')
-            ->assertSee('Shipped to distributors')->assertViewHas('headline', fn ($h) => $h['by_distributors'] == 0 && $h['to_distributors'] == $net);
+            ->assertSee('Shipped to distributors')->assertViewHas('headline', fn ($h) => $h['by_distributors'] == 0 && $h['to_direct'] == $net && $h['sales'] == $net);
     }
 
     public function test_credit_notes_follow_the_issue_date_in_home_and_summary(): void
     {
+        $this->draft['account'] = 'c:'.SaveDirectCustomer::run(['name' => 'Home store'], null)->id;
         $this->post('/invoices', $this->draft)->assertSessionHasNoErrors();
         $invoice = Invoice::firstOrFail();
         $this->post('/invoices/'.$invoice->id.'/cancel', ['reason' => 'Incorrect order'])->assertSessionHasNoErrors();

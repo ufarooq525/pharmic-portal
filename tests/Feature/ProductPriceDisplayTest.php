@@ -39,9 +39,9 @@ class ProductPriceDisplayTest extends TestCase
         $this->get('/invoices/'.$invoice->id.'/print')->assertOk()
             ->assertSee('1,190.50')->assertDontSee('Retail')->assertDontSee('1,456.78')
             ->assertDontSee('150.15')->assertDontSee('890.25')->assertDontSee('1,040.35');
-        $this->get('/reports/profit?period=2026-11&group=items')->assertOk()->assertSee('Trade price (DP)')
+        $this->get('/reports/profit?period=2026-11&group=items&channel=distributor')->assertOk()->assertSee('Trade price (DP)')
             ->assertSee('Cost per pack')->assertSee('Ex-FP per pack')->assertSee('1,040.35')->assertDontSee('DP / Ex-FP');
-        $csv = $this->get('/reports/profit/export?period=2026-11&group=items')->assertOk()->streamedContent();
+        $csv = $this->get('/reports/profit/export?period=2026-11&group=items&channel=distributor')->assertOk()->streamedContent();
         $this->assertStringContainsString('Trade price (DP)', $csv);
         $this->assertStringContainsString('Unit Ex-FP', $csv);
         $this->assertStringNotContainsString('DP / Ex-FP', $csv);

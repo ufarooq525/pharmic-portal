@@ -40,27 +40,30 @@ class ProfitBreakdownTest extends TestCase
             'lines' => [['product_id' => $a->id, 'units' => 1]]])->assertSessionHasNoErrors();
 
         $url = '/reports/profit?range=month&period=2026-11';
-        $page = $this->get($url.'&group=rep')->assertOk()->assertSee('Medical reps')->assertSee('No medical rep');
+        // Net TP 120 less cost 80 per pack. Sales are the direct invoice; the shipment to the distributor is apart.
+        $page = $this->get($url.'&group=rep')->assertOk()->assertSee('Medical reps');
         $rows = $page->viewData('rows')->getCollection()->keyBy('rep_id');
-        // Net TP 120 less cost 80 per pack.
         $this->assertEquals(80, $rows[$first->id]['profit']);
         $this->assertEquals(120, $rows[$second->id]['profit']);
-        $this->assertEquals(40, $rows['']['profit']);
-        $this->assertEquals(240, $page->viewData('totals')['profit']);
-        $this->assertEquals(720, $page->viewData('totals')['value_tp']);
+        $this->assertArrayNotHasKey('', $rows->all());
+        $this->assertEquals(200, $page->viewData('totals')['profit']);
+        $this->assertEquals(600, $page->viewData('totals')['value_tp']);
+        $shipped = $this->get($url.'&group=rep&channel=distributor')->assertOk()->assertSee('No medical rep');
+        $this->assertEquals(40, $shipped->viewData('totals')['profit']);
         $this->get($url.'&group=account&channel=distributor&account=d:'.$dist->id)
             ->assertOk()->assertViewHas('totals', fn ($row) => $row['profit'] == 40);
-        $this->get($url.'&group=items&rep=0')->assertOk()->assertDontSee($invoice->number)
+        $this->get($url.'&group=items&rep=0&channel=distributor')->assertOk()->assertDontSee($invoice->number)
             ->assertViewHas('totals', fn ($row) => $row['profit'] == 40);
         $this->get($url."&group=items&channel=direct&account=c:{$clinic->id}&product={$b->id}&rep={$second->id}")
             ->assertOk()->assertSee($invoice->number)->assertViewHas('totals', fn ($row) => $row['profit'] == 120);
         $csv = $this->get('/reports/profit/export?period=2026-11&group=rep')->assertOk()->streamedContent();
-        foreach ([$first->name, $second->name, 'No medical rep'] as $name) {
+        foreach ([$first->name, $second->name, 'Direct customers subtotal', 'Shipped to distributors (not in sales total)'] as $name) {
             $this->assertStringContainsString($name, $csv);
         }
+        $this->assertStringContainsString('No medical rep', $this->get('/reports/profit/export?period=2026-11&group=rep&channel=distributor')->streamedContent());
         $this->post("/invoices/{$invoice->id}/cancel", ['reason' => 'Wrong order'])->assertSessionHasNoErrors();
         $this->get($url.'&group=rep&rep='.$second->id)->assertOk()->assertViewHas('totals', fn ($row) => $row['profit'] == 0);
         $this->actingAs(User::factory()->role('accountant')->create(['distributor_ids' => [$dist->id]]));
-        $this->get($url.'&group=rep')->assertOk()->assertViewHas('rows', fn ($rows) => $rows->total() === 1);
+        $this->get($url.'&group=rep&channel=distributor')->assertOk()->assertViewHas('rows', fn ($rows) => $rows->total() === 1);
     }
 }

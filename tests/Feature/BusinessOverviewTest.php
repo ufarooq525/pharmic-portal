@@ -51,7 +51,9 @@ class BusinessOverviewTest extends TestCase
             $this->assertEquals($profit[$key], $data['sales'][$key]);
         }
         $this->assertEqualsWithDelta($file->value_tp * .9, $data['credited']['reported'], .01);
-        $this->assertEquals($data['channels']['direct']['value_tp'] + $data['channels']['distributor']['value_tp'], $data['sales']['value_tp']);
+        // Sales are direct invoices plus the files less 10%; shipments to distributors are a channel apart.
+        $this->assertEqualsWithDelta($data['channels']['direct']['value_tp'] + $data['channels']['files']['value_tp'], $data['sales']['value_tp'], .001);
+        $this->assertArrayHasKey('distributor', $data['channels']);
         $this->assertEquals($data['channels']['direct']['value_tp'] + $data['credited']['reported'], $data['credited']['net']);
         $this->assertSame(2, $data['credited']['bought']);
     }

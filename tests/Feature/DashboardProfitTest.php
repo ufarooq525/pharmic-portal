@@ -6,6 +6,7 @@ use App\Models\User;
 use App\Modules\Billing\Models\Invoice;
 use App\Modules\Catalog\Models\Product;
 use App\Modules\Distribution\Actions\SaveDirectCustomer;
+use App\Modules\Distribution\Models\Customer;
 use App\Modules\Distribution\Models\Distributor;
 use App\Modules\Sales\Enums\ReportType;
 use App\Modules\Sales\Repositories\ReportRepository;
@@ -22,6 +23,8 @@ class DashboardProfitTest extends TestCase
 
     private Product $product;
 
+    private Customer $store;
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -31,12 +34,14 @@ class DashboardProfitTest extends TestCase
         $this->distributor = Distributor::whereName('Irfan Enterprises')->firstOrFail();
         $this->product = Product::whereCode('GYN')->firstOrFail();
         $this->product->rates()->update(['exfp_price' => 890, 'cost_price' => 150]);
+        // Home counts direct-customer invoices (and distributor files) as sales; shipments to distributors are apart.
+        $this->store = SaveDirectCustomer::run(['name' => 'Main store'], null);
     }
 
     private function issue(string $date, string $kind = 'invoice', ?string $account = null): Invoice
     {
         $this->post('/invoices', [
-            'account' => $account ?? 'd:'.$this->distributor->id, 'action' => 'issue',
+            'account' => $account ?? 'c:'.$this->store->id, 'action' => 'issue',
             'kind' => $kind, 'issued_on' => $date, 'medical_rep' => 'none',
             'lines' => [['product_id' => $this->product->id, 'units' => 2, 'bonus' => 1]],
         ])->assertSessionHasNoErrors();
@@ -48,11 +53,11 @@ class DashboardProfitTest extends TestCase
     {
         $this->issue('2026-10-31');
         $this->issue('2026-11-02', 'return');
-        $direct = SaveDirectCustomer::run(['name' => 'Direct store'], null);
         $this->product->rates()->update(['exfp_price' => 500, 'cost_price' => 200]);
-        $this->issue('2026-11-22', account: 'c:'.$direct->id);
+        $this->issue('2026-11-22');
+        $this->issue('2026-11-23', account: 'd:'.$this->distributor->id);   // a shipment: not in Home's sales
         $home = $this->get('/dashboard?period=2026-11')->assertOk()->assertSee('Monthly gross profit')
-            ->assertSee('View profit report')->assertSee('-Rs 100.00');   // return −(834 − 300) + direct 834 − 400
+            ->assertSee('View profit report')->assertSee('-Rs 100.00');   // return −(834 − 300) + sale 834 − 400
         $months = $home->viewData('invoiceMonths');
         $this->assertNull($months[0]['profit']);
         foreach (array_slice($months, 1) as $point) {
@@ -62,15 +67,16 @@ class DashboardProfitTest extends TestCase
             $home->assertSee(route('reports.show', ['type' => 'profit', 'period' => $point['month'], 'range' => 'month', 'group' => 'product']));
         }
         $this->actingAs(User::factory()->role('accountant')->create(['distributor_ids' => [$this->distributor->id]]));
-        $this->get('/dashboard?period=2026-11')->assertOk()->assertSee('-Rs 534.00')->assertDontSee('-Rs 100.00');
+        // Scoped to one distributor: no direct customers, so no sales; its shipment stays out.
+        $this->get('/dashboard?period=2026-11')->assertOk()->assertDontSee('-Rs 100.00')->assertDontSee('Rs 434.00');
     }
 
     public function test_missing_prices_are_not_displayed_as_zero_and_prior_month_survives_empty_month(): void
     {
         $this->get('/dashboard?period=2026-08')->assertOk()->assertDontSee('Monthly gross profit');
-        $this->get('/dashboard?period=2026-09')->assertOk()->assertSee('No invoices');
+        $this->get('/dashboard?period=2026-09')->assertOk()->assertSee('No sales');
         $this->issue('2026-10-10');
-        $this->get('/dashboard?period=2026-11')->assertOk()->assertSee('Rs 534.00')->assertSee('No invoices');
+        $this->get('/dashboard?period=2026-11')->assertOk()->assertSee('Rs 534.00')->assertSee('No sales');
         $this->issue('2026-11-10')->lines()->update(['cost_price' => 0]);
         $home = $this->get('/dashboard?period=2026-11')->assertOk()->assertSee('Review prices')
             ->assertSee('Review invoice lines')->assertSee('Rs 534.00')

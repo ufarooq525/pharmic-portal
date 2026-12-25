@@ -1,8 +1,8 @@
 @php
     $group=$filters['group'];
     $channel=$filters['channel'];
-    $groups=['product'=>'Products','account'=>'Accounts','rep'=>'Medical reps','month'=>'Months','items'=>'Invoice lines'];
-    $sources=[''=>'All invoices','direct'=>'Direct customers','distributor'=>'Distributors'];
+    $groups=['product'=>'Products','account'=>'Accounts','rep'=>'Medical reps','month'=>'Months','items'=>'Lines'];
+    $sources=[''=>'Sales (direct + files)'] + \App\Modules\Sales\Repositories\ProfitRepository::CHANNELS;
     $show = fn ($value) => is_null($value) ? '—' : fmt_num($value,2);
     $margin = fn ($value) => is_null($value) ? '—' : fmt_pct($value,2);
     $change = fn ($params) => request()->fullUrlWithQuery($params+['range'=>$range->preset,'page'=>null,'print'=>null]);
@@ -21,7 +21,7 @@
         return $change($params);
     };
 @endphp
-<nav class="tabs flex-wrap self-start no-print" aria-label="Invoice channel">
+<nav class="tabs flex-wrap self-start no-print" aria-label="Sales channel">
     @foreach ($sources as $key=>$label)
         @php
             $params=['channel'=>$key ?: null];
@@ -60,7 +60,7 @@
     <div class="profit-channels">
         @foreach ($channels as $key=>$part)
             <div>
-                <b>{{ $sources[$key] }}</b>
+                <b>{{ $sources[$key] }}@if ($key === 'distributor' && ! $channel) <small class="font-normal text-muted">not in sales total</small>@endif</b>
                 <span>Net TP <strong>{{ fmt_rs($part['value_tp'],2) }}</strong></span>
                 <span>Profit <strong>{{ is_null($part['profit']) ? 'Needs review' : fmt_rs($part['profit'],2) }}</strong></span>
                 <span>Margin <strong>{{ $margin($part['margin']) }}</strong></span>
@@ -73,7 +73,7 @@
             <h3 class="mb-0 mt-3 text-sm">{{ $sources[$key] }}</h3>
             @include('sales::_profit-values',['values'=>$part])
         @endforeach
-        <h3 class="mb-0 mt-3 text-sm">Total for selected invoices</h3>
+        <h3 class="mb-0 mt-3 text-sm">{{ $channel ? 'Total' : 'Sales total (direct + files)' }}</h3>
         @include('sales::_profit-values',['values'=>$totals])
     </details>
 @endif
@@ -112,11 +112,11 @@
                     @include('sales::_profit-values',['values'=>$row])
                     @if ($group==='items')
                         <div class="mt-3 flex flex-wrap items-center justify-between gap-2">
-                            <span class="text-muted">Created {{ $row['created'] }} · {{ $row['channel'] }}</span>
-                            @can('invoices.view')<a class="btn btn-sm" target="_blank" rel="noopener" href="{{ route('invoices.print',$row['invoice_id']) }}">Open invoice</a>@endcan
+                            <span class="text-muted">{{ $row['created'] ? 'Created '.$row['created'].' · ' : '' }}{{ $row['channel'] }}</span>
+                            @if ($row['invoice_id'])@can('invoices.view')<a class="btn btn-sm" target="_blank" rel="noopener" href="{{ route('invoices.print',$row['invoice_id']) }}">Open invoice</a>@endcan @endif
                         </div>
                     @else
-                        <a class="btn btn-sm mt-3" href="{{ $drill($row) }}">View invoice lines →</a>
+                        <a class="btn btn-sm mt-3" href="{{ $drill($row) }}">View lines →</a>
                     @endif
                 </div>
             </details>

@@ -55,7 +55,7 @@ class ReportRepository
 
         return match ($type) {
             ReportType::Summary => $this->summary($lines(), $range, $filters),
-            ReportType::Profit => $this->profit->build($lines(), $filters),
+            ReportType::Profit => $this->profit->build($lines(), $filters, $this->files($range, $filters)),
             ReportType::Sales => $this->sales($lines()),
             ReportType::Accounts => $this->accounts($lines()),
             ReportType::Incentive => $this->incentive($range, $filters),
@@ -67,6 +67,24 @@ class ReportRepository
             ReportType::Stock => $this->stock($range, $filters),
             ReportType::Customers => $this->customers($range, $filters),
         };
+    }
+
+    /**
+     * The distributors' confirmed customer-wise file lines for the file months in the dates (a month's
+     * file counts from its 1st). A direct customer has no file lines.
+     */
+    private function files(ReportRange $range, array $filters): QueryBuilder
+    {
+        [$kind, $id] = array_pad(explode(':', (string) ($filters['account'] ?? ''), 2), 2, null);
+
+        return DB::table('sale_lines as sl')->whereNull('sl.invoice_id')->whereNotNull('sl.import_id')
+            ->where('sl.period', '>=', $range->from->startOfMonth()->toDateString())
+            ->where('sl.period', '<', $range->to->addDay()->toDateString())
+            ->when(isset($filters['scope']), fn ($q) => $q->whereIn('sl.distributor_id', $filters['scope']))
+            ->when($kind === 'd', fn ($q) => $q->where('sl.distributor_id', (int) $id))
+            ->when($kind === 'c', fn ($q) => $q->whereRaw('1 = 0'))
+            ->when($filters['product'] ?? null, fn ($q, $product) => $q->where('sl.product_id', $product))
+            ->when($filters['rep'] ?? null, fn ($q, $rep) => $q->whereRaw(ProfitRepository::FILE_REP.' = ?', [$rep]));
     }
 
     /** One line per kind of document (invoices, returns, credit notes); the totals row is the net. */

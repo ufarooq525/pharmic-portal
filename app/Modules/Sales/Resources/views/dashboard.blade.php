@@ -69,14 +69,14 @@
                 <a class="workspace-link" href="{{ route('workspace.sales', $q) }}">Full overview <x-icon name="arrow" :size="15" /></a>
             </div>
             <div class="flex flex-wrap items-center justify-between gap-2 border-t border-line pt-3">
-                <b>Sales, last six months</b><span class="text-xs text-muted">From your invoices, at trade price</span>
+                <b>Sales, last six months</b><span class="text-xs text-muted">Direct invoices + distributor files, at net trade price</span>
             </div>
             @if ($invoiceMonths && last($invoiceMonths)['documents'])
                 @include('sales::_trend', ['trend' => $invoiceMonths])
             @else
                 <div class="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-sunk p-4">
                     @if ($invoiceMonths)
-                        <b>No company invoices in {{ $period->format('F Y') }} yet.</b>
+                        <b>No sales in {{ $period->format('F Y') }} yet.</b>
                         @can('invoices.issue')
                             <a class="btn btn-primary" href="{{ route('invoices.index', $q + ['new' => 1]) }}">Create invoice</a>
                         @endcan
