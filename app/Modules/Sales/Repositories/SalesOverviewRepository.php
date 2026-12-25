@@ -4,6 +4,7 @@ namespace App\Modules\Sales\Repositories;
 
 use App\Modules\Billing\Repositories\InvoiceLineRepository;
 use App\Modules\Distribution\Models\Distributor;
+use App\Modules\Sales\Support\DistributorDiscount;
 use App\Modules\Sales\Support\ReportTable;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
@@ -39,12 +40,15 @@ class SalesOverviewRepository
         $invoiced = $this->invoiceLines->sold($period, filters: $filters)
             ->selectRaw('COALESCE(SUM(CASE WHEN i.customer_id IS NULL THEN il.value END), 0) AS to_distributors,
                 COALESCE(SUM(CASE WHEN i.customer_id IS NOT NULL THEN il.value END), 0) AS to_direct')->first();
-        $files = $this->files($period, $filters)->selectRaw('COALESCE(SUM(sl.value_tp), 0) AS value, COUNT(DISTINCT sl.customer_id) AS customers')->first();
+        $files = $this->files($period, $filters)->selectRaw('COALESCE(SUM(sl.value_tp), 0) AS value, COUNT(DISTINCT sl.customer_id) AS customers, COALESCE('.DistributorDiscount::sumSql('sl').', 0) AS discount')->first();
+        $filesNet = round((float) $files->value - (float) $files->discount, 2);
 
         return [
             'to_distributors' => (float) $invoiced->to_distributors,
             'to_direct' => (float) $invoiced->to_direct,
             'by_distributors' => (float) $files->value,
+            'files_net' => $filesNet,
+            'sales' => round((float) $invoiced->to_direct + $filesNet, 2),
             'customers' => (int) $files->customers,
         ];
     }

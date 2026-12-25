@@ -14,7 +14,7 @@
     $percent = fn ($n) => $n === null ? '—' : fmt_pct($n, 2);
     $claims = $b['discountClaims'] + $b['bonusClaims'];
     $topics = [
-        'sales' => ['trend', 'Company sales', $moneyText($sales['value_tp']), 'Net sales at trade price', 'How much have we sold?'],
+        'sales' => ['trend', 'Company sales', $moneyText($b['salesTotal']['value_tp']), 'Direct invoices + distributor files less '.\App\Modules\Sales\Support\DistributorDiscount::PERCENT.'%', 'How much have we sold?'],
         'profit' => ['profit', 'Gross profit', $moneyText($sales['profit']), $sales['flagged'] ? $sales['flagged'].' lines with missing rates' : 'Margin '.$percent($sales['margin']).' on Ex-FP', 'How much gross profit have we made?'],
         'collections' => ['cash', 'Payments received', $moneyText($b['collected']), 'Claims excluded · '.$moneyText($claims), 'How much money have we collected?'],
         'balances' => ['wallet', 'Outstanding', $moneyText($b['outstanding']), 'To collect from '.fmt_num($b['owing']).' '.str('account')->plural($b['owing']), 'Who still owes us money?'],
