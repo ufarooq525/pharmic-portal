@@ -59,7 +59,7 @@
                     @if ($canAddDirect && ! $correcting)<a class="text-xs font-bold" href="{{ route('customers.direct.index', $q + ['add' => 'direct']) }}#direct-form">New direct customer</a>@endif
                 </div>
                 @unless ($dummy)
-                <div class="flex min-w-0 flex-col gap-1.5" data-account-only @if ($isTransfer) hidden @endif>
+                <div class="flex min-w-0 flex-col gap-1.5" data-account-only data-rep-field @if ($packsFrom = \App\Modules\Payroll\Support\IncentiveBasis::packsFrom()) data-packs-from="{{ $packsFrom->toDateString() }}" @endif @if ($isTransfer) hidden @endif>
                     <label for="inv-rep" class="label">Medical rep</label>
                     <select id="inv-rep" name="medical_rep" required class="field" data-invoice-rep @disabled($isTransfer)>
                         <option value="">Choose a rep…</option>
@@ -71,6 +71,9 @@
                     </select>
                     <span class="text-[13px] text-muted">Product reps take priority on direct sales. Choose No medical rep to leave every line unassigned.</span>
                 </div>
+                @if ($packsFrom)
+                    <p class="m-0 self-end text-[13px] text-muted" data-rep-note hidden>No medical rep on invoices to distributors from {{ $packsFrom->format('F Y') }}. Reps earn on these packs through the distributor’s customer-wise file.</p>
+                @endif
                 @endunless
                 <div class="flex flex-col gap-1.5">
                     <label for="inv-date" class="label">Date</label>
