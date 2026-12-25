@@ -54,6 +54,7 @@ class IssueInvoiceRequest extends FormRequest
             'lines.*.bonus' => ['nullable', 'numeric', 'min:0', 'max:1000000'],
             'lines.*.trade_price' => ['prohibited'],
             'lines.*.bonus_price' => ['nullable', 'numeric', 'decimal:0,2', 'min:0', 'max:10000000'],
+            'lines.*.discount_percent' => ['nullable', 'numeric', 'decimal:0,2', 'between:0,100'],
             'action' => ['nullable', Rule::in(['preview', 'issue'])],
         ];
     }
@@ -77,6 +78,7 @@ class IssueInvoiceRequest extends FormRequest
             'lines.*.bonus_price.decimal' => 'Line :position: enter a bonus price with up to two decimal places.',
             'lines.*.bonus_price.numeric' => 'Line :position: the bonus price must be a number.',
             'lines.*.bonus_price.min' => 'Line :position: the bonus price can’t be below 0.',
+            'lines.*.discount_percent.*' => 'Line :position: enter a discount from 0 to 100 with up to two decimal places.',
         ];
     }
 
@@ -147,6 +149,8 @@ class IssueInvoiceRequest extends FormRequest
             'batch_number' => $l['batch_number'] ?? null, 'expiry_date' => $l['expiry_date'] ?? null,
             'bonus' => isset($l['bonus']) && $l['bonus'] !== '' ? (float) $l['bonus'] : null,
             'bonus_price' => isset($l['bonus_price']) && $l['bonus_price'] !== '' ? (float) $l['bonus_price'] : 0.0,
+            // Blank uses the invoice's TP discount %.
+            'discount_percent' => isset($l['discount_percent']) && $l['discount_percent'] !== '' ? (float) $l['discount_percent'] : null,
         ], array_values($this->validated('lines')));
     }
 
