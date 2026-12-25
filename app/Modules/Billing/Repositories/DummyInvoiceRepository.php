@@ -32,7 +32,7 @@ class DummyInvoiceRepository
         $lines = array_map(fn ($item) => Arr::only($item, [
             'product_id', 'product_name', 'units', 'bonus', 'bonus_price', 'rate', 'retail_price',
             'batch_number', 'expiry_date',
-            'discount_amount', 'value', 'sales_tax_rate', 'sales_tax', 'withholding_tax_rate', 'withholding_tax', 'total',
+            'discount_percent', 'discount_amount', 'value', 'sales_tax_rate', 'sales_tax', 'withholding_tax_rate', 'withholding_tax', 'total',
         ]), $items);
 
         return ['lines' => $lines, 'totals' => $this->invoices->totals($lines), 'discount_percent' => $discount];

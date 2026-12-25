@@ -33,7 +33,7 @@
                     <div class="flex flex-col gap-1.5">
                         <label for="ap-{{ $name }}" class="label">{{ $label }}</label>
                         <input id="ap-{{ $name }}" name="{{ $name }}" type="number" min="0" step="{{ $step }}" @if (str_ends_with($name, '_rate')) max="100" @endif @required($name !== 'pack_incentive') @if ($name === 'pack_incentive') placeholder="Default · Rs {{ $packDefault }}" @endif inputmode="decimal" class="field num" value="{{ old($name, str_ends_with($name, '_rate') ? 0 : '') }}" @error($name) aria-invalid="true" @enderror>
-                        @if ($name === 'exfp_price')<small>Profit per pack <output data-pack-profit>—</output></small>@endif
+                        @if ($name === 'trade_price')<small>Profit per pack <output data-pack-profit>—</output></small>@endif
                         @error($name)<p class="field-error">{{ $message }}</p>@enderror
                     </div>
                 @endforeach
@@ -89,11 +89,11 @@
             @endif
         </div>
         <div class="table-wrap">
-            <table class="data sm:[&_th]:px-1.5 sm:[&_td]:px-1.5" data-cards="1 2 3 4 5 8 11">
+            <table class="data sm:[&_th]:px-1.5 sm:[&_td]:px-1.5" data-cards="1 2 3 4 5 8 12">
                 <thead>
                 <tr>
                     <th scope="col">Product</th><th scope="col" class="r">Trade price (DP)</th><th scope="col" class="r">Cost price</th><th scope="col" class="r">Ex-FP</th><th scope="col" class="r">Profit / pack</th>
-                    <th scope="col" class="r">Sales tax</th><th scope="col" class="r">WHT</th><th scope="col" class="r">Incentive / pack</th><th scope="col" class="r">Bonus scheme</th>
+                    <th scope="col" class="r">Sales tax</th><th scope="col" class="r">WHT</th><th scope="col" class="r">Incentive / pack</th><th scope="col" class="r" title="Boxes a rep sells in a month to earn the target amount">Rep target / month</th><th scope="col" class="r">Bonus scheme</th>
                     <th scope="col">From</th>@if ($canEdit)<th scope="col" class="sticky-end"><span class="sr-only">Change</span></th>@endif
                 </tr>
                 </thead>
@@ -122,6 +122,7 @@
                                     <td class="r font-bold"><output data-pack-profit form="{{ $f }}">{{ $rate?->profitPerPack() === null ? '—' : fmt_num($rate->profitPerPack(), 2) }}</output></td>
                                 @endif
                             @endforeach
+                            <td class="r text-[13px]">@include('catalog::_target', ['rate' => $rate])<small class="block text-muted">Kept on save</small></td>
                             <td class="r whitespace-nowrap">
                                 <label for="{{ $f }}-bonus_buy" class="sr-only">Bonus scheme: buy, for {{ $product->name }}</label>
                                 <input id="{{ $f }}-bonus_buy" name="bonus_buy" form="{{ $f }}" type="number" step="1" min="0" value="{{ $rate?->bonus_buy ?? 0 }}" required class="field num min-h-9 w-14 py-1 text-right text-[13px]">
@@ -141,11 +142,13 @@
                                 <b>{{ fmt_rs($rate->pack_incentive ?? $packDefault, 2) }}</b>
                                 <small class="block text-muted">{{ $rate->pack_incentive === null ? 'Default' : 'Custom' }}</small>
                                 <small class="block text-muted">{{ fmt_pct($rate->incentive_rate, 2) }} of Ex-FP</small>
+                                <small class="block text-muted">Salesman {{ $rate->salesman_per_pack === null ? 'none' : fmt_rs($rate->salesman_per_pack, 2) }}</small>
                             </td>
+                            <td class="r">@include('catalog::_target', ['rate' => $rate])</td>
                             <td class="r">{{ $rate->bonus_buy ? $rate->bonus_buy.' + '.$rate->bonus_free : 'None' }}</td>
                             <td class="whitespace-nowrap">{{ $rate->effective_from->format('j M Y') }}</td>
                         @else
-                            <td colspan="9"><x-chip tone="bad">No rate set for this month</x-chip></td>
+                            <td colspan="10"><x-chip tone="bad">No rate set for this month</x-chip></td>
                         @endif
                         @if ($editRows)
                             <td class="sticky-end whitespace-nowrap text-right">
@@ -179,17 +182,22 @@
                     ['cost_price', 'Cost price', 'number', $rate?->cost_price],
                     ['exfp_price', 'Ex-FP price', 'number', $rate?->exfp_price],
                     ['pack_incentive', 'Incentive per pack (Rs)', 'number', $rate?->pack_incentive],
+                    ['salesman_per_pack', 'Salesman per pack (Rs)', 'number', $rate?->salesman_per_pack],
                     ['sales_tax_rate', 'Sales tax %', 'number', $rate?->sales_tax_rate],
                     ['withholding_tax_rate', 'Withholding tax %', 'number', $rate?->withholding_tax_rate],
                     ['incentive_rate', 'Payroll incentive %', 'number', $rate?->incentive_rate],
+                    ['target_packs', 'Rep target: boxes a month', 'number', $rate?->target_packs],
+                    ['target_amount', 'Rep target amount (Rs)', 'number', $rate?->target_amount],
                     ['bonus_buy', 'Bonus: buy', 'number', $rate?->bonus_buy],
                     ['bonus_free', 'Bonus: free', 'number', $rate?->bonus_free],
                 ] as [$name, $label, $type, $value])
                     <div class="flex flex-col gap-1.5">
                         <label for="{{ $name }}" class="label">{{ $label }}</label>
-                        <input id="{{ $name }}" name="{{ $name }}" type="{{ $type }}" @if ($type === 'number') step="0.01" min="0" @endif value="{{ old($name, $value) }}" @required($name !== 'pack_incentive') class="field">
+                        <input id="{{ $name }}" name="{{ $name }}" type="{{ $type }}" @if ($type === 'number') step="{{ $name === 'target_packs' ? 1 : 0.01 }}" min="0" @endif value="{{ old($name, $value) }}" @required(! in_array($name, ['pack_incentive', 'salesman_per_pack', 'target_packs', 'target_amount'], true)) class="field">
                         @if ($name === 'pack_incentive')<small>Blank uses the default. Zero means no incentive.</small>@endif
-                        @if ($name === 'exfp_price')<small>Profit per pack <output data-pack-profit>{{ $rate?->profitPerPack() === null ? '—' : fmt_rs($rate->profitPerPack(), 2) }}</output></small>@endif
+                        @if ($name === 'salesman_per_pack')<small>Blank means salesmen earn nothing on it.</small>@endif
+                        @if ($name === 'target_packs')<small>A rep who sells this many boxes in a month earns the amount once. Leave both blank for no target.</small>@endif
+                        @if ($name === 'trade_price')<small>Profit per pack <output data-pack-profit>{{ $rate?->profitPerPack() === null ? '—' : fmt_rs($rate->profitPerPack(), 2) }}</output></small>@endif
                     </div>
                 @endforeach
                 <div class="flex items-end gap-2 sm:col-span-2">

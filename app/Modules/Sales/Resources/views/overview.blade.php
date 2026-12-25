@@ -13,9 +13,10 @@
     </x-page-header>
 
     <div class="grid grid-cols-[repeat(auto-fit,minmax(190px,1fr))] gap-3.5">
-        <x-kpi label="Company invoices · Distributors" :value="fmt_rs($headline['to_distributors'])" note="our invoices" />
-        <x-kpi label="Company invoices · Direct customers" :value="fmt_rs($headline['to_direct'])" note="our invoices" />
-        <x-kpi label="Distributor-reported sales" :value="fmt_rs($headline['by_distributors'])" note="their customer-wise files" />
+        <x-kpi label="Sales total" :value="fmt_rs($headline['sales'])" note="direct + distributor customers" />
+        <x-kpi label="Direct customers" :value="fmt_rs($headline['to_direct'])" note="our invoices" />
+        <x-kpi label="Distributor customers" :value="fmt_rs($headline['files_net'])" :note="'their files, '.fmt_rs($headline['by_distributors']).' less '.\App\Modules\Sales\Support\DistributorDiscount::PERCENT.'%'" />
+        <x-kpi label="Shipped to distributors" :value="fmt_rs($headline['to_distributors'])" note="our invoices, not in sales" />
     </div>
 
     <nav class="tabs" aria-label="Sales overview">

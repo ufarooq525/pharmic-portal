@@ -1293,12 +1293,29 @@ function applyInvoiceKind(form) {
         el.querySelectorAll('input, select').forEach((f) => { f.disabled = transfer; transfer ? f.tomselect?.disable() : f.tomselect?.enable(); });
     });
     form.querySelectorAll('[data-transfer-only]').forEach((el) => { el.hidden = !transfer; });
+    applyDistributorRep(form, transfer);
     form.querySelectorAll('[data-transfer-required]').forEach((f) => {
         f.required = transfer;
         f.placeholder = transfer ? (f.dataset.transferPlaceholder || '') : '';
     });
     form.querySelectorAll('[data-confirm-transfer]').forEach((b) => { b.dataset.confirm = transfer ? b.dataset.confirmTransfer : b.dataset.confirmAccount; });
 }
+// From the per-pack start month, an invoice to a distributor names no medical rep: its packs earn through the customer-wise files.
+function applyDistributorRep(form, transfer) {
+    const field = form?.querySelector('[data-rep-field]');
+    if (!field) return;
+    const from = field.dataset.packsFrom;
+    const account = form.querySelector('[name="account"]')?.value || '';
+    const date = form.querySelector('[name="issued_on"]')?.value || '';
+    const none = !transfer && !!from && account.startsWith('d:') && date >= from;
+    field.hidden = transfer || none;
+    field.querySelectorAll('select').forEach((f) => { f.disabled = transfer || none; });
+    form.querySelectorAll('[data-rep-note]').forEach((el) => { el.hidden = !none; });
+}
+document.addEventListener('change', (event) => {
+    if (!['account', 'issued_on'].includes(event.target?.name) || !event.target.form) return;
+    applyDistributorRep(event.target.form, event.target.form.querySelector('input[data-kind-label]:checked')?.dataset.transfer === '1');
+});
 // Invoice form: picking a direct customer fills in their own medical rep (it can still be changed).
 document.addEventListener('change', (event) => {
     const account = event.target;

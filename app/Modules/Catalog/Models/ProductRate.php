@@ -12,15 +12,23 @@ class ProductRate extends Model
     {
         return [
             'effective_from' => 'date',
-            'retail_price' => 'float', 'pack_incentive' => 'float', 'exfp_price' => 'float', 'trade_price' => 'float', 'cost_price' => 'float',
+            'retail_price' => 'float', 'pack_incentive' => 'float', 'salesman_per_pack' => 'float', 'exfp_price' => 'float', 'trade_price' => 'float', 'cost_price' => 'float',
             'sales_tax_rate' => 'float', 'withholding_tax_rate' => 'float', 'incentive_rate' => 'float',
+            'target_packs' => 'integer', 'target_amount' => 'float',
         ];
     }
 
+    /** A monthly target is set only when both the boxes and the amount are filled in. */
+    public function hasTarget(): bool
+    {
+        return $this->target_packs > 0 && $this->target_amount > 0;
+    }
+
+    /** Gross profit per pack: trade price (DP) less cost, the same rule as the profit reports. */
     public function profitPerPack(): ?float
     {
-        return $this->exfp_price > 0 && $this->cost_price > 0
-            ? round($this->exfp_price - $this->cost_price, 2)
+        return $this->trade_price > 0 && $this->cost_price > 0
+            ? round($this->trade_price - $this->cost_price, 2)
             : null;
     }
 

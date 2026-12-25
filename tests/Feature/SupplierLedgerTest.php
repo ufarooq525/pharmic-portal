@@ -5,9 +5,12 @@ namespace Tests\Feature;
 use App\Models\User;
 use App\Modules\Access\Models\Role;
 use App\Modules\Catalog\Models\Product;
+use App\Modules\Distribution\Models\Distributor;
 use App\Modules\Ledger\Models\SupplierAccount;
+use App\Modules\Ledger\Repositories\LedgerRepository;
 use App\Modules\Sales\Models\StockReceipt;
 use App\Modules\Sales\Support\MonthLock;
+use Carbon\CarbonImmutable;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -46,6 +49,31 @@ class SupplierLedgerTest extends TestCase
         $this->assertDatabaseCount('payments', 0);
         $this->post('/inventory/receipts/'.StockReceipt::firstOrFail()->id.'/revert')->assertSessionHasNoErrors();
         $this->get($url.'?period=2026-09')->assertViewHas('closing', '(437,350.00)');
+    }
+
+    public function test_all_suppliers_total_matches_each_statement_and_shows_what_the_market_owes(): void
+    {
+        Distributor::where('is_direct', false)->orderBy('id')->firstOrFail()->update(['opening_balance' => 2500]);
+        $owed = SupplierAccount::create(['name' => 'Owed factory', 'opening_on' => '2026-09-01', 'opening_balance' => 1000]);
+        $ahead = SupplierAccount::create(['name' => 'Advance factory', 'opening_on' => '2026-09-01', 'opening_balance' => -500000]);
+        $this->post('/inventory/receipts', $this->receipt(105.10) + ['supplier_account_id' => $owed->id])->assertSessionHasNoErrors();
+        $this->post('/ledger/suppliers/'.$owed->id.'/payments', ['paid_on' => '2026-10-10', 'amount' => '0.30'])->assertSessionHasNoErrors();
+        // A payment after the end date is left out of both the statement and the total.
+        $this->post('/ledger/suppliers/'.$ahead->id.'/payments', ['paid_on' => '2026-12-01', 'amount' => '50'])->assertSessionHasNoErrors();
+
+        $page = $this->get('/ledger/suppliers/'.$owed->id.'?period=2026-10')->assertOk();
+        $statement = $this->get('/ledger/suppliers/'.$ahead->id.'?period=2026-10')->viewData('closing');
+        // 3077 × 105.10 = 323,392.70, plus the 1,000 opening, less 0.30 paid.
+        $this->assertSame('324,392.40', $page->viewData('closing'));
+        $this->assertSame('(500,000.00)', $statement);
+        $page->assertViewHas('overall', fn ($o) => $o['owed'] === '324,392.40' && $o['advance'] === '500,000.00')
+            ->assertSee('We owe suppliers')->assertSee('(175,607.60)');
+
+        $market = collect(app(LedgerRepository::class)
+            ->month(CarbonImmutable::parse('2026-10-01'), null, CarbonImmutable::parse('2026-10-31')))
+            ->where('balance', '>', 0)->sum('balance');
+        $this->assertGreaterThanOrEqual(2500, $market);
+        $page->assertViewHas('overall', fn ($o) => $o['market'] === number_format($market, 2));
     }
 
     public function test_no_duplicate_stock_or_automatic_historical_link_and_month_protection(): void

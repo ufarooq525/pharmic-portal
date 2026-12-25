@@ -60,7 +60,7 @@
                     @if ($canAddDirect && ! $correcting)<a class="text-xs font-bold" href="{{ route('customers.direct.index', $q + ['add' => 'direct']) }}#direct-form">New direct customer</a>@endif
                 </div>
                 @unless ($dummy)
-                <div class="flex min-w-0 flex-col gap-1.5" data-account-only @if ($isTransfer) hidden @endif>
+                <div class="flex min-w-0 flex-col gap-1.5" data-account-only data-rep-field @if ($packsFrom = \App\Modules\Payroll\Support\IncentiveBasis::packsFrom()) data-packs-from="{{ $packsFrom->toDateString() }}" @endif @if ($isTransfer) hidden @endif>
                     <label for="inv-rep" class="label">Medical rep</label>
                     <select id="inv-rep" name="medical_rep" required class="field" data-invoice-rep @disabled($isTransfer)>
                         <option value="">Choose a rep…</option>
@@ -72,6 +72,9 @@
                     </select>
                     <span class="text-[13px] text-muted">Product reps take priority on direct sales. Choose No medical rep to leave every line unassigned.</span>
                 </div>
+                @if ($packsFrom)
+                    <p class="m-0 self-end text-[13px] text-muted" data-rep-note hidden>No medical rep on invoices to distributors from {{ $packsFrom->format('F Y') }}. Reps earn on these packs through the distributor’s customer-wise file.</p>
+                @endif
                 @endunless
                 <div class="flex flex-col gap-1.5">
                     <label for="inv-date" class="label">Date</label>
@@ -98,7 +101,7 @@
                 @if ($dummy)<p class="text-sm text-muted">Leave TP blank to use the dated trade price. An entered price applies only to this document.</p>@endif
                 <div class="table-wrap">
                     <table class="data invoice-items" aria-label="Products">
-                        <thead><tr><th scope="col">Product</th><th scope="col" class="r">Units</th><th scope="col" class="r" data-account-only @if ($isTransfer) hidden @endif>Bonus</th><th scope="col" class="r" data-account-only @if ($isTransfer) hidden @endif title="Price per bonus unit; leave blank to give it free">Bonus price</th><th scope="col"><span class="sr-only">Remove</span></th></tr></thead>
+                        <thead><tr><th scope="col">Product</th><th scope="col" class="r">Units</th><th scope="col" class="r" data-account-only @if ($isTransfer) hidden @endif>Bonus</th><th scope="col" class="r" data-account-only @if ($isTransfer) hidden @endif title="Price per bonus unit; leave blank to give it free">Bonus price</th><th scope="col" class="r" data-account-only @if ($isTransfer) hidden @endif title="TP discount on this line; leave blank to use the % for all lines">Discount %</th><th scope="col"><span class="sr-only">Remove</span></th></tr></thead>
                         <tbody id="invoice-lines">
                             @foreach ($oldLines as $i => $line)
                                 @include('billing::_line-input', ['i' => $i, 'line' => $line, 'noBonus' => $isTransfer])
@@ -161,9 +164,9 @@
         <aside class="card bill-total" aria-label="Invoice totals">
             <h2 class="card-title">Bill summary</h2>
             <div class="flex min-w-0 flex-1 flex-col gap-1.5" data-account-only @if ($isTransfer) hidden @endif>
-                <label for="inv-discount" class="label">TP discount (%)</label>
+                <label for="inv-discount" class="label">TP discount, all lines (%)</label>
                 <input id="inv-discount" name="discount_percent" type="number" min="0" max="100" step="0.01" inputmode="decimal" aria-describedby="discount-help" value="{{ old('discount_percent', $duplicate?->discount_percent) }}" placeholder="0" class="field" @disabled($isTransfer)>
-                <small id="discount-help" class="text-muted">Applies to billed units at trade price before tax. Bonus stays unchanged.</small>
+                <small id="discount-help" class="text-muted">Applies to billed units at trade price before tax, on every line without its own %. Bonus stays unchanged.</small>
             </div>
             <div data-bill-result aria-live="polite" aria-atomic="true">
                 @if ($preview)
