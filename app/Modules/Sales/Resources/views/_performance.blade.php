@@ -95,6 +95,47 @@
         @if ($totals['outstanding']!==null) Direct outstanding includes earlier unpaid invoice shares through {{ $range->to->format('d-m-Y') }}. @endif
     </div>
 </section>
+@if ($targets)
+    <section class="card flex flex-col gap-3" id="rep-targets" aria-labelledby="rep-targets-h">
+        <h2 id="rep-targets-h" class="card-title">Monthly targets · {{ $name }}</h2>
+        @if ($targets['rows']->isEmpty())
+            <x-empty>No product has a rep target in these dates. Set one under Products &amp; prices.</x-empty>
+        @else
+            <div class="table-wrap">
+                <table class="data" data-cards="1 4 last">
+                    <thead><tr>
+                        <th scope="col">Product</th><th scope="col" class="r">Target / month</th><th scope="col" class="r">Boxes counted</th>
+                        <th scope="col" class="r">{{ $targets['months'] > 1 ? 'Months reached' : 'Reached' }}</th><th scope="col" class="r">Target bonus (Rs)</th>
+                    </tr></thead>
+                    <tbody>
+                    @foreach ($targets['rows'] as $t)
+                        <tr>
+                            <td class="font-bold">{{ $t['name'] }}</td>
+                            <td class="r">{{ fmt_num($t['target_packs']) }} boxes · {{ fmt_rs($t['target_amount'],2) }}</td>
+                            <td class="r">{{ fmt_num($t['packs'], (int) $t['packs'] == $t['packs'] ? 0 : 2) }}</td>
+                            <td class="r">
+                                @if ($targets['months'] > 1)
+                                    {{ $t['reached'] }} of {{ $t['months'] }}
+                                @else
+                                    <x-chip :tone="$t['reached'] ? 'ok' : 'warn'">{{ $t['reached'] ? 'Reached' : fmt_num(max(0, $t['target_packs'] - $t['packs'])).' to go' }}</x-chip>
+                                @endif
+                            </td>
+                            <td class="r font-bold">{{ fmt_num($t['earned'],2) }}</td>
+                        </tr>
+                    @endforeach
+                    </tbody>
+                    <tfoot><tr><td>Target bonus total</td><td></td><td class="r">{{ fmt_num($targets['rows']->sum('packs')) }}</td><td></td><td class="r">{{ fmt_num($targets['earned'],2) }}</td></tr></tfoot>
+                </table>
+            </div>
+        @endif
+        <p class="m-0 text-[13px] text-muted">
+            Each month, a product’s target is met when the boxes counted reach it, and its amount is earned once for that month.
+            Boxes counted are the same as for the pack incentive: direct and distributor customer sales credited to this rep, less returns, without bonus boxes or held lines.
+            @if ($targets['in_progress']) The month is not over, so these can still change. @endif
+            Targets do not change payroll yet.
+        </p>
+    </section>
+@endif
 @foreach ($sections as $heading=>$items)
     @php
         $isTeam=$items===$team;

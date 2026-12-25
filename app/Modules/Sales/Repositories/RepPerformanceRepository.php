@@ -7,6 +7,7 @@ use App\Modules\Distribution\Repositories\ProductRepRepository;
 use App\Modules\Imports\Enums\ImportStatus;
 use App\Modules\Ledger\Repositories\DirectStatement;
 use App\Modules\Payroll\Repositories\PackPreviewRepository;
+use App\Modules\Payroll\Repositories\RepTargets;
 use App\Modules\Sales\Support\ReportRange;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
@@ -15,7 +16,7 @@ use Illuminate\Support\Facades\DB;
 /** Sales to end customers. Distributor shipments and payroll are independent of this report. */
 class RepPerformanceRepository
 {
-    public function __construct(private readonly PackPreviewRepository $packs, private readonly DirectStatement $statement) {}
+    public function __construct(private readonly PackPreviewRepository $packs, private readonly DirectStatement $statement, private readonly RepTargets $targets) {}
 
     public function report(ReportRange $range, ?array $scope, ?int $rep, bool $personal, bool $ledger, bool $preview, bool $wholeFiles = false): array
     {
@@ -64,8 +65,10 @@ class RepPerformanceRepository
             ->map(fn ($rows, $label) => ['name' => $label] + $this->summary($rows, false)) : collect();
         $coverage = $personal ? collect() : $this->coverage($range, $scope, $wholeFiles);
         $customers = $rep ? $this->customers($assigned, $credited, $preview) : collect();
+        // Monthly product targets are a pay figure: shown with the pack preview, for one rep.
+        $targets = $rep && $preview ? $this->targets->for($credited, $range->from, $range->to) : null;
 
-        return compact('roster', 'team', 'totals', 'products', 'months', 'sources', 'review', 'coverage', 'customers', 'rep', 'range', 'personal', 'preview');
+        return compact('roster', 'team', 'totals', 'products', 'months', 'sources', 'review', 'coverage', 'customers', 'rep', 'range', 'personal', 'preview', 'targets');
     }
 
     // Past buyers may now be assigned elsewhere. Compare identities, not counts.
