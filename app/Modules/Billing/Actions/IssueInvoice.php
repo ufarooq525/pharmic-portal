@@ -25,7 +25,7 @@ use DomainException;
  * direct customer, on a date, from the lines typed in:
  *  - the lines are priced at that date's rates and frozen with a number (INV-/RET-yymm-0001);
  *  - stock goes out (sold + bonus units) or, for a return, comes back in, on that date, from each line's batch
- *    (an invoice line with no batch takes the product's earliest-expiry batch in stock);
+ *    (an invoice line with no batch takes the earliest expiry, and one bigger than its batch is split across batches);
  *  - the account's ledger is charged (a return invoice credits it);
  *  - it counts for the medical rep chosen on it (a direct customer's own rep when none is given):
  *    the rep's incentive is the lines' Ex-FP value × each product's incentive %;
@@ -60,7 +60,7 @@ class IssueInvoice extends Action
 
         $priced = $this->invoices->price($lines, $date, $kind, $details['discount_percent'] ?? 0);
         if ($kind === InvoiceKind::Invoice) {
-            $priced = $this->batches->fillEarliest($priced);
+            $priced = $this->batches->allocate($priced);
         }
         [$repId, $priced] = $this->assignments->invoice($account, $date, $priced, $details);
         $period = $date->startOfMonth();

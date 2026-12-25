@@ -3,11 +3,15 @@
 namespace Tests\Feature;
 
 use App\Models\User;
+use App\Modules\Billing\Enums\InvoiceKind;
+use App\Modules\Billing\Models\Invoice;
 use App\Modules\Billing\Models\InvoiceLine;
+use App\Modules\Billing\Repositories\InvoiceRepository;
 use App\Modules\Catalog\Models\Product;
 use App\Modules\Distribution\Models\Distributor;
 use App\Modules\Sales\Models\StockMovement;
 use App\Modules\Sales\Support\MonthLock;
+use Carbon\CarbonImmutable;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -97,6 +101,32 @@ class StockBatchTest extends TestCase
 
         $this->post('/inventory/receipts', ['received_on' => '2026-11-02', 'lines' => [['product_id' => $this->gyn->id, 'units' => 5, 'expiry_date' => '2027-03-31']]])
             ->assertSessionHasErrors('lines.0.batch_number');
+    }
+
+    public function test_a_line_bigger_than_its_batch_is_split_across_batches_without_changing_the_total(): void
+    {
+        $this->receive([
+            ['product_id' => $this->gyn->id, 'units' => 7, 'batch_number' => 'S-1', 'expiry_date' => '2027-02-28'],
+            ['product_id' => $this->gyn->id, 'units' => 100, 'batch_number' => 'S-2', 'expiry_date' => '2027-10-31'],
+        ]);
+        // What the line costs as one line: priced the same way, before it is split.
+        $whole = app(InvoiceRepository::class)
+            ->price([['product_id' => $this->gyn->id, 'units' => 10, 'bonus' => 2, 'discount_percent' => 7.5]], CarbonImmutable::parse('2026-11-10'), InvoiceKind::Invoice)[0];
+
+        $this->post('/invoices', ['account' => $this->account, 'kind' => 'invoice', 'issued_on' => '2026-11-10', 'action' => 'issue',
+            'lines' => [['product_id' => $this->gyn->id, 'units' => 10, 'bonus' => 2, 'discount_percent' => 7.5]]])->assertSessionHasNoErrors();
+        $invoice = Invoice::latest('id')->firstOrFail()->load('lines');
+
+        // 12 packs: 7 paid from S-1 (all it holds), then 3 paid + 2 bonus from S-2.
+        $this->assertSame([['S-1', 7.0, 0.0], ['S-2', 3.0, 2.0]], $invoice->lines->map(fn ($l) => [$l->batch_number, (float) $l->units, (float) $l->bonus])->all());
+        foreach (['value', 'discount_amount', 'sales_tax', 'withholding_tax', 'total'] as $key) {
+            $this->assertEqualsWithDelta($whole[$key], $invoice->lines->sum($key), 0.001, $key);
+        }
+        $this->assertEqualsWithDelta($whole['total'], (float) $invoice->total, 0.001);
+        $this->assertSame([-7.0, -5.0], StockMovement::where('invoice_id', $invoice->id)->orderBy('id')->pluck('units')->map(fn ($u) => (float) $u)->all());
+
+        // S-1 is used up: the next line goes straight to S-2.
+        $this->assertSame('S-2', $this->invoice(['units' => 1])->batch_number);
     }
 
     public function test_a_stock_file_can_carry_batch_and_expiry(): void

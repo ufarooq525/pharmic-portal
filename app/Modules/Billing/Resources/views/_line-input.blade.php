@@ -23,6 +23,7 @@
                 <div>
                     <label for="l-{{ $i }}-batch" class="block text-xs">Batch number</label>
                     <input id="l-{{ $i }}-batch" class="field min-w-0" name="lines[{{ $i }}][batch_number]" value="{{ $line['batch_number'] ?? '' }}" maxlength="50" placeholder="Earliest expiry in stock" @if (filled($line['product_id'] ?? null)) list="batches-{{ $line['product_id'] }}" @endif autocomplete="off" @disabled($noBonus)>
+                    <small class="block text-muted">More than this batch holds continues from the next earliest expiry, on its own line.</small>
                     @error("lines.$i.batch_number")<span class="field-error">{{ $message }}</span>@enderror
                 </div>
                 <div>
