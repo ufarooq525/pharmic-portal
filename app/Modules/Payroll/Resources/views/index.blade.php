@@ -19,6 +19,7 @@
         <nav class="tabs" aria-label="Pay calculation">
             <a class="tab" aria-current="page" href="{{ route('payroll.index', $q) }}">Payroll</a>
             <a class="tab" href="{{ route('payroll.packs', $q) }}">Per-pack preview</a>
+            <a class="tab" href="{{ route('payroll.salesmen', $q) }}">Salesmen</a>
             <a class="tab" href="{{ route('payroll.distributor',$q) }}">Distributor sales</a>
         </nav>
     @endif

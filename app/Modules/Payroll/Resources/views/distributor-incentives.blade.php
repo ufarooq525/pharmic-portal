@@ -9,6 +9,7 @@
     <nav class="tabs no-print" aria-label="Pay calculation">
         <a class="tab" href="{{ route('payroll.index',$month) }}">Payroll</a>
         <a class="tab" href="{{ route('payroll.packs',$month) }}">Per-pack preview</a>
+        <a class="tab" href="{{ route('payroll.salesmen', $month) }}">Salesmen</a>
         <a class="tab" aria-current="page" href="{{ route('payroll.distributor',$month) }}">Distributor sales</a>
     </nav>
     <form class="card grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 no-print" action="{{ route('payroll.distributor') }}" method="get">
