@@ -29,6 +29,11 @@ class ImportReviewRepository
                     $index === 0 ? round($customer['net'], 2) : null];
             }
         }
+
+        // The file's totals at the bottom, the same figures the review page shows.
+        $t = $data['totals'];
+        yield ['Total', '', '', ($n = count($data['customers'])).' '.str('customer')->plural($n), '', '', $t['units'], $t['bonus'],
+            round($t['value'], 2), round($t['discount'], 2), round($t['net'], 2), round($t['net'], 2)];
     }
 
     public function build(Import $import): array

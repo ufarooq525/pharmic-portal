@@ -7,10 +7,12 @@ use App\Modules\Ledger\Actions\LinkSupplierReceipt;
 use App\Modules\Ledger\Actions\PaySupplier;
 use App\Modules\Ledger\Http\Requests\SupplierEntryRequest;
 use App\Modules\Ledger\Models\SupplierAccount;
+use App\Modules\Ledger\Repositories\LedgerRepository;
 use App\Modules\Ledger\Repositories\SupplierLedger;
 use App\Modules\Sales\Models\StockReceipt;
 use App\Support\Http\CsvDownload;
 use App\Support\Period;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
@@ -18,7 +20,7 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class SupplierController
 {
-    public function index(SupplierEntryRequest $request, SupplierLedger $ledger, ?SupplierAccount $supplier = null): View|StreamedResponse
+    public function index(SupplierEntryRequest $request, SupplierLedger $ledger, LedgerRepository $accounts, ?SupplierAccount $supplier = null): View|StreamedResponse
     {
         $period = Period::fromRequest($request);
         $suppliers = SupplierAccount::orderBy('name')->get();
@@ -40,7 +42,17 @@ class SupplierController
                 $supplier->name.' · Supplier ledger · '.$from.' to '.$to.' · Advances in brackets');
         }
 
-        return view('ledger::suppliers', compact('period', 'supplier', 'suppliers', 'from', 'to') + $data);
+        // All suppliers at the end date, beside what customers and distributors owe us on the same date.
+        $balances = $ledger->balances($suppliers, $to);
+        $end = CarbonImmutable::parse($to);
+        $market = collect($accounts->month($end->startOfMonth(), null, $end))->where('balance', '>', 0)->sum('balance');
+        $overall = [
+            'owed' => SupplierLedger::money(array_sum(array_filter($balances, fn ($b) => $b > 0))),
+            'advance' => SupplierLedger::money(-array_sum(array_filter($balances, fn ($b) => $b < 0))),
+            'market' => number_format($market, 2),
+        ];
+
+        return view('ledger::suppliers', compact('period', 'supplier', 'suppliers', 'from', 'to', 'balances', 'overall') + $data);
     }
 
     public function store(SupplierEntryRequest $request, CreateSupplier $action): RedirectResponse
