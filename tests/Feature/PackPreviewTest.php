@@ -107,8 +107,15 @@ class PackPreviewTest extends TestCase
         $this->get('/imports/'.$file->id.'/customers/0')->assertOk()->assertSee('9,094.63');
         $this->get('/customers/distributor?period=2026-11')->assertOk()->assertSee('9,094.63')->assertSee('1,010.52');
         $csv = $this->get('/imports/'.$file->id.'/sales-export')->assertOk()->streamedContent();
-        $this->assertSame(1, substr_count($csv, '9094.63'));
+        $rows = array_map('str_getcsv', array_filter(explode("\n", trim(substr($csv, 3)))));
+        $total = array_pop($rows);
+        $this->assertSame(1, substr_count(implode("\n", array_map(fn ($r) => implode(',', $r), $rows)), '9094.63'));
         $this->assertStringContainsString('9000.04', $csv);
+        // The file's totals sit on the last row, as on the review page.
+        $this->assertSame(['Total', '1 customer', '12'], [$total[0], $total[3], $total[6]]);
+        $this->assertEqualsWithDelta(10105.15, (float) $total[8], 0.001);
+        $this->assertEqualsWithDelta(1010.52, (float) $total[9], 0.001);
+        $this->assertEqualsWithDelta(9094.63, (float) $total[10], 0.001);
         $csv = $this->get('/customers/export?period=2026-11&register=distributor')->assertOk()->streamedContent();
         $this->assertStringContainsString('9094.63', $csv);
         $this->assertEqualsWithDelta(10105.15, SaleLine::sum('value_tp'), 0.001);
