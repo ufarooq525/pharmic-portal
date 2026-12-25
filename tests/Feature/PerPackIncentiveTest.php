@@ -131,9 +131,15 @@ class PerPackIncentiveTest extends TestCase
         $this->assertGreaterThan(0, $october);
         $this->post('/payroll/pack-preview/start', ['starts' => '2026-11'])->assertSessionHasNoErrors();
 
-        // November alone: 10 packs × Rs 25, from the direct invoice and the file.
+        // A direct sale with no rep anywhere: shown on its own row, earning nothing, so totals equal payroll.
+        $noRep = app(SaveDirectCustomer::class)->handle(['name' => 'No rep store'], null);
+        $this->invoice('c:'.$noRep->id, 3, '2026-11-12', '');
+
+        // November alone: 10 packs × Rs 25, from the direct invoice and the file; 3 packs with no rep earn nothing.
         $this->get('/reports/incentive?period=2026-11&range=month')->assertOk()
-            ->assertSee('Invoices and files')->assertViewHas('totals', fn ($t) => $t['incentive'] == 250 && $t['units'] == 10);
+            ->assertSee('Invoices and files')->assertSee('No medical rep chosen')
+            ->assertViewHas('totals', fn ($t) => $t['incentive'] == 250 && $t['units'] == 13);
+        $this->assertEquals(250, $this->incentive());
         $this->get('/reports/summary?period=2026-11&range=month')->assertOk()->assertSeeInOrder(['Medical rep incentive', 'Rs 250.00', 'per pack from Nov 2026']);
         $this->get('/sales?period=2026-11')->assertOk()
             ->assertSeeInOrder(['Rep incentive', 'Rs 250', 'Per pack, direct + distributor files'])
@@ -141,7 +147,7 @@ class PerPackIncentiveTest extends TestCase
 
         // October to November: October on its invoice %, November per pack.
         $this->get('/reports/incentive?range=custom&from=2026-10-01&to=2026-11-30')->assertOk()
-            ->assertViewHas('totals', fn ($t) => abs($t['incentive'] - ($october + 250)) < 0.01 && $t['units'] == 12);
+            ->assertViewHas('totals', fn ($t) => abs($t['incentive'] - ($october + 250)) < 0.01 && $t['units'] == 15);
 
         // October alone is unchanged.
         $this->get('/reports/incentive?period=2026-10&range=month')->assertOk()->assertSee('Units invoiced')
