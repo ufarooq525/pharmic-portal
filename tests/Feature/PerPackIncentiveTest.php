@@ -118,6 +118,33 @@ class PerPackIncentiveTest extends TestCase
         $this->assertGreaterThan(0, $this->incentive());
     }
 
+    public function test_reports_and_dashboard_follow_the_basis_of_each_month(): void
+    {
+        $this->invoice('c:'.$this->direct->id, 2, '2026-10-10');   // October: still the invoice %
+        $this->invoice('c:'.$this->direct->id, 4);                 // November: 4 direct packs
+        $this->invoice('d:'.$this->distributor->id, 30);           // a shipment: nothing per pack
+        $this->confirmFile(6);                                      // 6 file packs
+        $october = $this->incentive('2026-10-01');
+        $this->assertGreaterThan(0, $october);
+        $this->post('/payroll/pack-preview/start', ['starts' => '2026-11'])->assertSessionHasNoErrors();
+
+        // November alone: 10 packs × Rs 25, from the direct invoice and the file.
+        $this->get('/reports/incentive?period=2026-11&range=month')->assertOk()
+            ->assertSee('Invoices and files')->assertViewHas('totals', fn ($t) => $t['incentive'] == 250 && $t['units'] == 10);
+        $this->get('/reports/summary?period=2026-11&range=month')->assertOk()->assertSeeInOrder(['Medical rep incentive', 'Rs 250.00', 'per pack from Nov 2026']);
+        $this->get('/sales?period=2026-11')->assertOk()
+            ->assertSeeInOrder(['Rep incentive', 'Rs 250', 'Per pack, direct + distributor files'])
+            ->assertSee('Medical reps · Packs sold (direct + distributor files)');
+
+        // October to November: October on its invoice %, November per pack.
+        $this->get('/reports/incentive?range=custom&from=2026-10-01&to=2026-11-30')->assertOk()
+            ->assertViewHas('totals', fn ($t) => abs($t['incentive'] - ($october + 250)) < 0.01 && $t['units'] == 12);
+
+        // October alone is unchanged.
+        $this->get('/reports/incentive?period=2026-10&range=month')->assertOk()->assertSee('Units invoiced')
+            ->assertViewHas('totals', fn ($t) => abs($t['incentive'] - $october) < 0.01);
+    }
+
     public function test_months_before_the_start_keep_the_invoice_percent(): void
     {
         $this->invoice('c:'.$this->direct->id, 4, '2026-10-10');

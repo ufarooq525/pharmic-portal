@@ -11,6 +11,7 @@ use App\Modules\Imports\Enums\ImportStatus;
 use App\Modules\Imports\Models\Import;
 use App\Modules\Imports\Models\ImportRow;
 use App\Modules\Payroll\Repositories\IncentiveRepository;
+use App\Modules\Payroll\Support\IncentiveBasis;
 use App\Modules\Sales\Models\SaleLine;
 use App\Support\Period;
 use Carbon\CarbonImmutable;
@@ -121,8 +122,13 @@ class DashboardRepository
             COALESCE(SUM(il.sales_tax), 0) AS sales_tax, COALESCE(SUM(il.withholding_tax), 0) AS withholding_tax,
             COALESCE(SUM('.InvoiceLineRepository::EARNED.'), 0) AS incentive')->first();
 
-        return array_map('floatval', (array) $row)
-            + ['customers' => (float) $this->sales()->whereDate('period', $period)->distinct()->count('customer_id')];
+        $totals = array_map('floatval', (array) $row);
+        if (IncentiveBasis::perPack($period)) {
+            // Per pack sold to direct customers and on the distributors' files, not on invoices to distributors.
+            $totals['incentive'] = (float) $this->incentives->total($period, $this->incentiveFilters())->incentive;
+        }
+
+        return $totals + ['customers' => (float) $this->sales()->whereDate('period', $period)->distinct()->count('customer_id')];
     }
 
     /** The company's own sales: the month's invoice lines within the viewer's scope and the dashboard filters. */
