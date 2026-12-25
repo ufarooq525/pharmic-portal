@@ -1308,6 +1308,31 @@ document.addEventListener('change', (event) => {
     const own = account.selectedOptions?.[0]?.dataset.rep;
     if (rep) { rep.tomselect ? rep.tomselect.setValue(own || '', true) : (rep.value = own || ''); rep.dispatchEvent(new Event('change', { bubbles: true })); }
 });
+// Invoice lines: picking a product fills its earliest-expiry batch in stock; a batch typed by hand keeps its own
+// expiry. Both can still be changed. Returns and transfers are left blank (the goods' own batch is typed in).
+document.addEventListener('change', (event) => {
+    const field = event.target;
+    const form = field.form;
+    const row = field.closest?.('#invoice-lines tr');
+    if (form?.id !== 'invoice-form' || !row) return;
+    const batch = row.querySelector('[name$="[batch_number]"]');
+    const expiry = row.querySelector('[name$="[expiry_date]"]');
+    const product = row.querySelector('select[name$="[product_id]"]');
+    if (!batch || !expiry || batch.disabled) return;
+    const batches = JSON.parse(form.dataset.batches || '{}')[product.value] || [];
+    if (field === product) {
+        if (product.value) batch.setAttribute('list', 'batches-' + product.value); else batch.removeAttribute('list');
+        if (form.elements.kind?.value !== 'invoice' || (batch.value && !batch.dataset.auto)) return;
+        batch.value = batches[0]?.batch || '';
+        expiry.value = batches[0]?.expiry || '';
+        batch.dataset.auto = batches[0] ? '1' : '';
+        if (batches[0]) row.querySelector('[data-batch]').open = true;
+    } else if (field === batch) {
+        delete batch.dataset.auto;
+        const known = batches.find((b) => b.batch === batch.value.trim());
+        if (known) expiry.value = known.expiry || '';
+    }
+});
 document.addEventListener('change', (event) => {
     const radio = event.target.closest?.('input[data-kind-label]');
     if (!radio) return;

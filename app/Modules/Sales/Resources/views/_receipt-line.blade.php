@@ -13,5 +13,11 @@
     <label class="grid gap-1 text-sm">Purchase rate (Rs)
         <input name="lines[{{ $i }}][unit_cost]" type="number" min="0" step="0.01" value="{{ $line['unit_cost'] ?? '' }}" class="field num">
     </label>
+    <label class="grid gap-1 text-sm">Batch number
+        <input name="lines[{{ $i }}][batch_number]" maxlength="50" value="{{ $line['batch_number'] ?? '' }}" class="field" placeholder="Optional">
+    </label>
+    <label class="grid gap-1 text-sm">Expiry date
+        <input name="lines[{{ $i }}][expiry_date]" type="date" value="{{ $line['expiry_date'] ?? '' }}" class="field">
+    </label>
     <button type="button" class="link-btn justify-self-start" data-remove-row>Remove product</button>
 </div>

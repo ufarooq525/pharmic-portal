@@ -59,7 +59,13 @@
                                 </div>
                             </td>
                         @else
-                            <td class="font-bold"><span class="row-name">{{ $r['name'] }}</span></td>
+                            <td class="font-bold"><span class="row-name">{{ $r['name'] }}</span>
+                                @if ($first = $batches[$r['id']][0] ?? null)
+                                    @if ($first['expiry'])
+                                        <span class="block text-[12px] font-normal {{ match (\App\Modules\Sales\Repositories\StockBatches::status($first['expiry'])) { 'expired' => 'text-bad', 'soon' => 'text-warn', default => 'text-muted' } }}">Earliest expiry {{ \Carbon\CarbonImmutable::parse($first['expiry'])->format('d-m-Y') }} · batch {{ $first['batch'] }}</span>
+                                    @endif
+                                @endif
+                            </td>
                         @endif
                         @if ($editRows && $canReceive)
                             <td class="r">
@@ -148,7 +154,7 @@
                     <label for="r-file" class="font-bold">Upload a stock file (CSV)</label>
                     <input id="r-file" name="file" type="file" accept=".csv,text/csv" class="text-[13px] file:mr-3 file:rounded-[10px] file:border-0 file:bg-seg file:px-3 file:py-2 file:font-bold file:text-ink">
                     <a href="{{ route('inventory.receipts.template') }}" class="text-[13px]">Download the template</a>
-                    <span class="w-full text-[12px] text-muted">Columns: product (code or name), units, unit_cost. Save an Excel sheet as CSV to upload it. Only the uploaded file will be used.</span>
+                    <span class="w-full text-[12px] text-muted">Columns: product (code or name), units, unit_cost, batch, expiry (YYYY-MM-DD). Save an Excel sheet as CSV to upload it. Only the uploaded file will be used.</span>
                 </fieldset>
                 <fieldset data-receipt-lines class="m-0 flex min-w-0 flex-col gap-2 border-0 p-0">
                     <legend class="mb-2 font-bold">Products delivered</legend>

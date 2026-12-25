@@ -19,19 +19,22 @@ use App\Modules\Distribution\Repositories\MedicalRepRepository;
 use App\Modules\Distribution\Repositories\ProductRepRepository;
 use App\Modules\Ledger\Repositories\LedgerRepository;
 use App\Modules\Ledger\Support\Account;
+use App\Modules\Sales\Repositories\StockBatches;
+use App\Support\Http\PdfDocument;
 use App\Support\Period;
 use DomainException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class InvoiceController
 {
     public function __construct(private readonly InvoiceRepository $invoices, private readonly ProductRepRepository $assignments) {}
 
     /** The new-invoice form, and the month's invoices, return invoices and credit notes. */
-    public function index(Request $request, ProductRepository $products, MedicalRepRepository $reps, LedgerRepository $ledger): View
+    public function index(Request $request, ProductRepository $products, MedicalRepRepository $reps, LedgerRepository $ledger, StockBatches $batches): View
     {
         $period = Period::fromRequest($request);
         $allowed = $request->user()->visibleDistributorIds();
@@ -59,6 +62,7 @@ class InvoiceController
             'filter' => $filter,
             'kind' => $this->kindFrom($request->query('kind'), $request->user()->can('invoices.transfer_out')),
             'products' => $products->withCurrentRate()->where('is_active', true)->values(),
+            'batches' => $batches->inStock(),
             'month' => $this->invoices->forMonth($period, $allowed, account: $filter, search: $search),
             'issued' => ($id = session('issued_invoice')) ? Invoice::with(['lines', 'distributor', 'customer'])->when($allowed !== null, fn ($query) => $query->whereIn('distributor_id', $allowed))->find($id) : null,
             'canAddDirect' => $request->user()->can('customers.view') && $request->user()->can('customers.add')
@@ -201,7 +205,7 @@ class InvoiceController
     }
 
     /** A clean page to print or save as PDF. */
-    public function print(Request $request, Invoice $invoice): View|\Symfony\Component\HttpFoundation\StreamedResponse
+    public function print(Request $request, Invoice $invoice): View|StreamedResponse
     {
         abort_unless($invoice->distributor_id === null || $request->user()->canSeeDistributor($invoice->distributor_id), 403);
 
@@ -214,7 +218,7 @@ class InvoiceController
         $data = ['invoice' => $invoice] + InvoicePrintDetails::forPrint($invoice);
 
         return $request->query('format') === 'pdf'
-            ? \App\Support\Http\PdfDocument::render('billing::print', $data, $invoice->number)
+            ? PdfDocument::render('billing::print', $data, $invoice->number)
             : view('billing::print', $data);
     }
 
