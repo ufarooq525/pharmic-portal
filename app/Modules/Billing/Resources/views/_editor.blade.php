@@ -1,10 +1,11 @@
 @php
     use App\Modules\Billing\Enums\InvoiceKind;
     $dummy = $dummy ?? false;
+    $batches = $batches ?? [];
 @endphp
 <details class="invoice-editor" id="new-invoice" @if ($creating) open @endif>
     <summary class="invoice-summary btn btn-sm" @if ($correcting || $dummy) hidden @endif><span>Hide form</span><span>Show form</span></summary>
-    <form method="post" action="{{ $dummy ? route('invoices.dummy.store') : ($isTransfer ? route('invoices.transfer-out') : route('invoices.store')) }}" data-transfer-url="{{ route('invoices.transfer-out.preview') }}" id="invoice-form" data-price-url="{{ route($dummy ? 'invoices.dummy.preview' : 'invoices.preview') }}">
+    <form method="post" action="{{ $dummy ? route('invoices.dummy.store') : ($isTransfer ? route('invoices.transfer-out') : route('invoices.store')) }}" data-transfer-url="{{ route('invoices.transfer-out.preview') }}" id="invoice-form" data-price-url="{{ route($dummy ? 'invoices.dummy.preview' : 'invoices.preview') }}" data-batches="{{ json_encode((object) $batches) }}">
         @csrf
         <section class="card bill-fields">
             @if ($correcting)
@@ -100,7 +101,7 @@
                 @if ($dummy)<p class="text-sm text-muted">Leave TP blank to use the dated trade price. An entered price applies only to this document.</p>@endif
                 <div class="table-wrap">
                     <table class="data invoice-items" aria-label="Products">
-                        <thead><tr><th scope="col">Product</th><th scope="col" class="r">Units</th><th scope="col" class="r" data-account-only @if ($isTransfer) hidden @endif>Bonus</th><th scope="col" class="r" data-account-only @if ($isTransfer) hidden @endif title="Price per bonus unit; leave blank to give it free">Bonus price</th><th scope="col"><span class="sr-only">Remove</span></th></tr></thead>
+                        <thead><tr><th scope="col">Product</th><th scope="col" class="r">Units</th><th scope="col" class="r" data-account-only @if ($isTransfer) hidden @endif>Bonus</th><th scope="col" class="r" data-account-only @if ($isTransfer) hidden @endif title="Price per bonus unit; leave blank to give it free">Bonus price</th><th scope="col" class="r" data-account-only @if ($isTransfer) hidden @endif title="TP discount on this line; leave blank to use the % for all lines">Discount %</th><th scope="col"><span class="sr-only">Remove</span></th></tr></thead>
                         <tbody id="invoice-lines">
                             @foreach ($oldLines as $i => $line)
                                 @include('billing::_line-input', ['i' => $i, 'line' => $line, 'noBonus' => $isTransfer])
@@ -109,6 +110,14 @@
                     </table>
                 </div>
                 <template id="invoice-line-template">@include('billing::_line-input', ['i' => '__i__', 'line' => [], 'noBonus' => $isTransfer])</template>
+                {{-- Batches in stock, earliest expiry first: an invoice line fills the first, and its batch field suggests them all. --}}
+                @foreach ($batches as $productId => $list)
+                    <datalist id="batches-{{ $productId }}">
+                        @foreach ($list as $b)
+                            <option value="{{ $b['batch'] }}">{{ $b['expiry'] ? 'Expiry '.\Carbon\CarbonImmutable::parse($b['expiry'])->format('d-m-Y').' · ' : '' }}{{ fmt_num($b['units']) }} in stock</option>
+                        @endforeach
+                    </datalist>
+                @endforeach
                 <div class="flex flex-wrap items-center justify-between gap-2">
                     <button type="button" class="btn btn-sm" data-add-row="#invoice-lines" data-template="#invoice-line-template"><x-icon name="plus" :size="15" /> Add product</button>
                     </div>
@@ -155,9 +164,9 @@
         <aside class="card bill-total" aria-label="Invoice totals">
             <h2 class="card-title">Bill summary</h2>
             <div class="flex min-w-0 flex-1 flex-col gap-1.5" data-account-only @if ($isTransfer) hidden @endif>
-                <label for="inv-discount" class="label">TP discount (%)</label>
+                <label for="inv-discount" class="label">TP discount, all lines (%)</label>
                 <input id="inv-discount" name="discount_percent" type="number" min="0" max="100" step="0.01" inputmode="decimal" aria-describedby="discount-help" value="{{ old('discount_percent', $duplicate?->discount_percent) }}" placeholder="0" class="field" @disabled($isTransfer)>
-                <small id="discount-help" class="text-muted">Applies to billed units at trade price before tax. Bonus stays unchanged.</small>
+                <small id="discount-help" class="text-muted">Applies to billed units at trade price before tax, on every line without its own %. Bonus stays unchanged.</small>
             </div>
             <div data-bill-result aria-live="polite" aria-atomic="true">
                 @if ($preview)

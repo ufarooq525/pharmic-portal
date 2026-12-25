@@ -40,15 +40,15 @@ class StockReceiptController
         return back()->with('status', 'Receipt #'.$receipt->id.' reverted. Its '.fmt_num($receipt->total_units).' units are out of stock again.');
     }
 
-    /** A CSV to fill in: one row per product, units and cost left blank. */
+    /** A CSV to fill in: one row per product, units, cost, batch and expiry left blank. */
     public function template(ProductRepository $products): StreamedResponse
     {
         return response()->streamDownload(function () use ($products) {
             $out = fopen('php://output', 'w');
             fwrite($out, "\xEF\xBB\xBF");
-            fputcsv($out, ['product', 'product_name', 'units', 'unit_cost']);
+            fputcsv($out, ['product', 'product_name', 'units', 'unit_cost', 'batch', 'expiry']);
             foreach ($products->active(['code', 'name']) as $p) {
-                fputcsv($out, [$p->code, $p->name, '', '']);
+                fputcsv($out, [$p->code, $p->name, '', '', '', '']);
             }
             fclose($out);
         }, 'stock-receipt-template.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);

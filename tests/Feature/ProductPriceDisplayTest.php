@@ -24,7 +24,7 @@ class ProductPriceDisplayTest extends TestCase
         $products = '/inventory/products?period=2026-11';
         foreach (['', '&edit='.$product->id, '&edit_rows=1'] as $mode) {
             $this->get($products.$mode)->assertOk()->assertSee('Trade price (DP)')->assertSee('Profit / pack')
-                ->assertSee('740.10')->assertDontSee('retail_price')->assertDontSee('Retail')->assertDontSee('DP / Ex-FP');
+                ->assertSee('1,040.35')->assertDontSee('retail_price')->assertDontSee('Retail')->assertDontSee('DP / Ex-FP');
         }
 
         $draft = ['account' => 'd:'.Distributor::sendsFiles()->firstOrFail()->id, 'kind' => 'invoice',
@@ -38,10 +38,10 @@ class ProductPriceDisplayTest extends TestCase
         $this->assertEquals(1456.78, $line->retail_price);
         $this->get('/invoices/'.$invoice->id.'/print')->assertOk()
             ->assertSee('1,190.50')->assertDontSee('Retail')->assertDontSee('1,456.78')
-            ->assertDontSee('150.15')->assertDontSee('890.25')->assertDontSee('740.10');
-        $this->get('/reports/profit?period=2026-11&group=items')->assertOk()->assertSee('Trade price (DP)')
-            ->assertSee('Cost per pack')->assertSee('Ex-FP per pack')->assertSee('740.10')->assertDontSee('DP / Ex-FP');
-        $csv = $this->get('/reports/profit/export?period=2026-11&group=items')->assertOk()->streamedContent();
+            ->assertDontSee('150.15')->assertDontSee('890.25')->assertDontSee('1,040.35');
+        $this->get('/reports/profit?period=2026-11&group=items&channel=distributor')->assertOk()->assertSee('Trade price (DP)')
+            ->assertSee('Cost per pack')->assertSee('Ex-FP per pack')->assertSee('1,040.35')->assertDontSee('DP / Ex-FP');
+        $csv = $this->get('/reports/profit/export?period=2026-11&group=items&channel=distributor')->assertOk()->streamedContent();
         $this->assertStringContainsString('Trade price (DP)', $csv);
         $this->assertStringContainsString('Unit Ex-FP', $csv);
         $this->assertStringNotContainsString('DP / Ex-FP', $csv);

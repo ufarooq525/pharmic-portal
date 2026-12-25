@@ -3,6 +3,7 @@
     $source = match ($type) {
         'aging' => 'from the ledger: invoices, returns, credit notes, payments and claims',
         'stock' => 'from stock received, invoiced, returned and transferred out',
+        'customers' => 'from confirmed distributor customer-wise files, for checking only',
         default => 'from issued invoices, less returns and credit notes',
     };
     // The "for whom" filters this report uses, in one order everywhere.
@@ -24,7 +25,7 @@
         $keepRange+=['group'=>$filters['group'],'channel'=>$filters['channel']];
     }
     $notes = [
-        'summary' => 'Invoices, return invoices and credit notes in these dates; the Net line is what counts. Transfers out are not sales and are left out. Payments and claims received are for the chosen customer, in the same dates.',
+        'summary' => 'Sales total = direct customers’ invoices + the distributors’ customer-wise files less 10%. The table is every document in these dates: invoices, return invoices and credit notes, with the Net line, including invoices to distributors (shipments, not sales). Transfers out are left out. Payments and claims received are for the chosen customer, in the same dates.',
         'accounts' => 'Each distributor and each direct customer, biggest first. Share is their part of sales at trade price in these dates.',
         'incentive' => 'Incentive is Ex-FP value × the product’s incentive % on the invoice date, credited to the medical rep chosen on each invoice. Returns and credit notes take it back. Bonus earns no incentive.',
         'months' => 'One line per month, by invoice date.',
@@ -33,6 +34,7 @@
         'taxes' => 'Sales tax and withholding tax charged: the trade-price value at the product’s rates on the invoice date. Returns and credit notes take them back.',
         'aging' => 'Money in (payments, claims, returns, credit notes) pays off the oldest first: the opening balance, then the oldest invoices. What is still owed is aged from each invoice’s date. Same balance as the Ledger.',
         'stock' => 'Invoiced out includes bonus units. Corrections are changes made on the Inventory page.',
+        'customers' => 'What each distributor reported selling to its customers, with each customer’s medical rep. These sales are not company invoices: they never change stock, the ledger or incentive.',
     ];
 @endphp
 <x-layouts.app :title="$report->label()" description="{{ $report->label() }}, {{ $range->label() }}, {{ $source }}.">
@@ -121,7 +123,7 @@
             <div class="flex flex-wrap items-center gap-x-5 gap-y-2 rounded-xl border border-line px-4 py-3">
                 <b>Net TP by channel</b>
                 @foreach ($channels as $channel=>$amounts)
-                    <span>{{ $channel === 'direct' ? 'Direct customers' : 'Distributors' }} · <b>{{ fmt_rs($amounts['value_tp'],2) }}</b></span>
+                    <span>{{ \App\Modules\Sales\Repositories\ProfitRepository::CHANNELS[$channel] ?? $channel }}{{ $channel === 'distributor' ? ' (not in sales total)' : '' }} · <b>{{ fmt_rs($amounts['value_tp'],2) }}</b></span>
                 @endforeach
                 <a class="font-bold no-print" href="{{ route('reports.show',['type'=>'profit'] + request()->except(['page','print','group','channel'])) }}">View profit →</a>
             </div>
@@ -129,11 +131,16 @@
         @include('sales::_report-table', ['empty' => match ($type) {
             'aging' => 'Nobody owes anything on that day.',
             'stock' => 'No stock movements in these dates.',
+            'customers' => 'No confirmed distributor files match these choices for '.$range->label().'.',
             default => 'No invoices match these choices for '.$range->label().'.',
         }])
 
         @endif
         @if (! empty($note))<p class="m-0 text-[13px] font-semibold">{{ $note }}</p>@endif
         @isset($notes[$type])<p class="m-0 text-[13px] text-muted">{{ $notes[$type] }}</p>@endisset
+        @if ($type === 'incentive')
+            <p class="m-0 text-[13px] text-muted no-print">Distributor customer sales are not in this report. See each rep’s sales from the distributor files on
+                <a href="{{ route('reports.performance',['period'=>$period->format('Y-m'),'range'=>in_array($range->preset,['ytd','fytd'])?$range->preset:'month','rep'=>$filters['rep']??null]) }}">Rep performance</a>@can('imports.view'), or customer by customer on <a href="{{ route('reports.show', ['type' => 'customers'] + request()->except(['page','channel','group','print'])) }}">Customer-wise</a>@endcan.</p>
+        @endif
     </section>
 </x-layouts.app>

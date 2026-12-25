@@ -75,6 +75,33 @@
         @endforeach
         @endif
     </section>
+    <section id="salesmen" class="card gap-3">
+        <h2 class="card-title">Salesman incentive</h2>
+        <p class="text-sm text-muted">Report only. Payroll does not pay salesmen yet. The same eligible packs, credited to the salesman assigned to each customer and product (Customers → Salesmen), at the product's salesman rate per pack.</p>
+        @if ($salesmen['rows']->isEmpty())
+            <p class="rounded-xl border border-line p-5 text-center">No packs credited to a salesman for {{ $period->format('F Y') }}.</p>
+        @else
+            <div class="table-wrap">
+                <table class="data" data-cards="1 4">
+                    <thead><tr><th scope="col">Salesman</th><th scope="col" class="r">Direct packs</th><th scope="col" class="r">File packs</th><th scope="col" class="r">Incentive</th></tr></thead>
+                    <tbody>
+                    @foreach ($salesmen['rows'] as $row)
+                        <tr>
+                            <td class="font-bold">{{ $row['name'] }}@if ($row['no_rate'])<small class="block text-warn">{{ $count($row['no_rate']) }} packs without a salesman rate</small>@endif</td>
+                            <td class="r">{{ $count($row['direct']) }}</td>
+                            <td class="r">{{ $count($row['reported']) }}</td>
+                            <td class="r font-bold">{{ fmt_rs($row['amount'], 2) }}</td>
+                        </tr>
+                    @endforeach
+                    </tbody>
+                    <tfoot><tr><th scope="row">Total</th><td></td><td></td><td class="r font-bold">{{ fmt_rs($salesmen['total'], 2) }}</td></tr></tfoot>
+                </table>
+            </div>
+        @endif
+        @if ($salesmen['unassigned'])
+            <p class="text-sm text-muted">{{ $count($salesmen['unassigned']) }} eligible packs have no salesman assigned.</p>
+        @endif
+    </section>
     <section id="sales" class="card scroll-mt-20 gap-3">
         <div class="flex flex-wrap items-center justify-between gap-2">
             <h2 class="card-title">{{ $selected['name'] ?? 'All reps' }} · Product details</h2>

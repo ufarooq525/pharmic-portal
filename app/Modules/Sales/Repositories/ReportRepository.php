@@ -61,7 +61,7 @@ class ReportRepository
 
         return match ($type) {
             ReportType::Summary => $this->summary($lines(), $range, $filters),
-            ReportType::Profit => $this->profit->build($lines(), $filters),
+            ReportType::Profit => $this->profit->build($lines(), $filters, $this->files($range, $filters)),
             ReportType::Sales => $this->sales($lines()),
             ReportType::Accounts => $this->accounts($lines()),
             ReportType::Incentive => $this->incentive($range, $filters),
@@ -75,7 +75,28 @@ class ReportRepository
         };
     }
 
-    /** One line per kind of document (invoices, returns, credit notes); the totals row is the net. */
+    /**
+     * The distributors' confirmed customer-wise file lines for the file months in the dates (a month's
+     * file counts from its 1st). A direct customer has no file lines.
+     */
+    private function files(ReportRange $range, array $filters): QueryBuilder
+    {
+        [$kind, $id] = array_pad(explode(':', (string) ($filters['account'] ?? ''), 2), 2, null);
+
+        return DB::table('sale_lines as sl')->whereNull('sl.invoice_id')->whereNotNull('sl.import_id')
+            ->where('sl.period', '>=', $range->from->startOfMonth()->toDateString())
+            ->where('sl.period', '<', $range->to->addDay()->toDateString())
+            ->when(isset($filters['scope']), fn ($q) => $q->whereIn('sl.distributor_id', $filters['scope']))
+            ->when($kind === 'd', fn ($q) => $q->where('sl.distributor_id', (int) $id))
+            ->when($kind === 'c', fn ($q) => $q->whereRaw('1 = 0'))
+            ->when($filters['product'] ?? null, fn ($q, $product) => $q->where('sl.product_id', $product))
+            ->when($filters['rep'] ?? null, fn ($q, $rep) => $q->whereRaw(ProfitRepository::FILE_REP.' = ?', [$rep]));
+    }
+
+    /**
+     * One line per kind of document (invoices, returns, credit notes); the totals row is the net. Above it, the
+     * sales total (direct customers + distributor customers less 10%), as on the Profit report.
+     */
     private function summary(QueryBuilder $lines, ReportRange $range, array $filters): array
     {
         $byKind = (clone $lines)->groupBy('i.kind')
@@ -95,7 +116,8 @@ class ReportRepository
             'value_tp' => ['Sales at trade price', 'money'], 'sales_tax' => ['Sales tax', 'money'], 'withholding_tax' => ['WHT', 'money'], 'gross' => ['Invoiced incl. taxes', 'money'],
         ], $rows, ['docs' => fn () => null]);
         $table['totalsLabel'] = 'Net';
-        $table['channels'] = $this->profit->channels(clone $lines);
+        $sales = $this->profit->build(clone $lines, ['group' => 'month'] + array_diff_key($filters, ['channel' => 1, 'group' => 1]), $this->files($range, $filters));
+        $table['channels'] = $sales['channels'];
 
         // Money in during the same dates: payments and claims of the chosen customer (not split by product or rep).
         $paid = empty($filters['product']) && empty($filters['rep']) ? (float) Payment::query()
@@ -107,7 +129,8 @@ class ReportRepository
             ->sum('amount') : null;
 
         $table['kpis'] = [
-            'Net sales at trade price' => [$table['totals']['value_tp'], fmt_num($table['totals']['units']).' units + '.fmt_num($table['totals']['bonus']).' bonus'],
+            'Sales total' => [$sales['totals']['value_tp'], 'Direct customers + distributor customers less '.DistributorDiscount::PERCENT.'%'],
+            'Invoiced at trade price' => [$table['totals']['value_tp'], fmt_num($table['totals']['units']).' units + '.fmt_num($table['totals']['bonus']).' bonus, incl. shipments to distributors'],
             'Invoiced incl. taxes' => [$table['totals']['gross'], fmt_num($rows[0]['docs']).' '.str('invoice')->plural($rows[0]['docs'])],
             'Payments and claims received' => [$paid, $paid === null ? 'not split by product or rep' : 'in these dates'],
             'Medical rep incentive' => [round($this->incentives->between($range->from, $range->to, $filters)->sum('incentive'), 2),
@@ -117,20 +140,20 @@ class ReportRepository
         return $table;
     }
 
-    /** Per product: units, bonus, value, cost and margin. */
+    /** Per product: units, bonus, value, cost and margin. Profit is net trade value less billed cost. */
     private function sales(QueryBuilder $lines): array
     {
         $rows = $lines->join('products', 'products.id', '=', 'il.product_id')
             ->selectRaw('products.name AS product, SUM(il.units) AS units, SUM(il.bonus) AS bonus,
                 SUM(il.units * il.exfp_price) AS value_exfp, SUM(il.value) AS value_tp,
-                SUM(il.units * il.cost_price) AS cost, SUM(il.units * il.exfp_price - il.units * il.cost_price) AS profit')
+                SUM(il.units * il.cost_price) AS cost, SUM(il.value - il.units * il.cost_price) AS profit')
             ->groupBy('products.id', 'products.name')->orderByDesc('value_tp')->get()
-            ->map(fn ($r) => (array) $r + ['margin' => $r->value_exfp > 0 ? $r->profit / $r->value_exfp * 100 : null]);
+            ->map(fn ($r) => (array) $r + ['margin' => $r->value_tp > 0 ? $r->profit / $r->value_tp * 100 : null]);
 
         return ReportTable::make([
             'product' => ['Product', 'text'], 'units' => ['Units', 'num'], 'bonus' => ['Bonus', 'num'], 'value_exfp' => ['Value Ex-FP', 'money'],
             'value_tp' => ['Sales at trade price', 'money'], 'cost' => ['Cost', 'money'], 'profit' => ['Profit', 'money'], 'margin' => ['Margin', 'pct'],
-        ], $rows, ['margin' => fn ($t) => $t['value_exfp'] > 0 ? $t['profit'] / $t['value_exfp'] * 100 : null]);
+        ], $rows, ['margin' => fn ($t) => $t['value_tp'] > 0 ? $t['profit'] / $t['value_tp'] * 100 : null]);
     }
 
     /** Per customer (each distributor, each direct customer), biggest first, with their share of the total. */

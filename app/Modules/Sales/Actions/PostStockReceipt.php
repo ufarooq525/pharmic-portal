@@ -20,7 +20,7 @@ use Illuminate\Support\Facades\DB;
 class PostStockReceipt extends Action
 {
     /**
-     * @param  list<array{product_id: int, units: float, unit_cost: ?float}>  $lines
+     * @param  list<array{product_id: int, units: float, unit_cost: ?float, batch_number?: ?string, expiry_date?: ?string}>  $lines
      * @param  array{received_on: string, reference?: ?string, supplier?: ?string, note?: ?string}  $header
      */
     public function handle(array $header, array $lines, User $user, ?UploadedFile $file = null): StockReceipt
@@ -62,6 +62,8 @@ class PostStockReceipt extends Action
                     'type' => StockMovementType::Purchase,
                     'units' => $line['units'],
                     'unit_cost' => $line['unit_cost'],
+                    'batch_number' => $line['batch_number'] ?? null,
+                    'expiry_date' => $line['expiry_date'] ?? null,
                     'moved_on' => $header['received_on'],
                     'note' => 'Stock receipt'.($header['reference'] ?? null ? ' '.$header['reference'] : ''),
                 ]);
