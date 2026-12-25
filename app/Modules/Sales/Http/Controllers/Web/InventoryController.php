@@ -12,6 +12,7 @@ use App\Modules\Sales\Http\Requests\CorrectProductRequest;
 use App\Modules\Sales\Models\StockMovement;
 use App\Modules\Sales\Repositories\DistributorStockRepository;
 use App\Modules\Sales\Repositories\InventoryRepository;
+use App\Modules\Sales\Repositories\StockBatches;
 use App\Modules\Sales\Repositories\StockReceiptRepository;
 use App\Support\Period;
 use Illuminate\Http\RedirectResponse;
@@ -20,7 +21,7 @@ use Illuminate\View\View;
 
 class InventoryController
 {
-    public function index(Request $request, InventoryRepository $inventory, ProductRepository $products, DistributorRepository $distributors, DistributorStockRepository $distributorStock): View
+    public function index(Request $request, InventoryRepository $inventory, ProductRepository $products, DistributorRepository $distributors, DistributorStockRepository $distributorStock, StockBatches $batches): View
     {
         $period = Period::fromRequest($request);
         $canReceive = $request->user()->can('stock.receive');
@@ -30,6 +31,7 @@ class InventoryController
             'suppliers' => $canReceive ? SupplierAccount::orderBy('name')->pluck('name', 'id') : collect(),
             'period' => $period,
             'rows' => $inventory->stockFor($period),
+            'batches' => $batches->inStock(),
             // Our stock beside what the distributors hold, for those who may see the distributors' files.
             'atDistributors' => $request->user()->can('imports.view')
                 ? $distributorStock->totals($distributors->visible($request->user()->visibleDistributorIds(), ['id', 'name']), $period) : null,
@@ -64,7 +66,7 @@ class InventoryController
     }
 
     /** One product's stock card for the month; opens in the inventory page's drawer. */
-    public function card(Request $request, Product $product, InventoryRepository $inventory): View
+    public function card(Request $request, Product $product, InventoryRepository $inventory, StockBatches $batches): View
     {
         $period = Period::fromRequest($request);
 
@@ -72,6 +74,7 @@ class InventoryController
             'period' => $period,
             'product' => $product,
             'card' => $inventory->movements($product->id, $period),
+            'stock' => $batches->forProduct($product->id),
             'canReceive' => $request->user()->can('stock.receive'),
             'canEditRates' => $request->user()->can('products.rates'),
         ]);

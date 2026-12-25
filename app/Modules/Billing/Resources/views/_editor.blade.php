@@ -1,10 +1,11 @@
 @php
     use App\Modules\Billing\Enums\InvoiceKind;
     $dummy = $dummy ?? false;
+    $batches = $batches ?? [];
 @endphp
 <details class="invoice-editor" id="new-invoice" @if ($creating) open @endif>
     <summary class="invoice-summary btn btn-sm" @if ($correcting || $dummy) hidden @endif><span>Hide form</span><span>Show form</span></summary>
-    <form method="post" action="{{ $dummy ? route('invoices.dummy.store') : ($isTransfer ? route('invoices.transfer-out') : route('invoices.store')) }}" data-transfer-url="{{ route('invoices.transfer-out.preview') }}" id="invoice-form" data-price-url="{{ route($dummy ? 'invoices.dummy.preview' : 'invoices.preview') }}">
+    <form method="post" action="{{ $dummy ? route('invoices.dummy.store') : ($isTransfer ? route('invoices.transfer-out') : route('invoices.store')) }}" data-transfer-url="{{ route('invoices.transfer-out.preview') }}" id="invoice-form" data-price-url="{{ route($dummy ? 'invoices.dummy.preview' : 'invoices.preview') }}" data-batches="{{ json_encode((object) $batches) }}">
         @csrf
         <section class="card bill-fields">
             @if ($correcting)
@@ -109,6 +110,14 @@
                     </table>
                 </div>
                 <template id="invoice-line-template">@include('billing::_line-input', ['i' => '__i__', 'line' => [], 'noBonus' => $isTransfer])</template>
+                {{-- Batches in stock, earliest expiry first: an invoice line fills the first, and its batch field suggests them all. --}}
+                @foreach ($batches as $productId => $list)
+                    <datalist id="batches-{{ $productId }}">
+                        @foreach ($list as $b)
+                            <option value="{{ $b['batch'] }}">{{ $b['expiry'] ? 'Expiry '.\Carbon\CarbonImmutable::parse($b['expiry'])->format('d-m-Y').' · ' : '' }}{{ fmt_num($b['units']) }} in stock</option>
+                        @endforeach
+                    </datalist>
+                @endforeach
                 <div class="flex flex-wrap items-center justify-between gap-2">
                     <button type="button" class="btn btn-sm" data-add-row="#invoice-lines" data-template="#invoice-line-template"><x-icon name="plus" :size="15" /> Add product</button>
                     </div>

@@ -37,7 +37,7 @@ class InventoryRepository
             ->where('m.product_id', $productId)->where('m.type', '!=', 'opening')
             ->whereBetween('m.moved_on', [$start, $end])
             ->orderBy('m.moved_on')->orderBy('m.id')
-            ->get(['m.id', 'm.moved_on', 'm.created_at', 'm.type', 'm.units', 'm.note', 'm.import_id', 'd.name as distributor'])
+            ->get(['m.id', 'm.moved_on', 'm.created_at', 'm.type', 'm.units', 'm.note', 'm.import_id', 'm.batch_number', 'd.name as distributor'])
             // One distributor file's sales on a day are one line, not one per customer.
             ->groupBy(fn ($m) => $m->import_id ? $m->moved_on.'|'.$m->type.'|'.$m->import_id : 'm'.$m->id)
             ->map(fn ($group) => (object) [
@@ -47,6 +47,7 @@ class InventoryRepository
                 'units' => $group->sum(fn ($m) => (float) $m->units),
                 'note' => $group->count() > 1 ? $group->count().' customer lines' : $group->first()->note,
                 'distributor' => $group->first()->distributor,
+                'batch' => $group->count() > 1 ? null : $group->first()->batch_number,
             ])
             ->values()
             ->map(function ($m) use (&$balance) {
@@ -57,7 +58,7 @@ class InventoryRepository
                     'created_at' => $m->created_at,
                     'type' => \App\Modules\Sales\Enums\StockMovementType::tryFrom($m->type),
                     'units' => (float) $m->units,
-                    'detail' => collect([$m->distributor, $m->note])->filter()->join(' · '),
+                    'detail' => collect([$m->distributor, $m->note, $m->batch ? 'Batch '.$m->batch : null])->filter()->join(' · '),
                     'balance' => $balance,
                 ];
             })->all();
