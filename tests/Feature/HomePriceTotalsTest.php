@@ -5,7 +5,7 @@ namespace Tests\Feature;
 use App\Models\User;
 use App\Modules\Billing\Models\Invoice;
 use App\Modules\Catalog\Models\Product;
-use App\Modules\Distribution\Models\Distributor;
+use App\Modules\Distribution\Actions\SaveDirectCustomer;
 use App\Modules\Sales\Enums\ReportType;
 use App\Modules\Sales\Repositories\ReportRepository;
 use Carbon\CarbonImmutable;
@@ -25,7 +25,7 @@ class HomePriceTotalsTest extends TestCase
         $product = Product::whereCode('GYN')->firstOrFail();
         $product->rates()->update(['trade_price' => 1190, 'cost_price' => 150, 'exfp_price' => 890]);
         $this->post('/invoices', [
-            'account' => 'd:'.Distributor::sendsFiles()->firstOrFail()->id, 'kind' => 'invoice', 'action' => 'issue',
+            'account' => 'c:'.SaveDirectCustomer::run(['name' => 'Home store'], null)->id, 'kind' => 'invoice', 'action' => 'issue',
             'issued_on' => '2026-11-15', 'discount_percent' => 10,
             'lines' => [['product_id' => $product->id, 'units' => 2, 'bonus' => 1, 'bonus_price' => 15]],
         ])->assertSessionHasNoErrors();

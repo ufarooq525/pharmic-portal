@@ -1,4 +1,4 @@
-@php($rows = ['direct' => ['Direct customers', $b['channels']['direct'] ?? []], 'files' => ['Distributor customers', $b['files']], 'all' => ['Sales total', $b['salesTotal']]])
+@php($rows = ['direct' => ['Direct customers', $b['channels']['direct'] ?? []], 'files' => ['Distributor customers', $b['channels']['files'] ?? []], 'all' => ['Sales total', $sales]])
 <h3>Company sales · Rs</h3>
 <div class="biz-matrix">
     <div><b>Channel</b><b>Gross TP</b><b>Discount</b><b>Net TP</b></div>
@@ -7,7 +7,7 @@
             @if ($key === 'direct')
                 <a href="{{ route('reports.show', $profitQuery + ['group'=>'items','channel'=>'direct']) }}">{{ $name }}</a>
             @elseif ($key === 'files')
-                <a href="{{ route('sales.index', ['period' => $range->to->format('Y-m')]) }}">{{ $name }}</a>
+                <a href="{{ route('reports.show', $profitQuery + ['group'=>'items','channel'=>'files']) }}">{{ $name }}</a>
             @else
                 <b>{{ $name }}</b>
             @endif

@@ -60,6 +60,17 @@ class SalesTotalTest extends TestCase
             ->assertSeeInOrder(['Gross profit by channel', 'Direct customers', '400.00', '320.00', '240.00', '160.00', '40%',
                 'Distributor customers', '946.35', '600.00', '346.35', '36.6%', 'Company total', '1,346.35', '840.00', '506.35', '37.61%',
                 'Shipped to distributors', 'Invoices to distributors', '3,000.00', '2,400.00', '1,800.00', '1,200.00', '40%']);
+        // Reports → Profit uses the same split. A product's direct and file sales become one row.
+        $report = $this->get('/reports/profit?period=2026-11&range=month')->assertOk()->assertSee('Sales (direct + files)');
+        $this->assertEquals([1346.35, 506.35], [$report->viewData('totals')['value_tp'], $report->viewData('totals')['profit']]);
+        $this->assertEquals([1346.35, 14], [$report->viewData('rows')[0]['value_tp'], $report->viewData('rows')[0]['units']]);
+        $this->get('/reports/profit?period=2026-11&range=month&group=items&channel=files')->assertOk()
+            ->assertSee('monthly.PDF')->assertSee('Test store · Irfan Enterprises')->assertViewHas('totals', fn ($t) => $t['profit'] == 346.35);
+        $this->get('/reports/profit?period=2026-11&range=month&group=rep&channel=distributor')->assertOk()
+            ->assertViewHas('totals', fn ($t) => $t['value_tp'] == 3000 && $t['profit'] == 1200);
+        $csv = $this->get('/reports/profit/export?period=2026-11&range=month')->assertOk()->streamedContent();
+        $this->assertStringContainsString('Distributor customers subtotal', $csv);
+        $this->assertStringContainsString('Shipped to distributors (not in sales total)', $csv);
         $this->get('/sales?period=2026-11')->assertOk()
             ->assertSeeInOrder(['Sales total', 'Rs 1,346', 'Direct customers', 'Rs 400', 'Distributor customers', 'Rs 946', 'Shipped to distributors', 'Rs 3,000', 'not in sales']);
     }

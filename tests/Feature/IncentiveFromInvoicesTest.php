@@ -161,7 +161,7 @@ class IncentiveFromInvoicesTest extends TestCase
         $this->get('/customers?period=2026-10')->assertOk()->assertSee('ZAMAN MEDICAL STORE')->assertSee('Sales at trade price')->assertSee('for checking only');
         $this->get('/customers?period=2026-10&product='.$this->gyn)->assertOk()->assertSee('ZAMAN MEDICAL STORE')->assertSee('Remove filter Product', false);
         $this->get('/customers/export?period=2026-10')->assertOk()->assertHeader('Content-Type', 'text/csv; charset=UTF-8');
-        $this->get('/dashboard?period=2026-10')->assertOk()->assertSee('From your invoices, at trade price');
+        $this->get('/dashboard?period=2026-10')->assertOk()->assertSee('Direct invoices + distributor files, at net trade price');
     }
 
     public function test_customer_wise_is_a_report_tab_and_by_medical_rep_points_to_distributor_sales(): void
