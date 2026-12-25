@@ -68,7 +68,7 @@
             @endif
         </div>
         <p class="m-0 text-[13px] text-muted">
-            Trade price (DP) is the distribution price. Gross profit per pack is Ex-FP less cost. All prices are in rupees and apply from their start date.
+            Trade price (DP) is the distribution price. Gross profit per pack is trade price less cost, as on the profit reports. All prices are in rupees and apply from their start date.
             @if ($editRows) A row saved here applies from the date in its “From” column ({{ $period->startOfMonth()->format('j M Y') }}, or the day a rate starting later this month begins); to start a rate on another day, use the pencil. @endif
         </p>
         <div class="rounded-xl border border-line bg-sunk p-4 flex flex-wrap items-center justify-between gap-3">

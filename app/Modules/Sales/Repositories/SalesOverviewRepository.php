@@ -7,6 +7,7 @@ use App\Modules\Distribution\Models\Distributor;
 use App\Modules\Sales\Support\DistributorDiscount;
 use App\Modules\Sales\Support\ReportTable;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -14,7 +15,8 @@ use Illuminate\Support\Facades\DB;
  *  - distributors: what we invoiced each distributor, next to what that distributor reports selling
  *    on to its customers (their customer-wise file). This is a monthly comparison only;
  *  - direct: what we invoiced our own direct customers.
- * Invoices less return invoices and credit notes; transfers out are not sales.
+ * Invoices less return invoices and credit notes, by the date each was issued (as on Home and the reports: a
+ * credit note issued in December counts in December); transfers out are not sales.
  */
 class SalesOverviewRepository
 {
@@ -24,6 +26,13 @@ class SalesOverviewRepository
     public function __construct(
         private readonly InvoiceLineRepository $invoiceLines,
     ) {}
+
+    /** The month's invoice lines by issue date, with the page's filters. */
+    private function invoiced(CarbonImmutable $period, array $filters): Builder
+    {
+        return $this->invoiceLines->between($period->startOfMonth(), $period->endOfMonth(), array_diff_key($filters, ['distributor' => 1]))
+            ->when($filters['distributor'] ?? null, fn ($q, $id) => $q->where('i.distributor_id', $id));
+    }
 
     /** @param  array{distributor?: ?int, product?: ?int, rep?: ?int, scope?: ?list<int>}  $filters */
     public function build(string $view, CarbonImmutable $period, array $filters): array
@@ -37,7 +46,7 @@ class SalesOverviewRepository
     /** The headline figures for the month, whatever the view. */
     public function totals(CarbonImmutable $period, array $filters): array
     {
-        $invoiced = $this->invoiceLines->sold($period, filters: $filters)
+        $invoiced = $this->invoiced($period, $filters)
             ->selectRaw('COALESCE(SUM(CASE WHEN i.customer_id IS NULL THEN il.value END), 0) AS to_distributors,
                 COALESCE(SUM(CASE WHEN i.customer_id IS NOT NULL THEN il.value END), 0) AS to_direct')->first();
         $files = $this->files($period, $filters)->selectRaw('COALESCE(SUM(sl.value_tp), 0) AS value, COUNT(DISTINCT sl.customer_id) AS customers, COALESCE('.DistributorDiscount::sumSql('sl').', 0) AS discount')->first();
@@ -55,7 +64,7 @@ class SalesOverviewRepository
 
     private function distributors(CarbonImmutable $period, array $filters): array
     {
-        $invoiced = $this->invoiceLines->sold($period, filters: $filters)->whereNull('i.customer_id')
+        $invoiced = $this->invoiced($period, $filters)->whereNull('i.customer_id')
             ->groupBy('i.distributor_id')
             ->selectRaw('i.distributor_id, SUM(il.units) AS units, SUM(il.bonus) AS bonus, SUM(il.value) AS value')
             ->get()->keyBy('distributor_id');
@@ -92,7 +101,7 @@ class SalesOverviewRepository
 
     private function direct(CarbonImmutable $period, array $filters): array
     {
-        $rows = $this->invoiceLines->sold($period, filters: $filters)->whereNotNull('i.customer_id')
+        $rows = $this->invoiced($period, $filters)->whereNotNull('i.customer_id')
             ->join('customers as c', 'c.id', '=', 'i.customer_id')
             ->leftJoin('medical_reps as mr', 'mr.id', '=', DB::raw(InvoiceLineRepository::REP))
             ->groupBy('c.id', 'c.name', 'c.area')
