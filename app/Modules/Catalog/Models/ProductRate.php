@@ -17,10 +17,11 @@ class ProductRate extends Model
         ];
     }
 
+    /** Gross profit per pack: trade price (DP) less cost, the same rule as the profit reports. */
     public function profitPerPack(): ?float
     {
-        return $this->exfp_price > 0 && $this->cost_price > 0
-            ? round($this->exfp_price - $this->cost_price, 2)
+        return $this->trade_price > 0 && $this->cost_price > 0
+            ? round($this->trade_price - $this->cost_price, 2)
             : null;
     }
 

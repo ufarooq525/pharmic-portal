@@ -25,7 +25,7 @@ class ProfitRepository
         'gross_tp' => ['Gross TP incl. charged bonus', 'money'], 'discount' => ['TP discount', 'money'],
         'value_tp' => ['Net trade value (DP)', 'money'], 'sales_tax' => ['Sales tax', 'money'], 'withholding_tax' => ['WHT', 'money'],
         'billed' => ['Total billed', 'money'], 'value_exfp' => ['Ex-FP value', 'money'], 'cost' => ['Billed cost', 'money'],
-        'profit' => ['Gross profit at Ex-FP', 'money'], 'margin' => ['Margin %', 'pct'],
+        'profit' => ['Gross profit (net TP − cost)', 'money'], 'margin' => ['Margin %', 'pct'],
         'bonus_value' => ['Charged bonus included in TP', 'money'], 'bonus_cost' => ['Bonus cost', 'money'],
         'incentive' => ['Rep incentive', 'money'], 'flagged' => ['Lines for review', 'num'], 'review' => ['Review', 'text'],
     ];
@@ -86,8 +86,9 @@ class ProfitRepository
     private function metrics(array $row): array
     {
         $row['review'] = implode(' and ', array_filter([$row['missing_cost'] ? 'Missing cost' : null, $row['missing_rate'] ? 'Missing Ex-FP' : null]));
-        $row['profit'] = $row['flagged'] ? null : round($row['value_exfp'] - $row['cost'], 4);
-        $row['margin'] = $row['profit'] !== null && $row['value_exfp'] > 0 ? round($row['profit'] / $row['value_exfp'] * 100, 2) : null;
+        // Gross profit is net trade value less billed cost. A missing Ex-FP is flagged but does not change it.
+        $row['profit'] = $row['missing_cost'] ? null : round($row['value_tp'] - $row['cost'], 4);
+        $row['margin'] = $row['profit'] !== null && $row['value_tp'] > 0 ? round($row['profit'] / $row['value_tp'] * 100, 2) : null;
 
         return $row;
     }
@@ -127,7 +128,7 @@ class ProfitRepository
             if ($group === 'items') {
                 $row['date'] = CarbonImmutable::parse($row['issued'])->format('d-m-Y');
                 $row['created'] = fmt_timestamp($row['created_at']);
-                $row['per_pack'] = $row['flagged'] || ! $row['units'] ? null : round($row['exfp_price'] - $row['cost_price'], 2);
+                $row['per_pack'] = $row['profit'] === null || ! $row['units'] ? null : round($row['profit'] / $row['units'], 2);
             } elseif ($group === 'month') {
                 $row['name'] = CarbonImmutable::parse($row['month_key'].'-01')->format('F Y');
             }

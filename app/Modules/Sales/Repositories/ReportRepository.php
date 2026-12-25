@@ -110,20 +110,20 @@ class ReportRepository
         return $table;
     }
 
-    /** Per product: units, bonus, value, cost and margin. */
+    /** Per product: units, bonus, value, cost and margin. Profit is net trade value less billed cost. */
     private function sales(QueryBuilder $lines): array
     {
         $rows = $lines->join('products', 'products.id', '=', 'il.product_id')
             ->selectRaw('products.name AS product, SUM(il.units) AS units, SUM(il.bonus) AS bonus,
                 SUM(il.units * il.exfp_price) AS value_exfp, SUM(il.value) AS value_tp,
-                SUM(il.units * il.cost_price) AS cost, SUM(il.units * il.exfp_price - il.units * il.cost_price) AS profit')
+                SUM(il.units * il.cost_price) AS cost, SUM(il.value - il.units * il.cost_price) AS profit')
             ->groupBy('products.id', 'products.name')->orderByDesc('value_tp')->get()
-            ->map(fn ($r) => (array) $r + ['margin' => $r->value_exfp > 0 ? $r->profit / $r->value_exfp * 100 : null]);
+            ->map(fn ($r) => (array) $r + ['margin' => $r->value_tp > 0 ? $r->profit / $r->value_tp * 100 : null]);
 
         return ReportTable::make([
             'product' => ['Product', 'text'], 'units' => ['Units', 'num'], 'bonus' => ['Bonus', 'num'], 'value_exfp' => ['Value Ex-FP', 'money'],
             'value_tp' => ['Sales at trade price', 'money'], 'cost' => ['Cost', 'money'], 'profit' => ['Profit', 'money'], 'margin' => ['Margin', 'pct'],
-        ], $rows, ['margin' => fn ($t) => $t['value_exfp'] > 0 ? $t['profit'] / $t['value_exfp'] * 100 : null]);
+        ], $rows, ['margin' => fn ($t) => $t['value_tp'] > 0 ? $t['profit'] / $t['value_tp'] * 100 : null]);
     }
 
     /** Per customer (each distributor, each direct customer), biggest first, with their share of the total. */

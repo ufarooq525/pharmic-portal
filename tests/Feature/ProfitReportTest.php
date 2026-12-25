@@ -61,7 +61,7 @@ class ProfitReportTest extends TestCase
         $this->product->rates()->update(['trade_price' => 42, 'exfp_price' => 30, 'cost_price' => 5]);
         $row = $this->report(['group' => 'items'])['rows'][0];
         foreach (['rate' => 1190, 'gross_tp' => 1290, 'discount' => 119, 'value_tp' => 1171, 'bonus_value' => 100, 'bonus_cost' => 300,
-            'cost' => 150, 'value_exfp' => 890, 'profit' => 740, 'per_pack' => 740, 'margin' => 83.15, 'incentive' => 0, 'billed' => $invoice->total] as $key => $value) {
+            'cost' => 150, 'value_exfp' => 890, 'profit' => 1021, 'per_pack' => 1021, 'margin' => 87.19, 'incentive' => 0, 'billed' => $invoice->total] as $key => $value) {
             $this->assertEqualsWithDelta($value, $row[$key], 0.001, $key);
         }
         $this->assertEqualsWithDelta($row['billed'], 1171 + $row['sales_tax'] + $row['withholding_tax'], 0.001);
@@ -76,27 +76,27 @@ class ProfitReportTest extends TestCase
         foreach (['product', 'account', 'month', 'items'] as $group) {
             $data = $this->report(['group' => $group]);
             $this->assertCount($group === 'month' ? 1 : 2, $data['rows']);
-            $this->assertEquals(740, $data['channels']['distributor']['profit']);
-            $this->assertEquals(40, $data['channels']['direct']['profit']);
-            $this->assertEquals(780, $data['totals']['profit']);
-            $this->assertEquals(71.56, $data['totals']['margin']);
+            $this->assertEquals(1040, $data['channels']['distributor']['profit']);
+            $this->assertEquals(80, $data['channels']['direct']['profit']);
+            $this->assertEquals(1120, $data['totals']['profit']);
+            $this->assertEquals(78.32, $data['totals']['margin']);
             $this->assertEquals($summary['totals']['value_tp'], $data['totals']['value_tp']);
         }
-        $this->assertEquals(40, $this->report(['channel' => 'direct'])['totals']['profit']);
-        $this->assertEquals(740, $this->report(['product' => $this->product->id])['totals']['profit']);
-        $this->assertEquals(40, $this->report(['account' => 'c:'.$direct->id])['totals']['profit']);
+        $this->assertEquals(80, $this->report(['channel' => 'direct'])['totals']['profit']);
+        $this->assertEquals(1040, $this->report(['product' => $this->product->id])['totals']['profit']);
+        $this->assertEquals(80, $this->report(['account' => 'c:'.$direct->id])['totals']['profit']);
         $this->assertEquals(0, $this->report(['scope' => []])['totals']['units']);
         $this->actingAs(User::factory()->role('salesman')->create());
         $this->get('/reports/profit?period=2026-11')->assertForbidden();
         $this->get('/reports/profit/export?period=2026-11')->assertForbidden();
         $this->actingAs(User::factory()->role('accountant')->create(['distributor_ids' => [$this->distributor->id]]));
-        $this->get('/reports/profit?period=2026-11&group=account')->assertOk()->assertDontSee('Test Clinic')->assertViewHas('totals', fn ($t) => $t['profit'] == 740);
+        $this->get('/reports/profit?period=2026-11&group=account')->assertOk()->assertDontSee('Test Clinic')->assertViewHas('totals', fn ($t) => $t['profit'] == 1040);
         $csv = $this->get('/reports/profit/export?period=2026-11&group=items')->assertOk()->streamedContent();
         $this->assertStringNotContainsString('Test Clinic', $csv);
         $this->assertStringContainsString('Irfan Enterprises', $csv);
     }
 
-    public function test_unpriced_lines_keep_sales_and_suppress_only_affected_profit_and_margin_including_csv(): void
+    public function test_missing_cost_blanks_only_affected_profit_and_margin_including_csv(): void
     {
         $bad = $this->issue();
         $bad->lines()->update(['cost_price' => 0]);
@@ -110,7 +110,7 @@ class ProfitReportTest extends TestCase
             $this->assertNull($row['profit']);
             $this->assertNull($row['margin']);
         }
-        $this->assertEquals(20, $data['rows'][1]['profit']);
+        $this->assertEquals(40, $data['rows'][1]['profit']);
         $this->get('/reports/profit?period=2026-11&group=items&print=1')->assertOk()->assertSee('Missing cost')->assertSee('Missing Ex-FP')->assertSee($bad->number);
         $csv = $this->get('/reports/profit/export?period=2026-11&group=items')->assertOk()->streamedContent();
         $rows = array_map(fn ($line) => str_getcsv($line, ',', '"', ''), preg_split('/\R/', trim($csv)));
@@ -119,8 +119,9 @@ class ProfitReportTest extends TestCase
         foreach ($rows as $i => $values) {
             $row = array_combine($header, $values);
             $this->assertSame('2026-11-30', $row['Through']);
-            $this->assertSame($i === 2 ? '20' : '', $row['Gross profit at Ex-FP']);
-            $this->assertSame($i === 2 ? '20' : '', $row['Margin %']);
+            // Profit is net TP less cost: only a missing cost blanks it. A missing Ex-FP is still flagged for review.
+            $this->assertSame([0 => '1040', 2 => '40'][$i] ?? '', $row['Gross profit (net TP − cost)']);
+            $this->assertSame([0 => '87.39', 2 => '33.33'][$i] ?? '', $row['Margin %']);
         }
     }
 
@@ -143,7 +144,7 @@ class ProfitReportTest extends TestCase
         $this->assertCount(1, $this->report(['group' => 'items'])['rows']);
     }
 
-    public function test_reversals_and_returns_use_signed_amounts_and_no_margin_on_nonpositive_exfp(): void
+    public function test_reversals_and_returns_use_signed_amounts_and_no_margin_on_nonpositive_net_trade(): void
     {
         $sale = $this->issue();
         $this->post("/invoices/{$sale->id}/cancel", ['reason' => 'Wrong quantity'])->assertSessionHasNoErrors();
@@ -152,7 +153,7 @@ class ProfitReportTest extends TestCase
         $this->assertNull($totals['margin']);
         $this->issue(['kind' => 'return']);
         $totals = $this->report()['totals'];
-        $this->assertEquals(-740, $totals['profit']);
+        $this->assertEquals(-1040, $totals['profit']);
         $this->assertNull($totals['margin']);
     }
 

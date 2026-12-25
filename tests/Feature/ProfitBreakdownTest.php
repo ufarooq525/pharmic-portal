@@ -42,17 +42,18 @@ class ProfitBreakdownTest extends TestCase
         $url = '/reports/profit?range=month&period=2026-11';
         $page = $this->get($url.'&group=rep')->assertOk()->assertSee('Medical reps')->assertSee('No medical rep');
         $rows = $page->viewData('rows')->getCollection()->keyBy('rep_id');
-        $this->assertEquals(40, $rows[$first->id]['profit']);
-        $this->assertEquals(60, $rows[$second->id]['profit']);
-        $this->assertEquals(20, $rows['']['profit']);
-        $this->assertEquals(120, $page->viewData('totals')['profit']);
+        // Net TP 120 less cost 80 per pack.
+        $this->assertEquals(80, $rows[$first->id]['profit']);
+        $this->assertEquals(120, $rows[$second->id]['profit']);
+        $this->assertEquals(40, $rows['']['profit']);
+        $this->assertEquals(240, $page->viewData('totals')['profit']);
         $this->assertEquals(720, $page->viewData('totals')['value_tp']);
         $this->get($url.'&group=account&channel=distributor&account=d:'.$dist->id)
-            ->assertOk()->assertViewHas('totals', fn ($row) => $row['profit'] == 20);
+            ->assertOk()->assertViewHas('totals', fn ($row) => $row['profit'] == 40);
         $this->get($url.'&group=items&rep=0')->assertOk()->assertDontSee($invoice->number)
-            ->assertViewHas('totals', fn ($row) => $row['profit'] == 20);
+            ->assertViewHas('totals', fn ($row) => $row['profit'] == 40);
         $this->get($url."&group=items&channel=direct&account=c:{$clinic->id}&product={$b->id}&rep={$second->id}")
-            ->assertOk()->assertSee($invoice->number)->assertViewHas('totals', fn ($row) => $row['profit'] == 60);
+            ->assertOk()->assertSee($invoice->number)->assertViewHas('totals', fn ($row) => $row['profit'] == 120);
         $csv = $this->get('/reports/profit/export?period=2026-11&group=rep')->assertOk()->streamedContent();
         foreach ([$first->name, $second->name, 'No medical rep'] as $name) {
             $this->assertStringContainsString($name, $csv);

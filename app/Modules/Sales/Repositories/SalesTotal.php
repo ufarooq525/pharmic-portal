@@ -49,14 +49,11 @@ class SalesTotal
         ];
     }
 
-    /**
-     * Direct-invoice profit (billed packs at Ex-FP less cost) plus file profit (net TP less cost).
-     * The margin divides that profit by what it was measured on: direct Ex-FP plus file net TP.
-     */
+    /** Direct-invoice profit plus file profit, both net TP less billed cost; the margin is on net TP. */
     public static function profit(array $direct, array $files): array
     {
-        $flagged = (int) ($direct['flagged'] ?? 0) + (int) $files['flagged'];
-        $basis = (float) ($direct['value_exfp'] ?? 0) + $files['value_tp'];
+        $flagged = (int) ($direct['missing_cost'] ?? 0) + (int) $files['flagged'];
+        $basis = (float) ($direct['value_tp'] ?? 0) + $files['value_tp'];
         $profit = $flagged ? null : round((float) ($direct['profit'] ?? 0) + (float) $files['profit'], 2);
 
         return [

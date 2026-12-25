@@ -52,7 +52,7 @@ class DashboardProfitTest extends TestCase
         $this->product->rates()->update(['exfp_price' => 500, 'cost_price' => 200]);
         $this->issue('2026-11-22', account: 'c:'.$direct->id);
         $home = $this->get('/dashboard?period=2026-11')->assertOk()->assertSee('Monthly gross profit')
-            ->assertSee('View profit report')->assertSee('-Rs 880.00');
+            ->assertSee('View profit report')->assertSee('-Rs 100.00');   // return −(834 − 300) + direct 834 − 400
         $months = $home->viewData('invoiceMonths');
         $this->assertNull($months[0]['profit']);
         foreach (array_slice($months, 1) as $point) {
@@ -62,7 +62,7 @@ class DashboardProfitTest extends TestCase
             $home->assertSee(route('reports.show', ['type' => 'profit', 'period' => $point['month'], 'range' => 'month', 'group' => 'product']));
         }
         $this->actingAs(User::factory()->role('accountant')->create(['distributor_ids' => [$this->distributor->id]]));
-        $this->get('/dashboard?period=2026-11')->assertOk()->assertSee('-Rs 1,480.00')->assertDontSee('-Rs 880.00');
+        $this->get('/dashboard?period=2026-11')->assertOk()->assertSee('-Rs 534.00')->assertDontSee('-Rs 100.00');
     }
 
     public function test_missing_prices_are_not_displayed_as_zero_and_prior_month_survives_empty_month(): void
@@ -70,10 +70,10 @@ class DashboardProfitTest extends TestCase
         $this->get('/dashboard?period=2026-08')->assertOk()->assertDontSee('Monthly gross profit');
         $this->get('/dashboard?period=2026-09')->assertOk()->assertSee('No invoices');
         $this->issue('2026-10-10');
-        $this->get('/dashboard?period=2026-11')->assertOk()->assertSee('Rs 1,480.00')->assertSee('No invoices');
+        $this->get('/dashboard?period=2026-11')->assertOk()->assertSee('Rs 534.00')->assertSee('No invoices');
         $this->issue('2026-11-10')->lines()->update(['cost_price' => 0]);
         $home = $this->get('/dashboard?period=2026-11')->assertOk()->assertSee('Review prices')
-            ->assertSee('Review invoice lines')->assertSee('Rs 1,480.00')
+            ->assertSee('Review invoice lines')->assertSee('Rs 534.00')
             ->assertSee(route('reports.show', ['type' => 'profit', 'period' => '2026-11', 'range' => 'month', 'group' => 'items']));
         $point = last($home->viewData('invoiceMonths'));
         $this->assertSame(1, $point['flagged']);
@@ -86,8 +86,9 @@ class DashboardProfitTest extends TestCase
         $invoice = $this->issue('2026-10-10');
         $this->post('/invoices/'.$invoice->id.'/cancel', ['reason' => 'Wrong order'])->assertSessionHasNoErrors();
         $points = $this->get('/dashboard?period=2026-11')->assertOk()->viewData('invoiceMonths');
-        $this->assertEquals(-1480, $points[2]['profit']);
-        $this->assertEquals(83.15, $points[1]['margin']);
+        // Net TP 2 × 417 = 834 less cost 2 × 150: profit 534, margin 64.03% of net TP.
+        $this->assertEquals(-534, $points[2]['profit']);
+        $this->assertEquals(64.03, $points[1]['margin']);
         $this->issue('2026-11-25');
         $point = last($this->get('/dashboard?period=2026-11')->assertOk()->viewData('invoiceMonths'));
         $this->assertSame(0.0, $point['profit']);

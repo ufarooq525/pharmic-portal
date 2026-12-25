@@ -45,7 +45,7 @@
 @if ($totals['flagged'])
     <div role="note" class="rounded-xl bg-warn-soft px-4 py-3 text-warn">
         <b>{{ $totals['flagged'] }} {{ str('line')->plural($totals['flagged']) }} with missing cost or Ex-FP.</b>
-        Sales are included. Affected profit and margin figures are blank.
+        Sales are included. Profit and margin are blank where the cost is missing.
         @if ($group !== 'items')<a class="font-bold underline no-print" href="{{ $change(['group'=>'items']) }}">Check invoice lines</a>@endif
     </div>
 @endif
@@ -54,7 +54,7 @@
         <div><span>Net trade value (DP)</span><b>{{ fmt_rs($totals['value_tp'],2) }}</b></div>
         <div><span>Billed cost</span><b>{{ fmt_rs($totals['cost'],2) }}</b></div>
         <div><span>Ex-FP value</span><b>{{ fmt_rs($totals['value_exfp'],2) }}</b></div>
-        <div class="profit-result"><span>Gross profit at Ex-FP</span><b>{{ $totals['profit'] === null ? 'Needs review' : fmt_rs($totals['profit'],2) }}</b></div>
+        <div class="profit-result"><span>Gross profit (net TP − cost)</span><b>{{ $totals['profit'] === null ? 'Needs review' : fmt_rs($totals['profit'],2) }}</b></div>
         <div><span>Gross margin</span><b>{{ $margin($totals['margin']) }}</b></div>
     </div>
     <div class="profit-channels">
