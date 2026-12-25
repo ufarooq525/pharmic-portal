@@ -1337,17 +1337,19 @@ document.addEventListener('change', (event) => {
     const product = row.querySelector('select[name$="[product_id]"]');
     if (!batch || !expiry || batch.disabled) return;
     const batches = JSON.parse(form.dataset.batches || '{}')[product.value] || [];
+    // The expiry field is a date picker: set it through the picker so the shown dd-mm-yyyy updates too.
+    const setExpiry = (value) => { if (expiry._flatpickr) expiry._flatpickr.setDate(value || null, false); else expiry.value = value || ''; };
     if (field === product) {
         if (product.value) batch.setAttribute('list', 'batches-' + product.value); else batch.removeAttribute('list');
         if (form.elements.kind?.value !== 'invoice' || (batch.value && !batch.dataset.auto)) return;
         batch.value = batches[0]?.batch || '';
-        expiry.value = batches[0]?.expiry || '';
+        setExpiry(batches[0]?.expiry);
         batch.dataset.auto = batches[0] ? '1' : '';
         if (batches[0]) row.querySelector('[data-batch]').open = true;
     } else if (field === batch) {
         delete batch.dataset.auto;
         const known = batches.find((b) => b.batch === batch.value.trim());
-        if (known) expiry.value = known.expiry || '';
+        if (known) setExpiry(known.expiry);
     }
 });
 document.addEventListener('change', (event) => {

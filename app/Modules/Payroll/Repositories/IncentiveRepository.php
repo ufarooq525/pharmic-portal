@@ -119,7 +119,7 @@ class IncentiveRepository
     /**
      * Incentive per medical rep over any dates (reports), each month on its own basis: invoices before the
      * per-pack start month, packs from it. A per-pack month counts whole (files are monthly). Keyed by rep id;
-     * key 0 is the lines with no rep (what they would earn once one is assigned).
+     * key 0 is the lines with no rep, which earn nothing (as on invoices), so the totals equal what payroll pays.
      *
      * @param  array{scope?: ?list<int>, account?: ?string, product?: ?int, rep?: ?int}  $filters
      * @return Collection<int, object{invoices: int, units: float, bonus: float, value_tp: float, sales: float, incentive: float}>
@@ -148,7 +148,7 @@ class IncentiveRepository
                 ->when($kind === 'd', fn ($lines) => $lines->filter(fn ($l) => $l['source'] !== 'Direct' && (int) $l['distributor_id'] === (int) $id))
                 ->groupBy(fn ($l) => (int) $l['rep_id'])
                 ->each(function (Collection $lines, int $rep) use ($rows) {
-                    $sums = (array) self::sums($lines, earned: $rep !== 0);
+                    $sums = (array) self::sums($lines);
                     $add = ['invoices' => $sums['invoices'], 'units' => $sums['units'], 'bonus' => (float) $lines->sum('bonus'),
                         'value_tp' => round((float) $lines->sum(fn ($l) => $l['gross'] - $l['discount']), 2), 'sales' => $sums['sales'], 'incentive' => $sums['incentive']];
                     $before = $rows->get($rep, array_fill_keys(array_keys($add), 0.0));
