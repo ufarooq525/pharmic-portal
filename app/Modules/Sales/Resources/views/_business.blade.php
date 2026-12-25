@@ -15,7 +15,7 @@
     $claims = $b['discountClaims'] + $b['bonusClaims'];
     $topics = [
         'sales' => ['trend', 'Company sales', $moneyText($b['salesTotal']['value_tp']), 'Direct invoices + distributor files less '.\App\Modules\Sales\Support\DistributorDiscount::PERCENT.'%', 'How much have we sold?'],
-        'profit' => ['profit', 'Gross profit', $moneyText($sales['profit']), $sales['flagged'] ? $sales['flagged'].' lines with missing rates' : 'Margin '.$percent($sales['margin']).' on Ex-FP', 'How much gross profit have we made?'],
+        'profit' => ['profit', 'Gross profit', $moneyText($b['profitTotal']['profit']), $b['profitTotal']['flagged'] ? $b['profitTotal']['flagged'].' lines with missing rates' : 'Margin '.$percent($b['profitTotal']['margin']).' · direct and distributor customers', 'How much gross profit have we made?'],
         'collections' => ['cash', 'Payments received', $moneyText($b['collected']), 'Claims excluded · '.$moneyText($claims), 'How much money have we collected?'],
         'balances' => ['wallet', 'Outstanding', $moneyText($b['outstanding']), 'To collect from '.fmt_num($b['owing']).' '.str('account')->plural($b['owing']), 'Who still owes us money?'],
         'reps' => ['people', 'Rep sales', $moneyText($team['net']), fmt_num($team['bought']).' distinct '.str('buyer')->plural($team['bought']).' · separate from turnover', 'How are our medical reps performing?'],

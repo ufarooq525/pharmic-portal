@@ -49,6 +49,7 @@ class BusinessOverviewRepository
         return [
             'range' => $range, 'sales' => $profit['totals'], 'channels' => $profit['channels'],
             'files' => $files, 'salesTotal' => SalesTotal::add($profit['channels']['direct'] ?? [], $files),
+            'profitTotal' => SalesTotal::profit($profit['channels']['direct'] ?? [], $files),
             'collected' => round($payments->sum('amount'), 2), 'receipts' => $payments->sum('receipts'),
             'collectors' => $details ? $payments : collect(),
             'discountClaims' => $credits->where('type', PaymentType::DiscountClaim->value)->sum('amount'),

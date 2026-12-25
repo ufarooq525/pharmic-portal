@@ -28,7 +28,7 @@ class SalesTotalTest extends TestCase
         $distributor = Distributor::whereName('Irfan Enterprises')->firstOrFail();
         $rep = MedicalRep::where('is_active', true)->orderBy('id')->firstOrFail();
         $gyn = Product::whereCode('GYN')->firstOrFail();
-        $gyn->rates()->update(['trade_price' => 100, 'sales_tax_rate' => 0, 'withholding_tax_rate' => 0]);
+        $gyn->rates()->update(['trade_price' => 100, 'exfp_price' => 80, 'cost_price' => 60, 'sales_tax_rate' => 0, 'withholding_tax_rate' => 0]);
         $direct = app(SaveDirectCustomer::class)->handle(['name' => 'Direct store'], $rep->id);
         Customer::create(['name' => 'Test store', 'match_key' => '101', 'code' => '101', 'distributor_id' => $distributor->id,
             'first_seen' => '2026-11-01', 'last_seen' => '2026-11-01']);
@@ -53,6 +53,13 @@ class SalesTotalTest extends TestCase
             ->assertSeeInOrder(['Company sales', 'Rs 1,346.35', 'Direct invoices + distributor files less 10%'])
             ->assertSeeInOrder(['Direct customers', '400.00', 'Distributor customers', '1,051.50', '105.15', '946.35', 'Sales total', '1,346.35'])
             ->assertSeeInOrder(['Shipped to distributors', 'Invoices to distributors', '3,000.00']);
+        // Profit: direct 4 × (80 − 60) = 80.00; files 946.35 − 10 × 60 = 346.35; total 426.35 on 320 + 946.35 = 33.67%.
+        // The shipment's 30 × (80 − 60) = 600.00 is shown apart.
+        $this->get('/dashboard?range=month&period=2026-11')->assertOk()
+            ->assertSeeInOrder(['Gross profit', 'Rs 426.35', 'Margin 33.67%'])
+            ->assertSeeInOrder(['Gross profit by channel', 'Direct customers', '320.00', '240.00', '80.00', '25%',
+                'Distributor customers', '946.35', '600.00', '346.35', '36.6%', 'Company total', '1,346.35', '840.00', '426.35', '33.67%',
+                'Shipped to distributors', 'Invoices to distributors', '3,000.00', '2,400.00', '1,800.00', '600.00']);
         $this->get('/sales?period=2026-11')->assertOk()
             ->assertSeeInOrder(['Sales total', 'Rs 1,346', 'Direct customers', 'Rs 400', 'Distributor customers', 'Rs 946', 'Shipped to distributors', 'Rs 3,000', 'not in sales']);
     }
