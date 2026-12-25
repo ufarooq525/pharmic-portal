@@ -71,6 +71,10 @@ class SalesTotalTest extends TestCase
         $csv = $this->get('/reports/profit/export?period=2026-11&range=month')->assertOk()->streamedContent();
         $this->assertStringContainsString('Distributor customers subtotal', $csv);
         $this->assertStringContainsString('Shipped to distributors (not in sales total)', $csv);
+        // The Summary report leads with the same sales total; its document table still lists every invoice (3,400 at TP).
+        $this->get('/reports/summary?period=2026-11&range=month')->assertOk()
+            ->assertSeeInOrder(['Sales total', 'Rs 1,346.35', 'Direct customers + distributor customers less 10%', 'Invoiced at trade price', 'Rs 3,400.00', 'incl. shipments to distributors'])
+            ->assertSeeInOrder(['Net TP by channel', 'Direct customers', '400.00', 'Distributor customers', '946.35', 'Shipped to distributors (not in sales total)', '3,000.00']);
         $this->get('/sales?period=2026-11')->assertOk()
             ->assertSeeInOrder(['Sales total', 'Rs 1,346', 'Direct customers', 'Rs 400', 'Distributor customers', 'Rs 946', 'Shipped to distributors', 'Rs 3,000', 'not in sales']);
     }

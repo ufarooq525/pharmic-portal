@@ -25,7 +25,7 @@
         $keepRange+=['group'=>$filters['group'],'channel'=>$filters['channel']];
     }
     $notes = [
-        'summary' => 'Invoices, return invoices and credit notes in these dates; the Net line is what counts. Transfers out are not sales and are left out. Payments and claims received are for the chosen customer, in the same dates.',
+        'summary' => 'Sales total = direct customers’ invoices + the distributors’ customer-wise files less 10%. The table is every document in these dates: invoices, return invoices and credit notes, with the Net line, including invoices to distributors (shipments, not sales). Transfers out are left out. Payments and claims received are for the chosen customer, in the same dates.',
         'accounts' => 'Each distributor and each direct customer, biggest first. Share is their part of sales at trade price in these dates.',
         'incentive' => 'Incentive is Ex-FP value × the product’s incentive % on the invoice date, credited to the medical rep chosen on each invoice. Returns and credit notes take it back. Bonus earns no incentive.',
         'months' => 'One line per month, by invoice date.',
@@ -123,7 +123,7 @@
             <div class="flex flex-wrap items-center gap-x-5 gap-y-2 rounded-xl border border-line px-4 py-3">
                 <b>Net TP by channel</b>
                 @foreach ($channels as $channel=>$amounts)
-                    <span>{{ $channel === 'direct' ? 'Direct customers' : 'Distributors' }} · <b>{{ fmt_rs($amounts['value_tp'],2) }}</b></span>
+                    <span>{{ \App\Modules\Sales\Repositories\ProfitRepository::CHANNELS[$channel] ?? $channel }}{{ $channel === 'distributor' ? ' (not in sales total)' : '' }} · <b>{{ fmt_rs($amounts['value_tp'],2) }}</b></span>
                 @endforeach
                 <a class="font-bold no-print" href="{{ route('reports.show',['type'=>'profit'] + request()->except(['page','print','group','channel'])) }}">View profit →</a>
             </div>
