@@ -178,6 +178,9 @@ vendor/bin/pint                  # code style
 - **Still open:**
   - The owner chooses the per-pack start month (Payroll → Per-pack preview). Until then pay is unchanged.
   - Salesman payroll from the salesman per-pack rate (report only today).
-  - Q16: 403 errors from the hosting bot check.
+  - Q16 (403 errors from the hosting bot check): not reproducible as of 26 Dec 2026. Browsers, scripts, link
+    previews, a cloud address and a 40-request burst all got through; only a fake Googlebot is refused (normal
+    CDN check). If it returns: the app's own 403 says "You don't have permission…" (fix the role); a plain
+    Hostinger page is the bot check (hPanel setting, owner only). Ask for the time, page and network.
   - MR base salary and phone numbers still to be added.
   - The client fills in the company details on Company settings.
