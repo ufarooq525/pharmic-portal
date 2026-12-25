@@ -162,7 +162,7 @@ vendor/bin/pint                  # code style
 ## Live state (as of 26 Dec 2026)
 
 - **Data:** real use since the September 2026 go-live.
-- **Deployed:** `main` up to #67 (production build `b8f3642`). All migrations have run on production.
+- **Deployed:** `main` up to #70 (production build `386dcb3`). All migrations have run on production.
 - **Merged PRs:**
   - #3–#11: UI/UX audit fixes, Company settings, go-live changes, Reports redesign.
   - #12–#48: Lotvia UI and phases 1–6 (direct customers, per-pack preview, payroll and PF, payment
@@ -173,6 +173,8 @@ vendor/bin/pint                  # code style
   - #59–#61, #64: sales total and profit on net trade price (direct + files less 10%).
   - #62: salesman cash ledger and challans. #63, #66: batches and expiry, auto-split.
   - #65: per-pack incentive in reports. #67: Sales overview counts by issue date.
+  - #69: batch expiry shown in the date picker; per-pack wording on payroll and Rep performance.
+  - #70: on By medical rep, packs with no rep earn nothing, so the total equals payroll.
 - **Still open:**
   - The owner chooses the per-pack start month (Payroll → Per-pack preview). Until then pay is unchanged.
   - Salesman payroll from the salesman per-pack rate (report only today).
