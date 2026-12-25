@@ -135,7 +135,11 @@
             </table>
         </div>
         {{ $page->links() }}
-        <p class="m-0 text-[13px] text-muted">Incentives use this month’s invoice percentages at Ex-FP, less returns and credit notes. Distributor files and per-pack estimates stay in the preview.</p>
+        @if (\App\Modules\Payroll\Support\IncentiveBasis::perPack($period))
+            <p class="m-0 text-[13px] text-muted">Incentives are paid per pack this month: each rep’s packs on direct invoices and distributor customer files, less returns and credit notes. See the per-pack tab for the lines.</p>
+        @else
+            <p class="m-0 text-[13px] text-muted">Incentives use this month’s invoice percentages at Ex-FP, less returns and credit notes. Distributor files and per-pack estimates stay in the preview.</p>
+        @endif
     </section>
     @if ($canEdit)
         @include('payroll::entries')
