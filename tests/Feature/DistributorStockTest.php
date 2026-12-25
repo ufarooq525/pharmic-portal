@@ -3,13 +3,16 @@
 namespace Tests\Feature;
 
 use App\Models\User;
+use App\Modules\Access\Models\Role;
 use App\Modules\Catalog\Models\Product;
 use App\Modules\Distribution\Models\Distributor;
 use App\Modules\Imports\Actions\ConfirmImport;
 use App\Modules\Imports\Models\Import;
 use App\Modules\Sales\Models\ClosedMonth;
 use App\Modules\Sales\Models\StockMovement;
+use App\Modules\Sales\Repositories\DistributorStockRepository;
 use App\Modules\Sales\Support\MonthLock;
+use Carbon\CarbonImmutable;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -84,6 +87,41 @@ class DistributorStockTest extends TestCase
         $this->save(null)->assertSessionHasNoErrors();
         $this->assertNull($this->row()['opening']);
         $this->assertEquals($stock, StockMovement::sum('units'));
+    }
+
+    public function test_inventory_adds_what_the_distributors_hold_to_our_stock(): void
+    {
+        $this->post('/invoices', ['account' => 'd:'.$this->d->id, 'issued_on' => '2026-11-12', 'kind' => 'invoice', 'action' => 'issue',
+            'lines' => [['product_id' => $this->p->id, 'units' => 30, 'bonus' => 4]]])->assertSessionHasNoErrors();
+        $file = $this->file();
+        $this->save(0)->assertSessionHasNoErrors();
+        $sending = Distributor::where('is_direct', false)->count();
+
+        // Several distributors at once give each one the same figures as its own page.
+        $all = app(DistributorStockRepository::class)
+            ->months(Distributor::where('is_direct', false)->get(), CarbonImmutable::parse('2026-11-01'));
+        $this->assertSame($this->row()['closing'], $all[$this->d->id]['rows'][$this->p->id]['closing']);
+
+        $page = $this->get('/inventory?period=2026-11')->assertOk()->assertSee('Our stock + distributors’ stock');
+        $ours = $page->viewData('rows')->firstWhere('id', $this->p->id)['closing'];
+        $held = $page->viewData('atDistributors')['products'][$this->p->id];
+        // 30 + 4 delivered, 10 + 2 sold to customers: 22 worked out. The other distributors have no figures yet.
+        $this->assertEquals(['packs' => 22, 'reported' => 0, 'expected' => 1, 'unknown' => $sending - 1], $held);
+        $page->assertSee(fmt_num($ours + 22));
+
+        // A verified stock report's closing count wins over the worked-out figure.
+        $file->update(['stock_report' => ['period_from' => '2026-11-01', 'period_to' => '2026-11-30', 'items' => [['name' => $this->p->name, 'opening_units' => 0, 'closing_units' => 14]]],
+            'stock_report_checks' => array_map(fn ($key) => ['key' => $key, 'ok' => true], ['ssr_totals', 'ssr_period', 'ssr_distributor'])]);
+        $held = $this->get('/inventory?period=2026-11')->viewData('atDistributors')['products'][$this->p->id];
+        $this->assertEquals([14, 1, 0], [$held['packs'], $held['reported'], $held['expected']]);
+
+        // Only for those who may see the files, and only their distributors.
+        $this->actingAs(User::factory()->role('accounts')->create(['distributor_ids' => [$this->d->id]]));
+        $this->assertSame(1, $this->get('/inventory?period=2026-11')->assertOk()->viewData('atDistributors')['distributors']);
+        $role = Role::create(['name' => 'Stock only']);
+        $role->permissionRows()->create(['permission' => 'stock.view']);
+        $this->actingAs(User::factory()->withRole($role)->create());
+        $this->get('/inventory?period=2026-11')->assertOk()->assertViewHas('atDistributors', null)->assertDontSee('Our stock + distributors’ stock');
     }
 
     public function test_only_verified_full_month_reports_supply_openings_and_variance(): void

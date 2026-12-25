@@ -4,11 +4,13 @@ namespace App\Modules\Sales\Http\Controllers\Web;
 
 use App\Modules\Catalog\Models\Product;
 use App\Modules\Catalog\Repositories\ProductRepository;
+use App\Modules\Distribution\Repositories\DistributorRepository;
 use App\Modules\Ledger\Models\SupplierAccount;
 use App\Modules\Sales\Actions\CorrectProduct;
 use App\Modules\Sales\Enums\StockMovementType;
 use App\Modules\Sales\Http\Requests\CorrectProductRequest;
 use App\Modules\Sales\Models\StockMovement;
+use App\Modules\Sales\Repositories\DistributorStockRepository;
 use App\Modules\Sales\Repositories\InventoryRepository;
 use App\Modules\Sales\Repositories\StockReceiptRepository;
 use App\Support\Period;
@@ -18,7 +20,7 @@ use Illuminate\View\View;
 
 class InventoryController
 {
-    public function index(Request $request, InventoryRepository $inventory, ProductRepository $products): View
+    public function index(Request $request, InventoryRepository $inventory, ProductRepository $products, DistributorRepository $distributors, DistributorStockRepository $distributorStock): View
     {
         $period = Period::fromRequest($request);
         $canReceive = $request->user()->can('stock.receive');
@@ -28,6 +30,9 @@ class InventoryController
             'suppliers' => $canReceive ? SupplierAccount::orderBy('name')->pluck('name', 'id') : collect(),
             'period' => $period,
             'rows' => $inventory->stockFor($period),
+            // Our stock beside what the distributors hold, for those who may see the distributors' files.
+            'atDistributors' => $request->user()->can('imports.view')
+                ? $distributorStock->totals($distributors->visible($request->user()->visibleDistributorIds(), ['id', 'name']), $period) : null,
             'products' => $products->active(['id', 'name', 'code']),
             'canReceive' => $canReceive,
             'canRevert' => $request->user()->can('stock.revert'),
