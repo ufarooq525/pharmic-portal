@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\User;
+use App\Modules\Access\Models\Role;
 use App\Modules\Billing\Models\Invoice;
 use App\Modules\Catalog\Models\Product;
 use App\Modules\Distribution\Models\Customer;
@@ -154,13 +155,34 @@ class IncentiveFromInvoicesTest extends TestCase
         $this->assertEqualsWithDelta(10, $build(ReportType::Customers)['totals']['units'], 0.001);   // the file, to verify
 
         $this->get('/reports/sales?period=2026-10')->assertOk()->assertSee('from issued invoices');
-        // Customer-wise sales live on Distributor customers now; the old addresses go there (R4b).
-        $this->get('/reports/customers?period=2026-10')->assertRedirect('/customers?period=2026-10');
+        // Customer-wise is also a report tab again, beside By medical rep; the older address still goes to Distributor customers.
+        $this->get('/reports/customers?period=2026-10')->assertOk()->assertSee('ZAMAN MEDICAL STORE')->assertSee('for checking only');
         $this->get('/customer-wise?period=2026-10')->assertRedirect('/customers?period=2026-10');
         $this->get('/customers?period=2026-10')->assertOk()->assertSee('ZAMAN MEDICAL STORE')->assertSee('Sales at trade price')->assertSee('for checking only');
         $this->get('/customers?period=2026-10&product='.$this->gyn)->assertOk()->assertSee('ZAMAN MEDICAL STORE')->assertSee('Remove filter Product', false);
         $this->get('/customers/export?period=2026-10')->assertOk()->assertHeader('Content-Type', 'text/csv; charset=UTF-8');
         $this->get('/dashboard?period=2026-10')->assertOk()->assertSee('Direct invoices + distributor files, at net trade price');
+    }
+
+    public function test_customer_wise_is_a_report_tab_and_by_medical_rep_points_to_distributor_sales(): void
+    {
+        $rep = MedicalRep::orderBy('id')->firstOrFail();
+        $this->confirmFileSellingTo($rep->id);
+
+        $this->get('/reports/customers?period=2026-10&rep='.$rep->id)->assertOk()
+            ->assertSee('ZAMAN MEDICAL STORE')->assertSee($rep->name)->assertSee('never change stock, the ledger or incentive');
+        $this->get('/reports/incentive?period=2026-10')->assertOk()
+            ->assertSee('Distributor customer sales are not in this report')
+            ->assertSee(e(route('reports.performance', ['period' => '2026-10', 'range' => 'month'])), false)
+            ->assertSee(route('reports.show', ['type' => 'customers', 'period' => '2026-10']), false);
+
+        // The files' data needs the imports permission: no tab, no link, no report.
+        $role = Role::create(['name' => 'Reports only']);
+        $role->permissionRows()->create(['permission' => 'dashboard.view']);
+        $this->actingAs(User::factory()->withRole($role)->create());
+        $this->get('/reports/incentive?period=2026-10')->assertOk()->assertSee('Rep performance')
+            ->assertDontSee(route('reports.show', ['type' => 'customers', 'period' => '2026-10']), false);
+        $this->get('/reports/customers?period=2026-10')->assertForbidden();
     }
 
     public function test_the_sales_overview_puts_our_invoices_next_to_what_distributors_sold_on(): void

@@ -13,6 +13,7 @@
         @if(auth()->user()->visibleDistributorIds() === null)
             <a class="btn" href="{{ route('suppliers.index',$month) }}">Supplier ledger</a>
         @endif
+        <a class="btn" href="{{ route('ledger.cash',$month) }}">Salesman cash</a>
         @can('ledger.record')
             <a class="btn" data-no-soft href="{{ asset('offline/index.html') }}">Offline work</a>
         @endcan
@@ -27,6 +28,19 @@
             <a class="tab" href="{{ route('ledger.index', $month + ['type' => $key ?: null]) }}" @if ((string) request('type') === $key) aria-current="page" @endif>{{ $label }}</a>
         @endforeach
     </nav>
+    @if ($reps->isNotEmpty())
+        <form method="get" action="{{ route('ledger.direct') }}" class="flex flex-wrap items-end gap-2 no-print" aria-label="Medical rep ledger">
+            <input type="hidden" name="period" value="{{ $period->format('Y-m') }}">
+            <label class="label min-w-0" for="rep-ledger">Medical rep ledger
+                <select id="rep-ledger" name="rep" class="field mt-1" data-native required>
+                    <option value="">Choose a medical rep</option>
+                    @foreach ($reps as $id => $name)<option value="{{ $id }}">{{ $name }}</option>@endforeach
+                </select>
+            </label>
+            <button class="btn">Open rep ledger</button>
+            <span class="text-[13px] text-muted">Their sales, collections and what is still due, for {{ $period->format('F Y') }}.</span>
+        </form>
+    @endif
     <section class="book-stats" aria-label="Balances for the selected account type">
         <div class="book-focus"><span>Total outstanding</span><strong>{{ fmt_rs($summary->due, 2) }}</strong></div>
         @foreach (['accounts' => 'Total accounts', 'outstanding' => 'Outstanding', 'advance' => 'In advance', 'settled' => 'Settled'] as $key => $label)

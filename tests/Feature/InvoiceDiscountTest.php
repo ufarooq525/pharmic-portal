@@ -96,4 +96,34 @@ class InvoiceDiscountTest extends TestCase
         }
         $this->assertDatabaseCount('invoices', 0);
     }
+
+    public function test_each_line_can_have_its_own_discount_and_blank_lines_use_the_all_lines_percent(): void
+    {
+        $draft = ['discount_percent' => 5] + $this->draft;
+        $draft['lines'][0]['discount_percent'] = '10';   // GYN 10 × 408: own 10%
+        $draft['lines'][1]['discount_percent'] = '';     // PRO 10 × 1105: the 5% for all lines
+        $this->postJson('/invoices/preview', $draft)->assertOk()->assertSee('960.50')->assertSee('14,240.35')->assertDontSee('TP discount (');
+        $this->post('/invoices', $draft)->assertSessionHasNoErrors();
+        $invoice = Invoice::sole();
+        $this->assertEquals([960.5, 14169.5, 70.85, 14240.35], [$invoice->discount_amount, $invoice->value, $invoice->withholding_tax, $invoice->total]);
+        $this->assertEquals([[10, 408], [5, 552.5]], $invoice->lines->map(fn ($l) => [$l->discount_percent, $l->discount_amount])->all());
+        $this->get('/invoices/'.$invoice->id.'/print')->assertOk()->assertSee('TP discount')->assertDontSee('TP discount (')->assertSeeInOrder(['408.00', '10%', '552.50', '5%']);
+
+        // A correction starts from the line's own % where it differs; the credit note keeps each line's %.
+        $this->get('/invoices?period=2026-11&correct='.$invoice->id)->assertOk()
+            ->assertSee('name="lines[0][discount_percent]" type="number" min="0" max="100" step="0.01" inputmode="decimal" value="10"', false)
+            ->assertSee('name="lines[1][discount_percent]" type="number" min="0" max="100" step="0.01" inputmode="decimal" value=""', false);
+        $this->post('/invoices', ['corrects' => $invoice->id, 'correction_reason' => 'Wrong discount'] + $this->draft)->assertSessionHasNoErrors();
+        $this->assertEquals([10, 5], $invoice->creditNote->lines->pluck('discount_percent')->all());
+        $this->assertEqualsWithDelta(0, Invoice::where('id', '!=', $invoice->replacement->id)->sum('total'), 0.001);
+    }
+
+    public function test_an_invalid_line_discount_is_named_by_its_line(): void
+    {
+        $draft = $this->draft;
+        $draft['lines'][1]['discount_percent'] = '100.01';
+        $this->postJson('/invoices/preview', $draft)->assertUnprocessable()->assertJsonValidationErrors('lines.1.discount_percent');
+        $this->post('/invoices', $draft)->assertSessionHasErrors(['lines.1.discount_percent' => 'Line 2: enter a discount from 0 to 100 with up to two decimal places.']);
+        $this->assertDatabaseCount('invoices', 0);
+    }
 }

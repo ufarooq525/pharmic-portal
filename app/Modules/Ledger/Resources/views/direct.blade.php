@@ -57,6 +57,37 @@
         <x-kpi class="max-sm:col-span-2" :label="$rep !== null ? 'Due · '.$repLabel($rep) : 'Unpaid invoices'" :value="fmt_rs(($share ?? $shares->sum())/100,2)" :note="'Through '.$range->to->format('d M Y')" />
     </div>
 
+    @if ($repSales)
+        <section class="card gap-4" aria-labelledby="rep-sales-h">
+            <h2 id="rep-sales-h" class="card-title">{{ $repLabel($rep) }} · sales {{ $range->label() }}</h2>
+            <div class="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                <x-kpi label="Direct sales" :value="fmt_rs($repSales['direct'],2)" note="Invoices to direct customers" />
+                <x-kpi label="Distributor sales" :value="fmt_rs($repSales['distributor'],2)" note="From distributor files" />
+                <x-kpi label="Total sales" :value="fmt_rs($repSales['total'],2)" note="Direct + distributor" />
+                <x-kpi label="Collected" :value="fmt_rs($repSales['collected'],2)" note="Receipts matched to this rep" />
+            </div>
+            @if ($repSales['customers']->isNotEmpty())
+                <div class="table-wrap">
+                    <table class="data" data-cards="1 4">
+                        <thead><tr><th scope="col">Distributor customer</th><th scope="col">Distributor</th><th scope="col" class="r">Units</th><th scope="col" class="r">Net sales (Rs)</th></tr></thead>
+                        <tbody>
+                        @foreach ($repSales['customers'] as $c)
+                            <tr><td>{{ $c['customer'] }}</td><td>{{ $c['distributor'] }}</td><td class="r">{{ fmt_num($c['units']) }}</td><td class="r">{{ fmt_num($c['net'],2) }}</td></tr>
+                        @endforeach
+                        </tbody>
+                        <tfoot><tr><td>Total</td><td></td><td class="r">{{ fmt_num($repSales['customers']->sum('units')) }}</td><td class="r">{{ fmt_num($repSales['distributor'],2) }}</td></tr></tfoot>
+                    </table>
+                </div>
+            @endif
+            <p class="m-0 text-[13px] text-muted">
+                Sales are at trade price less discount, before tax. Distributor sales come from confirmed customer-wise files and carry no balance: the distributor owes for its own invoices.
+                Collected and Due include tax.
+                @if ($repSales['partial']) Distributor files are monthly, so {{ implode(', ', $repSales['partial']) }} {{ count($repSales['partial']) === 1 ? 'is' : 'are' }} left out: choose whole months to include {{ count($repSales['partial']) === 1 ? 'it' : 'them' }}. @endif
+                @can('dashboard.view')<a href="{{ route('reports.performance', $month + ['rep' => $rep]) }}">Rep performance</a> breaks these sales down by product and month.@endcan
+            </p>
+        </section>
+    @endif
+
     @if ($shares->sum() > 0)
         <details class="rounded-2xl border border-line bg-surface p-4">
             <summary class="cursor-pointer font-bold">Unpaid invoices by rep · {{ $range->to->format('d M Y') }}</summary>

@@ -231,6 +231,7 @@
                                     <noscript><button class="btn btn-sm">Save</button></noscript>
                                 </form>
                                 <a href="{{ route('customers.products.edit', ['customer' => $c] + $month) }}" data-force-drawer data-drawer="#product-reps" class="inline-flex items-center min-h-10 text-sm font-semibold text-accent print:hidden">Product reps</a>
+                                <a href="{{ route('customers.salesmen.edit', ['customer' => $c] + $month) }}" data-force-drawer data-drawer="#product-salesmen" class="inline-flex items-center min-h-10 text-sm font-semibold text-accent print:hidden">Salesmen</a>
                             @else
                                 {{ $c->medicalReps->first()?->name ?? 'Not assigned' }}
                             @endif

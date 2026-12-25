@@ -36,12 +36,12 @@
             </p>
         @endif
         <div class="table-wrap">
-            <table class="data" data-cards="1 5 8 9">
+            <table class="data" data-cards="1 5 9 10">
                 <thead>
                 <tr>
                     <th scope="col">Product</th><th scope="col" class="r">{{ $editRows && $canReceive ? 'Starting stock' : 'Opening' }}</th>
                     <th scope="col" class="r" title="Stock received + return invoices">In</th><th scope="col" class="r" title="Invoiced units + bonus + Transfer out">Out</th>
-                    <th scope="col" class="r">Closing</th><th scope="col" class="r">Value at cost</th><th scope="col" class="r">Lasts</th><th scope="col">Status</th>
+                    <th scope="col" class="r">Closing</th><th scope="col" class="r">Value at cost</th><th scope="col" class="r" title="Closing stock × Ex-FP price">Value at Ex-FP</th><th scope="col" class="r">Lasts</th><th scope="col">Status</th>
                     <th scope="col" class="sticky-end"><span class="sr-only">Actions</span></th>
                 </tr>
                 </thead>
@@ -59,7 +59,13 @@
                                 </div>
                             </td>
                         @else
-                            <td class="font-bold"><span class="row-name">{{ $r['name'] }}</span></td>
+                            <td class="font-bold"><span class="row-name">{{ $r['name'] }}</span>
+                                @if ($first = $batches[$r['id']][0] ?? null)
+                                    @if ($first['expiry'])
+                                        <span class="block text-[12px] font-normal {{ match (\App\Modules\Sales\Repositories\StockBatches::status($first['expiry'])) { 'expired' => 'text-bad', 'soon' => 'text-warn', default => 'text-muted' } }}">Earliest expiry {{ \Carbon\CarbonImmutable::parse($first['expiry'])->format('d-m-Y') }} · batch {{ $first['batch'] }}</span>
+                                    @endif
+                                @endif
+                            </td>
                         @endif
                         @if ($editRows && $canReceive)
                             <td class="r">
@@ -73,6 +79,7 @@
                         <td class="r" title="Invoiced {{ fmt_num($r['sold']) }} + bonus {{ fmt_num($r['bonus']) }} · transferred out {{ fmt_num($r['transferred']) }}">{{ fmt_num($r['stock_out']) }}</td>
                         <td class="r font-extrabold">{{ fmt_num($r['closing']) }}</td>
                         <td class="r">{{ fmt_num($r['value_cost']) }}</td>
+                        <td class="r">{{ fmt_num($r['value_exfp']) }}</td>
                         <td class="r">{{ $r['cover'] !== null ? fmt_num($r['cover'], 1).' mo' : '–' }}</td>
                         <td><x-chip :tone="$levels[$r['level']][1]">{{ $levels[$r['level']][0] }}</x-chip></td>
                         <td class="sticky-end whitespace-nowrap text-right">
@@ -91,14 +98,58 @@
                 <tfoot>
                 <tr>
                     <td>Total</td><td class="r">{{ fmt_num($sum('opening')) }}</td><td class="r">{{ fmt_num($sum('stock_in')) }}</td><td class="r">{{ fmt_num($sum('stock_out')) }}</td>
-                    <td class="r">{{ fmt_num($sum('closing')) }}</td><td class="r">{{ fmt_num($sum('value_cost')) }}</td><td></td><td></td><td class="sticky-end"></td>
+                    <td class="r">{{ fmt_num($sum('closing')) }}</td><td class="r">{{ fmt_num($sum('value_cost')) }}</td><td class="r">{{ fmt_num($sum('value_exfp')) }}</td><td></td><td></td><td class="sticky-end"></td>
                 </tr>
                 </tfoot>
             </table>
         </div>
         {{ $stockPage->links() }}
-        <p class="text-[13px] text-muted"><b>In</b> = stock received + return invoices. <b>Out</b> = units invoiced with their bonus, plus transfers out (expired or damaged). <b>Closing</b> = opening + in − out. <b>Lasts</b> = how many months the closing stock covers at the last three months’ pace. Prices and tax rates are under Products & prices.</p>
+        <p class="text-[13px] text-muted"><b>In</b> = stock received + return invoices. <b>Out</b> = units invoiced with their bonus, plus transfers out (expired or damaged). <b>Closing</b> = opening + in − out. <b>Value at Ex-FP</b> = closing × the product’s Ex-FP price. <b>Lasts</b> = how many months the closing stock covers at the last three months’ pace. Prices and tax rates are under Products & prices.</p>
     </section>
+
+    @if ($atDistributors && $atDistributors['distributors'])
+        @php($held = $atDistributors['products'])
+        @php($ours = $rows->sum('closing'))
+        @php($theirs = collect($held)->sum('packs'))
+        @php($gaps = collect($held)->sum('unknown'))
+        <section class="card gap-4" aria-labelledby="combined-h">
+            <h2 id="combined-h" class="card-title card-title-icon"><span class="card-icon" style="--tone: var(--sky-c3)"><x-icon name="warehouse" /></span>Our stock + distributors’ stock · end of {{ $period->format('F Y') }}</h2>
+            <div class="grid grid-cols-[repeat(auto-fit,minmax(190px,1fr))] gap-3.5">
+                <x-kpi label="Our stock" :value="fmt_num($ours)" note="closing packs" />
+                <x-kpi label="At distributors" :value="fmt_num($theirs)" :note="$atDistributors['distributors'].' '.str('distributor')->plural($atDistributors['distributors'])" />
+                <x-kpi label="Total in the market" :value="fmt_num($ours + $theirs)" :note="$gaps ? 'some distributor figures missing' : 'all packs, with bonus'" />
+            </div>
+            <div class="table-wrap">
+                <table class="data" data-cards="1 4">
+                    <thead><tr>
+                        <th scope="col">Product</th><th scope="col" class="r">Our stock</th><th scope="col" class="r">At distributors</th><th scope="col" class="r">Total</th><th scope="col">Distributor figures</th>
+                    </tr></thead>
+                    <tbody>
+                    @foreach ($rows as $r)
+                        @php($d = $held[$r['id']] ?? ['packs' => 0, 'reported' => 0, 'expected' => 0, 'unknown' => 0])
+                        <tr>
+                            <td class="font-bold">{{ $r['name'] }}</td>
+                            <td class="r">{{ fmt_num($r['closing']) }}</td>
+                            <td class="r">{{ fmt_num($d['packs']) }}</td>
+                            <td class="r font-extrabold">{{ fmt_num($r['closing'] + $d['packs']) }}</td>
+                            <td class="text-[13px]">
+                                {{ collect(['reported' => 'from stock report', 'expected' => 'worked out'])->filter(fn ($l, $k) => $d[$k])->map(fn ($l, $k) => $d[$k].' '.$l)->join(' · ') ?: '–' }}
+                                @if ($d['unknown'])<x-chip tone="warn">{{ $d['unknown'] }} unknown</x-chip>@endif
+                            </td>
+                        </tr>
+                    @endforeach
+                    </tbody>
+                    <tfoot><tr><td>Total</td><td class="r">{{ fmt_num($ours) }}</td><td class="r">{{ fmt_num($theirs) }}</td><td class="r">{{ fmt_num($ours + $theirs) }}</td><td></td></tr></tfoot>
+                </table>
+            </div>
+            <p class="m-0 text-[13px] text-muted">
+                For each distributor: the closing count on its verified Sales &amp; Stock report, otherwise the closing worked out from its opening, our deliveries and its customer-wise file.
+                @if ($gaps) <b>Unknown</b> means a distributor has no opening or no confirmed file for the month, so its packs are not in the total. @endif
+                Shown here only: distributor stock never changes our stock.
+                <a href="{{ route('sales.stock', $q) }}">Distributor stock</a> shows each distributor.
+            </p>
+        </section>
+    @endif
 
     @if ($canReceive)
         <section id="receive" class="card scroll-mt-4" aria-labelledby="rcv-h" data-drawer-source>
@@ -148,7 +199,7 @@
                     <label for="r-file" class="font-bold">Upload a stock file (CSV)</label>
                     <input id="r-file" name="file" type="file" accept=".csv,text/csv" class="text-[13px] file:mr-3 file:rounded-[10px] file:border-0 file:bg-seg file:px-3 file:py-2 file:font-bold file:text-ink">
                     <a href="{{ route('inventory.receipts.template') }}" class="text-[13px]">Download the template</a>
-                    <span class="w-full text-[12px] text-muted">Columns: product (code or name), units, unit_cost. Save an Excel sheet as CSV to upload it. Only the uploaded file will be used.</span>
+                    <span class="w-full text-[12px] text-muted">Columns: product (code or name), units, unit_cost, batch, expiry (YYYY-MM-DD). Save an Excel sheet as CSV to upload it. Only the uploaded file will be used.</span>
                 </fieldset>
                 <fieldset data-receipt-lines class="m-0 flex min-w-0 flex-col gap-2 border-0 p-0">
                     <legend class="mb-2 font-bold">Products delivered</legend>

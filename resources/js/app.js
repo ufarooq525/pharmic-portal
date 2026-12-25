@@ -1293,12 +1293,29 @@ function applyInvoiceKind(form) {
         el.querySelectorAll('input, select').forEach((f) => { f.disabled = transfer; transfer ? f.tomselect?.disable() : f.tomselect?.enable(); });
     });
     form.querySelectorAll('[data-transfer-only]').forEach((el) => { el.hidden = !transfer; });
+    applyDistributorRep(form, transfer);
     form.querySelectorAll('[data-transfer-required]').forEach((f) => {
         f.required = transfer;
         f.placeholder = transfer ? (f.dataset.transferPlaceholder || '') : '';
     });
     form.querySelectorAll('[data-confirm-transfer]').forEach((b) => { b.dataset.confirm = transfer ? b.dataset.confirmTransfer : b.dataset.confirmAccount; });
 }
+// From the per-pack start month, an invoice to a distributor names no medical rep: its packs earn through the customer-wise files.
+function applyDistributorRep(form, transfer) {
+    const field = form?.querySelector('[data-rep-field]');
+    if (!field) return;
+    const from = field.dataset.packsFrom;
+    const account = form.querySelector('[name="account"]')?.value || '';
+    const date = form.querySelector('[name="issued_on"]')?.value || '';
+    const none = !transfer && !!from && account.startsWith('d:') && date >= from;
+    field.hidden = transfer || none;
+    field.querySelectorAll('select').forEach((f) => { f.disabled = transfer || none; });
+    form.querySelectorAll('[data-rep-note]').forEach((el) => { el.hidden = !none; });
+}
+document.addEventListener('change', (event) => {
+    if (!['account', 'issued_on'].includes(event.target?.name) || !event.target.form) return;
+    applyDistributorRep(event.target.form, event.target.form.querySelector('input[data-kind-label]:checked')?.dataset.transfer === '1');
+});
 // Invoice form: picking a direct customer fills in their own medical rep (it can still be changed).
 document.addEventListener('change', (event) => {
     const account = event.target;
@@ -1307,6 +1324,31 @@ document.addEventListener('change', (event) => {
     // A direct customer's own rep, or the rep on the distributor's last invoice (it can still be changed).
     const own = account.selectedOptions?.[0]?.dataset.rep;
     if (rep) { rep.tomselect ? rep.tomselect.setValue(own || '', true) : (rep.value = own || ''); rep.dispatchEvent(new Event('change', { bubbles: true })); }
+});
+// Invoice lines: picking a product fills its earliest-expiry batch in stock; a batch typed by hand keeps its own
+// expiry. Both can still be changed. Returns and transfers are left blank (the goods' own batch is typed in).
+document.addEventListener('change', (event) => {
+    const field = event.target;
+    const form = field.form;
+    const row = field.closest?.('#invoice-lines tr');
+    if (form?.id !== 'invoice-form' || !row) return;
+    const batch = row.querySelector('[name$="[batch_number]"]');
+    const expiry = row.querySelector('[name$="[expiry_date]"]');
+    const product = row.querySelector('select[name$="[product_id]"]');
+    if (!batch || !expiry || batch.disabled) return;
+    const batches = JSON.parse(form.dataset.batches || '{}')[product.value] || [];
+    if (field === product) {
+        if (product.value) batch.setAttribute('list', 'batches-' + product.value); else batch.removeAttribute('list');
+        if (form.elements.kind?.value !== 'invoice' || (batch.value && !batch.dataset.auto)) return;
+        batch.value = batches[0]?.batch || '';
+        expiry.value = batches[0]?.expiry || '';
+        batch.dataset.auto = batches[0] ? '1' : '';
+        if (batches[0]) row.querySelector('[data-batch]').open = true;
+    } else if (field === batch) {
+        delete batch.dataset.auto;
+        const known = batches.find((b) => b.batch === batch.value.trim());
+        if (known) expiry.value = known.expiry || '';
+    }
 });
 document.addEventListener('change', (event) => {
     const radio = event.target.closest?.('input[data-kind-label]');

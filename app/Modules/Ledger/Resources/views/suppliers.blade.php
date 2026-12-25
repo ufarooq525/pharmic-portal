@@ -28,6 +28,29 @@
         </details>
     @endcan
     @if($supplier)
+        <section class="card gap-4" aria-labelledby="all-suppliers-h">
+            <h2 id="all-suppliers-h" class="card-title">All suppliers · balance on {{ \Carbon\CarbonImmutable::parse($to)->format('j M Y') }}</h2>
+            <div class="grid grid-cols-2 gap-3 max-[359px]:grid-cols-1 lg:grid-cols-3">
+                <x-kpi label="We owe suppliers" :value="'Rs '.$overall['owed']" note="total outstanding, all suppliers" />
+                <x-kpi label="Paid in advance" :value="'Rs '.$overall['advance']" note="suppliers we paid ahead" />
+                <x-kpi label="Owed to us by the market" :value="'Rs '.$overall['market']" note="customers and distributors" />
+            </div>
+            <div class="table-wrap">
+                <table class="data" data-cards="1 2">
+                    <thead><tr><th scope="col">Supplier</th><th scope="col" class="r">Balance</th></tr></thead>
+                    <tbody>
+                    @foreach($suppliers as $item)
+                        <tr>
+                            <td><a href="{{ route('suppliers.index',[$item,'from'=>$from,'to'=>$to]+$month) }}">{{ $item->name }}</a></td>
+                            <td class="r">{{ \App\Modules\Ledger\Repositories\SupplierLedger::money($balances[$item->id]) }}</td>
+                        </tr>
+                    @endforeach
+                    </tbody>
+                    <tfoot><tr><td>Net total</td><td class="r">{{ \App\Modules\Ledger\Repositories\SupplierLedger::money(array_sum($balances)) }}</td></tr></tfoot>
+                </table>
+            </div>
+            <p class="m-0 text-[13px] text-muted">Brackets show an advance. Owed to us adds up every customer and distributor balance still due on the same date. The <a href="{{ route('ledger.index',$month) }}">accounts ledger</a> shows each one.</p>
+        </section>
         <section class="card gap-4">
             <nav class="tabs no-print" aria-label="Suppliers">
                 @foreach($suppliers as $item)
