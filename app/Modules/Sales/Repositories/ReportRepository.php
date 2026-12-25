@@ -87,7 +87,10 @@ class ReportRepository
             ->when($filters['rep'] ?? null, fn ($q, $rep) => $q->whereRaw(ProfitRepository::FILE_REP.' = ?', [$rep]));
     }
 
-    /** One line per kind of document (invoices, returns, credit notes); the totals row is the net. */
+    /**
+     * One line per kind of document (invoices, returns, credit notes); the totals row is the net. Above it, the
+     * sales total (direct customers + distributor customers less 10%), as on the Profit report.
+     */
     private function summary(QueryBuilder $lines, ReportRange $range, array $filters): array
     {
         $byKind = (clone $lines)->groupBy('i.kind')
@@ -107,7 +110,8 @@ class ReportRepository
             'value_tp' => ['Sales at trade price', 'money'], 'sales_tax' => ['Sales tax', 'money'], 'withholding_tax' => ['WHT', 'money'], 'gross' => ['Invoiced incl. taxes', 'money'],
         ], $rows, ['docs' => fn () => null]);
         $table['totalsLabel'] = 'Net';
-        $table['channels'] = $this->profit->channels(clone $lines);
+        $sales = $this->profit->build(clone $lines, ['group' => 'month'] + array_diff_key($filters, ['channel' => 1, 'group' => 1]), $this->files($range, $filters));
+        $table['channels'] = $sales['channels'];
 
         // Money in during the same dates: payments and claims of the chosen customer (not split by product or rep).
         $paid = empty($filters['product']) && empty($filters['rep']) ? (float) Payment::query()
@@ -119,7 +123,8 @@ class ReportRepository
             ->sum('amount') : null;
 
         $table['kpis'] = [
-            'Net sales at trade price' => [$table['totals']['value_tp'], fmt_num($table['totals']['units']).' units + '.fmt_num($table['totals']['bonus']).' bonus'],
+            'Sales total' => [$sales['totals']['value_tp'], 'Direct customers + distributor customers less '.DistributorDiscount::PERCENT.'%'],
+            'Invoiced at trade price' => [$table['totals']['value_tp'], fmt_num($table['totals']['units']).' units + '.fmt_num($table['totals']['bonus']).' bonus, incl. shipments to distributors'],
             'Invoiced incl. taxes' => [$table['totals']['gross'], fmt_num($rows[0]['docs']).' '.str('invoice')->plural($rows[0]['docs'])],
             'Payments and claims received' => [$paid, $paid === null ? 'not split by product or rep' : 'in these dates'],
             'Medical rep incentive' => [$byKind->sum('incentive'), 'on these invoices'],
