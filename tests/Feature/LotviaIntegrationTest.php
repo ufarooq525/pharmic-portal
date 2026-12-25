@@ -11,6 +11,7 @@ use App\Modules\Distribution\Models\MedicalRep;
 use App\Modules\Sales\Enums\ReportType;
 use App\Modules\Sales\Repositories\DashboardRepository;
 use App\Modules\Sales\Repositories\ReportRepository;
+use App\Modules\Sales\Repositories\SalesOverviewRepository;
 use Carbon\CarbonImmutable;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -141,6 +142,10 @@ class LotviaIntegrationTest extends TestCase
             $month = CarbonImmutable::parse($point['month'].'-01');
             $summary = app(ReportRepository::class)->build(ReportType::Summary, $month, []);
             $this->assertEquals($summary['totals']['value_tp'], $point['value']);
+            // The Sales overview counts the credit note in the month it was issued too, so its total matches Home.
+            $overview = app(SalesOverviewRepository::class)->totals($month, []);
+            $this->assertEquals($point['value'], $overview['to_direct']);
+            $this->assertEquals($point['value'], $overview['sales']);
         }
     }
 }
