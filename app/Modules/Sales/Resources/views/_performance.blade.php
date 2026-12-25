@@ -91,7 +91,7 @@
         Direct sales use invoice discounts. Confirmed customer files include a 10% discount. Shipments to distributors are excluded.
         Customers with positive net units count once in each total.
         @if ($totals['held'])<b>{{ $totals['held'] }} credited {{ str('line')->plural($totals['held']) }} held for review.</b>@endif
-        @if ($preview) Pack previews do not change payroll. @if($totals['estimated']) {{ $totals['estimated'] }} lines use estimated rates. @endif @endif
+        @if ($preview) {{ \App\Modules\Payroll\Support\IncentiveBasis::perPack($range->from) ? 'Payroll pays these per-pack amounts.' : (\App\Modules\Payroll\Support\IncentiveBasis::perPack($range->to) ? 'Payroll pays per pack from '.\App\Modules\Payroll\Support\IncentiveBasis::packsFrom()->format('F Y').'.' : 'Pack previews do not change payroll.') }} @if($totals['estimated']) {{ $totals['estimated'] }} lines use estimated rates. @endif @endif
         @if ($totals['outstanding']!==null) Direct outstanding includes earlier unpaid invoice shares through {{ $range->to->format('d-m-Y') }}. @endif
     </div>
 </section>

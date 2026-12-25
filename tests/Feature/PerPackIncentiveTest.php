@@ -105,6 +105,9 @@ class PerPackIncentiveTest extends TestCase
         $slip = app(PayrollRepository::class)->breakdown(CarbonImmutable::parse('2026-11-01'), $this->rep->id);
         $this->assertEqualsCanonicalizing([['Direct store', 100.0], ['Irfan Enterprises customers', 150.0]], array_map(fn ($b) => [$b->name, $b->incentive], $slip));
         $this->get('/payroll/pack-preview?period=2026-11')->assertOk()->assertSee('From November 2026')->assertSee('Payroll pays these per-pack amounts.');
+        $this->get('/payroll?period=2026-11')->assertOk()->assertSee('Incentives are paid per pack this month', false);
+        $this->get('/payroll?period=2026-10')->assertOk()->assertSee('Distributor files and per-pack estimates stay in the preview.');
+        $this->get('/reports/performance?period=2026-11&range=month')->assertOk()->assertSee('Payroll pays these per-pack amounts.');
 
         // An invoice to a distributor from the start month names no rep, whatever the form sends.
         $shipment = $this->invoice('d:'.$this->distributor->id, 5, '2026-11-20');
