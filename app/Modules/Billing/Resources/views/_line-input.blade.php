@@ -1,4 +1,4 @@
-{{-- One product line on the new-invoice form. $i is the row index, or "__i__" in the template the "Add line" button copies. $noBonus hides bonus and bonus price (a transfer out has none). Bonus is free unless a bonus price is entered. --}}
+{{-- One product line on the new-invoice form. A blank discount % uses the "all lines" % in the bill summary. $i is the row index, or "__i__" in the template the "Add line" button copies. $noBonus hides bonus and bonus price (a transfer out has none). Bonus is free unless a bonus price is entered. --}}
 @php($noBonus = $noBonus ?? false)
 <tr data-row>
     <td>
@@ -33,7 +33,7 @@
             </div>
         </details>
         {{-- This line's own problem, under the product (the same words as the summary at the top) --}}
-        @if (is_int($i) && ($lineError = $errors->first("lines.$i.product_id") ?: $errors->first("lines.$i.units") ?: $errors->first("lines.$i.bonus") ?: $errors->first("lines.$i.trade_price") ?: $errors->first("lines.$i.bonus_price")))
+        @if (is_int($i) && ($lineError = $errors->first("lines.$i.product_id") ?: $errors->first("lines.$i.units") ?: $errors->first("lines.$i.bonus") ?: $errors->first("lines.$i.trade_price") ?: $errors->first("lines.$i.bonus_price") ?: $errors->first("lines.$i.discount_percent")))
             <p class="field-error mt-1.5" id="l-{{ $i }}-error" data-line-error>{{ $lineError }}</p>
         @endif
     </td>
@@ -48,6 +48,10 @@
     <td data-account-only @if ($noBonus) hidden @endif>
         <label for="l-{{ $i }}-bp">Bonus price</label>
         <input id="l-{{ $i }}-bp" name="lines[{{ $i }}][bonus_price]" type="number" min="0" step="0.01" inputmode="decimal" value="{{ $line['bonus_price'] ?? '' }}" @disabled($noBonus) class="field num min-h-10 py-1.5 text-right" placeholder="Free">
+    </td>
+    <td data-account-only @if ($noBonus) hidden @endif>
+        <label for="l-{{ $i }}-d">Discount %</label>
+        <input id="l-{{ $i }}-d" name="lines[{{ $i }}][discount_percent]" type="number" min="0" max="100" step="0.01" inputmode="decimal" value="{{ $line['discount_percent'] ?? '' }}" @disabled($noBonus) class="field num min-h-10 py-1.5 text-right" placeholder="All lines" data-line-discount>
     </td>
     <td class="text-right">
         <button type="button" class="icon-btn" data-remove-row aria-label="Remove this line" title="Remove this line"><x-icon name="x" :size="16" /></button>

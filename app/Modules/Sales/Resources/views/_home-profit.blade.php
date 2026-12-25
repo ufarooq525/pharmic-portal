@@ -10,7 +10,7 @@
     $span = ($high - $low) ?: 1;
     $axis = round(-$low / $span * 100, 4);
     $amount = fn ($point) => match (true) {
-        ! $point['documents'] => 'No invoices',
+        ! $point['documents'] => 'No sales',
         $point['flagged'] > 0 => 'Review prices',
         default => fmt_rs($point['profit'], 2),
     };

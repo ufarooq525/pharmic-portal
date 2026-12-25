@@ -65,6 +65,7 @@ class InvoiceRepository extends Repository
     /**
      * Prices the lines typed on an invoice, at each product's rate on the invoice date: trade price,
      * sales tax and withholding tax, plus Ex-FP, cost and the medical rep's incentive on the line. A return invoice's figures are negative: they take money off the account.
+     * Each line takes its own TP discount %, or the invoice's % when it has none.
      *
      * @param  list<array{product_id: int, units: float, bonus: ?float}>  $input
      * @return list<array<string, mixed>>
@@ -73,7 +74,8 @@ class InvoiceRepository extends Repository
      */
     public function price(array $input, CarbonImmutable $date, InvoiceKind $kind, float $discountPercent = 0, bool $dummy = false): array
     {
-        if (! is_finite($discountPercent) || $discountPercent < 0 || $discountPercent > 100 || round($discountPercent, 2) !== $discountPercent) {
+        $valid = fn ($percent) => is_finite($percent) && $percent >= 0 && $percent <= 100 && round($percent, 2) === $percent;
+        if (! $valid($discountPercent) || in_array(false, array_map(fn ($l) => $valid((float) ($l['discount_percent'] ?? 0)), $input), true)) {
             throw new DomainException('Enter a discount from 0 to 100 with up to two decimal places.');
         }
         $products = Product::with('rates')->findMany(array_column($input, 'product_id'))->keyBy('id');
@@ -91,7 +93,8 @@ class InvoiceRepository extends Repository
             // Apply the discount to signed billed TP only. A return reverses the discount too.
             $tradePrice = $dummy ? ($line['dummy_price'] ?? $rate->trade_price) : $rate->trade_price;
             $billed = $units * $tradePrice;
-            $discount = round($billed * $discountPercent / 100, 2);
+            $percent = isset($line['discount_percent']) ? (float) $line['discount_percent'] : $discountPercent;
+            $discount = round($billed * $percent / 100, 2);
             $gross = round($billed + $bonus * $bonusPrice, 2);
             $value = round($gross - $discount, 2);
             $st = round($value * $rate->sales_tax_rate / 100, 2);
@@ -102,7 +105,7 @@ class InvoiceRepository extends Repository
                 'batch_number' => $line['batch_number'] ?? null, 'expiry_date' => $line['expiry_date'] ?? null,
                 'retail_price' => $rate->retail_price, 'pack_incentive' => $rate->pack_incentive ?? $packDefault,
                 'units' => $units, 'bonus' => $bonus, 'bonus_price' => $bonusPrice, 'rate' => (float) $tradePrice,
-                'discount_amount' => $discount, 'value' => $value, 'sales_tax_rate' => (float) $rate->sales_tax_rate, 'sales_tax' => $st,
+                'discount_percent' => $percent, 'discount_amount' => $discount, 'value' => $value, 'sales_tax_rate' => (float) $rate->sales_tax_rate, 'sales_tax' => $st,
                 'withholding_tax_rate' => (float) $rate->withholding_tax_rate, 'withholding_tax' => $wht,
                 'total' => round($value + $st + $wht, 2),
                 'exfp_price' => (float) $rate->exfp_price, 'cost_price' => (float) $rate->cost_price, 'incentive_rate' => (float) $rate->incentive_rate,

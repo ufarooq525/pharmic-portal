@@ -16,6 +16,8 @@ Route::middleware('auth')->prefix('customers')->name('customers.')->group(functi
     Route::put('reps', [CustomerPageController::class, 'assignRepsToMany'])->middleware('permission:customers.assign')->name('reps.bulk');
     Route::get('{customer}/products', [ProductRepController::class, 'edit'])->middleware('permission:customers.assign')->name('products.edit');
     Route::put('{customer}/products', [ProductRepController::class, 'update'])->middleware('permission:customers.assign')->name('products.update');
+    Route::get('{customer}/salesmen', [ProductRepController::class, 'editSalesmen'])->middleware('permission:customers.assign')->name('salesmen.edit');
+    Route::put('{customer}/salesmen', [ProductRepController::class, 'updateSalesmen'])->middleware('permission:customers.assign')->name('salesmen.update');
     Route::put('{customer}/reps', [CustomerPageController::class, 'assignReps'])->middleware('permission:customers.assign')->name('reps');
     Route::patch('{customer}/display-name', [CustomerPageController::class, 'renameImported'])->middleware(['permission:customers.view', 'permission:imports.upload'])->name('rename');
     // The company's own customers, invoiced directly.

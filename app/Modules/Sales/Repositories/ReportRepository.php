@@ -55,7 +55,7 @@ class ReportRepository
 
         return match ($type) {
             ReportType::Summary => $this->summary($lines(), $range, $filters),
-            ReportType::Profit => $this->profit->build($lines(), $filters),
+            ReportType::Profit => $this->profit->build($lines(), $filters, $this->files($range, $filters)),
             ReportType::Sales => $this->sales($lines()),
             ReportType::Accounts => $this->accounts($lines()),
             ReportType::Incentive => $this->incentive($range, $filters),
@@ -67,6 +67,24 @@ class ReportRepository
             ReportType::Stock => $this->stock($range, $filters),
             ReportType::Customers => $this->customers($range, $filters),
         };
+    }
+
+    /**
+     * The distributors' confirmed customer-wise file lines for the file months in the dates (a month's
+     * file counts from its 1st). A direct customer has no file lines.
+     */
+    private function files(ReportRange $range, array $filters): QueryBuilder
+    {
+        [$kind, $id] = array_pad(explode(':', (string) ($filters['account'] ?? ''), 2), 2, null);
+
+        return DB::table('sale_lines as sl')->whereNull('sl.invoice_id')->whereNotNull('sl.import_id')
+            ->where('sl.period', '>=', $range->from->startOfMonth()->toDateString())
+            ->where('sl.period', '<', $range->to->addDay()->toDateString())
+            ->when(isset($filters['scope']), fn ($q) => $q->whereIn('sl.distributor_id', $filters['scope']))
+            ->when($kind === 'd', fn ($q) => $q->where('sl.distributor_id', (int) $id))
+            ->when($kind === 'c', fn ($q) => $q->whereRaw('1 = 0'))
+            ->when($filters['product'] ?? null, fn ($q, $product) => $q->where('sl.product_id', $product))
+            ->when($filters['rep'] ?? null, fn ($q, $rep) => $q->whereRaw(ProfitRepository::FILE_REP.' = ?', [$rep]));
     }
 
     /** One line per kind of document (invoices, returns, credit notes); the totals row is the net. */
@@ -110,20 +128,20 @@ class ReportRepository
         return $table;
     }
 
-    /** Per product: units, bonus, value, cost and margin. */
+    /** Per product: units, bonus, value, cost and margin. Profit is net trade value less billed cost. */
     private function sales(QueryBuilder $lines): array
     {
         $rows = $lines->join('products', 'products.id', '=', 'il.product_id')
             ->selectRaw('products.name AS product, SUM(il.units) AS units, SUM(il.bonus) AS bonus,
                 SUM(il.units * il.exfp_price) AS value_exfp, SUM(il.value) AS value_tp,
-                SUM(il.units * il.cost_price) AS cost, SUM(il.units * il.exfp_price - il.units * il.cost_price) AS profit')
+                SUM(il.units * il.cost_price) AS cost, SUM(il.value - il.units * il.cost_price) AS profit')
             ->groupBy('products.id', 'products.name')->orderByDesc('value_tp')->get()
-            ->map(fn ($r) => (array) $r + ['margin' => $r->value_exfp > 0 ? $r->profit / $r->value_exfp * 100 : null]);
+            ->map(fn ($r) => (array) $r + ['margin' => $r->value_tp > 0 ? $r->profit / $r->value_tp * 100 : null]);
 
         return ReportTable::make([
             'product' => ['Product', 'text'], 'units' => ['Units', 'num'], 'bonus' => ['Bonus', 'num'], 'value_exfp' => ['Value Ex-FP', 'money'],
             'value_tp' => ['Sales at trade price', 'money'], 'cost' => ['Cost', 'money'], 'profit' => ['Profit', 'money'], 'margin' => ['Margin', 'pct'],
-        ], $rows, ['margin' => fn ($t) => $t['value_exfp'] > 0 ? $t['profit'] / $t['value_exfp'] * 100 : null]);
+        ], $rows, ['margin' => fn ($t) => $t['value_tp'] > 0 ? $t['profit'] / $t['value_tp'] * 100 : null]);
     }
 
     /** Per customer (each distributor, each direct customer), biggest first, with their share of the total. */

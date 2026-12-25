@@ -6,6 +6,7 @@ use App\Modules\Access\Enums\Permission;
 use App\Modules\Billing\Enums\InvoiceKind;
 use App\Modules\Distribution\Models\MedicalRep;
 use App\Modules\Ledger\Support\Account;
+use App\Modules\Payroll\Support\IncentiveBasis;
 use App\Support\Company;
 use App\Support\Http\Requests\FormRequest;
 use Carbon\CarbonImmutable;
@@ -54,6 +55,7 @@ class IssueInvoiceRequest extends FormRequest
             'lines.*.bonus' => ['nullable', 'numeric', 'min:0', 'max:1000000'],
             'lines.*.trade_price' => ['prohibited'],
             'lines.*.bonus_price' => ['nullable', 'numeric', 'decimal:0,2', 'min:0', 'max:10000000'],
+            'lines.*.discount_percent' => ['nullable', 'numeric', 'decimal:0,2', 'between:0,100'],
             'action' => ['nullable', Rule::in(['preview', 'issue'])],
         ];
     }
@@ -77,6 +79,7 @@ class IssueInvoiceRequest extends FormRequest
             'lines.*.bonus_price.decimal' => 'Line :position: enter a bonus price with up to two decimal places.',
             'lines.*.bonus_price.numeric' => 'Line :position: the bonus price must be a number.',
             'lines.*.bonus_price.min' => 'Line :position: the bonus price can’t be below 0.',
+            'lines.*.discount_percent.*' => 'Line :position: enter a discount from 0 to 100 with up to two decimal places.',
         ];
     }
 
@@ -124,6 +127,10 @@ class IssueInvoiceRequest extends FormRequest
     public function details(): array
     {
         $rep = $this->validated('medical_rep');
+        // From the per-pack start month an invoice to a distributor names no rep, whatever the form sent.
+        if (str_starts_with((string) $this->validated('account'), 'd:') && IncentiveBasis::perPack(CarbonImmutable::parse($this->validated('issued_on')))) {
+            $rep = 'none';
+        }
 
         return ['discount_percent' => (float) $this->validated('discount_percent'), 'warranty' => $this->boolean('warranty'), 'reference' => $this->validated('reference'), 'note' => $this->validated('note')]
             + (filled($rep) && $rep !== 'auto' ? ['medical_rep_id' => $rep === 'none' ? null : (int) $rep] : []);
@@ -147,6 +154,8 @@ class IssueInvoiceRequest extends FormRequest
             'batch_number' => $l['batch_number'] ?? null, 'expiry_date' => $l['expiry_date'] ?? null,
             'bonus' => isset($l['bonus']) && $l['bonus'] !== '' ? (float) $l['bonus'] : null,
             'bonus_price' => isset($l['bonus_price']) && $l['bonus_price'] !== '' ? (float) $l['bonus_price'] : 0.0,
+            // Blank uses the invoice's TP discount %.
+            'discount_percent' => isset($l['discount_percent']) && $l['discount_percent'] !== '' ? (float) $l['discount_percent'] : null,
         ], array_values($this->validated('lines')));
     }
 

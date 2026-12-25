@@ -48,7 +48,7 @@ class ReportRequest extends FormRequest
             'account' => ['nullable', 'regex:/^[dc]:\d+$/'],
             'distributor' => ['nullable', 'integer'],
             'product' => ['nullable', 'integer'],
-            'channel' => ['nullable', 'in:direct,distributor'],
+            'channel' => ['nullable', 'in:direct,files,distributor'],
             'group' => ['nullable', 'in:product,account,rep,month,items'],
             'rep' => ['nullable', 'integer'],
         ];

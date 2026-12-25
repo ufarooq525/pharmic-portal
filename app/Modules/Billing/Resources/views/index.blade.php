@@ -7,6 +7,8 @@
     // Numbered 0, 1, 2… in the order typed: the server numbers lines the same way, so "Line 3" is this third row.
     $oldLines = old('lines') ? array_replace(array_fill(0, max(array_keys(old('lines'))) + 1, []), old('lines')) : ($duplicate ? $duplicate->lines->map(fn ($l) => [
         'product_id' => $l->product_id, 'units' => (float) $l->units ?: '', 'bonus' => (float) $l->bonus ?: '', 'bonus_price' => (float) $l->bonus_price ?: '',
+        // A line's own % only when it differs from the invoice's.
+        'discount_percent' => $l->discount_percent != $duplicate->discount_percent ? $l->discount_percent : '',
     ] + ($correcting ? $l->only(['batch_number', 'expiry_date']) : []))->all() : [[]]);
     $kinds = array_merge($canIssue ? InvoiceKind::issuable() : [], $canTransferOut ? [InvoiceKind::TransferOut] : []);
     $chosenKind = InvoiceKind::tryFrom((string) old('kind', $kind->value));
@@ -148,7 +150,7 @@
                     </div>
                 @endforeach
                 <dl class="bill-prices">
-                    @include('billing::_discount', ['percent' => $inv->discount_percent, 'discount' => $inv->discount_amount, 'value' => $inv->value])
+                    @include('billing::_discount', ['percent' => \App\Modules\Billing\Support\LineDiscount::shared($inv->lines, $inv->discount_percent), 'discount' => $inv->discount_amount, 'value' => $inv->value])
                     @foreach (['Sales tax' => $inv->sales_tax, 'Withholding tax' => $inv->withholding_tax, 'Total' => $inv->total] as $label => $amount)
                         <div><dt>{{ $label }}</dt><dd>{{ fmt_rs($amount, 2) }}</dd></div>
                     @endforeach

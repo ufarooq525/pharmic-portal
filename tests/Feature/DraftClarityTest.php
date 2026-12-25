@@ -21,7 +21,7 @@ class DraftClarityTest extends TestCase
         $this->seed();
         $this->actingAs(User::firstOrFail());
         $this->get('/invoices?new=1')->assertOk()
-            ->assertSeeInOrder(['Bill summary', 'TP discount (%)', 'data-bill-result'])
+            ->assertSeeInOrder(['Bill summary', 'TP discount, all lines (%)', 'data-bill-result'])
             ->assertSee('disabled aria-describedby="warranty-help"', false)
             ->assertSee('Set up invoice warranty')
             ->assertDontSee('name="warranty"', false);
