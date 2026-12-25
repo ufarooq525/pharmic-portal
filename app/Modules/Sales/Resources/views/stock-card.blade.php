@@ -76,7 +76,7 @@
                 </tbody>
             </table>
         </div>
-        <p class="m-0 text-[13px] text-muted">An invoice takes the earliest expiry first; staff can pick another batch on the line.</p>
+        <p class="m-0 text-[13px] text-muted">An invoice takes the earliest expiry first; staff can pick another batch on the line. A line bigger than its batch continues from the next earliest expiry.</p>
     @else
         <x-empty>No batches recorded for {{ $product->name }} yet. Enter the batch and expiry when you receive stock.</x-empty>
     @endif
