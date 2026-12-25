@@ -19,12 +19,11 @@ use Illuminate\Support\Facades\DB;
 /** An independent comparison. No part of payroll or month closing reads these estimates. */
 class PackPreviewRepository
 {
-    public function __construct(private readonly PayrollRepository $payroll) {}
-
     public function month(CarbonImmutable $month): array
     {
         $month = $month->startOfMonth();
-        $current = collect($this->payroll->month($month))->keyBy(fn ($row) => $row['rep']->id);
+        // Resolved here, not injected: payroll itself reads these lines for per-pack months.
+        $current = collect(app(PayrollRepository::class)->month($month))->keyBy(fn ($row) => $row['rep']->id);
         $all = $this->lines($month, $month->endOfMonth(), null);
         $lines = $all->where('units', '!=', 0);
         // A historical rep may no longer be on today's payroll. Keep their sales visible.
@@ -130,7 +129,7 @@ class PackPreviewRepository
             ->when(! $to->isLastOfMonth(), fn ($q) => $q->whereRaw('COALESCE(i.issued_on,i.period) < ?', [$to->addDay()->toDateString()]))
 
             ->selectRaw("'Direct' as source, i.period, il.value + il.discount_amount AS gross, il.discount_amount AS discount, i.number as reference, i.issued_on as sale_date, i.customer_id, COALESCE(i.bill_to_snapshot,c.name) as customer,
-                d.name as distributor, il.product_id, il.product_name as product, il.units, il.bonus, il.exfp_price,
+                d.id as distributor_id, d.name as distributor, il.product_id, il.product_name as product, il.units, il.bonus, il.exfp_price,
                 il.rep_source, il.pack_incentive as pack_rate, ".InvoiceLineRepository::REP.' AS rep_id')
             ->orderBy('il.id')->get();
     }

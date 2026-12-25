@@ -6,6 +6,7 @@ use App\Modules\Access\Enums\Permission;
 use App\Modules\Billing\Enums\InvoiceKind;
 use App\Modules\Distribution\Models\MedicalRep;
 use App\Modules\Ledger\Support\Account;
+use App\Modules\Payroll\Support\IncentiveBasis;
 use App\Support\Company;
 use App\Support\Http\Requests\FormRequest;
 use Carbon\CarbonImmutable;
@@ -124,6 +125,10 @@ class IssueInvoiceRequest extends FormRequest
     public function details(): array
     {
         $rep = $this->validated('medical_rep');
+        // From the per-pack start month an invoice to a distributor names no rep, whatever the form sent.
+        if (str_starts_with((string) $this->validated('account'), 'd:') && IncentiveBasis::perPack(CarbonImmutable::parse($this->validated('issued_on')))) {
+            $rep = 'none';
+        }
 
         return ['discount_percent' => (float) $this->validated('discount_percent'), 'warranty' => $this->boolean('warranty'), 'reference' => $this->validated('reference'), 'note' => $this->validated('note')]
             + (filled($rep) && $rep !== 'auto' ? ['medical_rep_id' => $rep === 'none' ? null : (int) $rep] : []);
