@@ -144,7 +144,7 @@ class EveryPermissionWorksTest extends TestCase
             'alias' => $alias->id, 'band' => 0, 'customer' => Customer::value('id'), 'distributor' => $irfan->id, 'import' => $import->id,
             'index' => 0, 'invoice' => Invoice::value('id'), 'month' => '2026-10', 'payment' => Payment::value('id'), 'product' => $gyn->id,
             'receipt' => StockReceipt::value('id'), 'rep' => MedicalRep::value('id'), 'role' => Role::where('name', 'Salesman')->value('id'),
-            'row' => $row->id, 'type' => 'sales', 'user' => User::factory()->role('viewer')->create()->id,
+            'row' => $row->id, 'salesman' => User::factory()->role('salesman')->create()->id, 'type' => 'sales', 'user' => User::factory()->role('viewer')->create()->id,
         ];
     }
 }

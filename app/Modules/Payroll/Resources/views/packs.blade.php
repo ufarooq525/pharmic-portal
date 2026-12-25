@@ -14,6 +14,7 @@
     <nav class="tabs" aria-label="Pay calculation">
         <a class="tab" href="{{ route('payroll.index', $q) }}">Payroll</a>
         <a class="tab" aria-current="page" href="{{ route('payroll.packs', $q) }}">Per-pack preview</a>
+            <a class="tab" href="{{ route('payroll.salesmen', $q) }}">Salesmen</a>
             <a class="tab" href="{{ route('payroll.distributor',$q) }}">Distributor sales</a>
     </nav>
     <div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -77,7 +78,7 @@
     </section>
     <section id="salesmen" class="card gap-3">
         <h2 class="card-title">Salesman incentive</h2>
-        <p class="text-sm text-muted">Report only. Payroll does not pay salesmen yet. The same eligible packs, credited to the salesman assigned to each customer and product (Customers → Salesmen), at the product's salesman rate per pack.</p>
+        <p class="text-sm text-muted">Record payments on the Salesmen tab. The same eligible packs, credited to the salesman assigned to each customer and product (Customers → Salesmen), at the product's salesman rate per pack.</p>
         @if ($salesmen['rows']->isEmpty())
             <p class="rounded-xl border border-line p-5 text-center">No packs credited to a salesman for {{ $period->format('F Y') }}.</p>
         @else
