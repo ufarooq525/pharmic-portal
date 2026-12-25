@@ -115,4 +115,47 @@ class IncentiveRepository
             ->selectRaw('COALESCE(c.name, d.name) AS name, COALESCE(c.area, d.city) AS area, '.self::SUMS)
             ->get()->all();
     }
+
+    /**
+     * Incentive per medical rep over any dates (reports), each month on its own basis: invoices before the
+     * per-pack start month, packs from it. A per-pack month counts whole (files are monthly). Keyed by rep id;
+     * key 0 is the lines with no rep (what they would earn once one is assigned).
+     *
+     * @param  array{scope?: ?list<int>, account?: ?string, product?: ?int, rep?: ?int}  $filters
+     * @return Collection<int, object{invoices: int, units: float, bonus: float, value_tp: float, sales: float, incentive: float}>
+     */
+    public function between(CarbonImmutable $from, CarbonImmutable $to, array $filters = []): Collection
+    {
+        $packsFrom = IncentiveBasis::packsFrom();
+        $invoicesTo = $packsFrom !== null && $packsFrom->lte($to) ? $packsFrom->subDay() : $to;
+        $rows = collect();
+
+        if ($from->lte($invoicesTo)) {
+            $rows = $this->invoiceLines->between($from, $invoicesTo, $filters)
+                ->groupByRaw(InvoiceLineRepository::REP)
+                ->selectRaw(InvoiceLineRepository::REP." AS rep_id, COUNT(DISTINCT CASE WHEN i.kind = 'invoice' THEN i.id END) AS invoices,
+                    COALESCE(SUM(il.units), 0) AS units, COALESCE(SUM(il.bonus), 0) AS bonus, COALESCE(SUM(il.value), 0) AS value_tp,
+                    COALESCE(SUM(il.units * il.exfp_price), 0) AS sales, COALESCE(SUM(".InvoiceLineRepository::EARNED.'), 0) AS incentive')
+                ->get()->mapWithKeys(fn ($r) => [(int) $r->rep_id => array_map('floatval', array_diff_key((array) $r, ['rep_id' => 1]))]);
+        }
+
+        if ($packsFrom !== null && $packsFrom->lte($to)) {
+            [$kind, $id] = array_pad(explode(':', (string) ($filters['account'] ?? ''), 2), 2, null);
+            $this->packs->lines($from->max($packsFrom)->startOfMonth(), $to, $filters['scope'] ?? null, $filters['rep'] ?? null)
+                ->when($filters['rep'] ?? null, fn ($lines, $rep) => $lines->where('rep_id', $rep))
+                ->when($filters['product'] ?? null, fn ($lines, $product) => $lines->filter(fn ($l) => (int) $l['product_id'] === (int) $product))
+                ->when($kind === 'c', fn ($lines) => $lines->filter(fn ($l) => $l['source'] === 'Direct' && (int) $l['customer_id'] === (int) $id))
+                ->when($kind === 'd', fn ($lines) => $lines->filter(fn ($l) => $l['source'] !== 'Direct' && (int) $l['distributor_id'] === (int) $id))
+                ->groupBy(fn ($l) => (int) $l['rep_id'])
+                ->each(function (Collection $lines, int $rep) use ($rows) {
+                    $sums = (array) self::sums($lines, earned: $rep !== 0);
+                    $add = ['invoices' => $sums['invoices'], 'units' => $sums['units'], 'bonus' => (float) $lines->sum('bonus'),
+                        'value_tp' => round((float) $lines->sum(fn ($l) => $l['gross'] - $l['discount']), 2), 'sales' => $sums['sales'], 'incentive' => $sums['incentive']];
+                    $before = $rows->get($rep, array_fill_keys(array_keys($add), 0.0));
+                    $rows->put($rep, array_map(fn ($k) => $before[$k] + $add[$k], array_combine(array_keys($add), array_keys($add))));
+                });
+        }
+
+        return $rows->map(fn ($r) => (object) $r);
+    }
 }

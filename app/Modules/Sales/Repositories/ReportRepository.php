@@ -9,6 +9,8 @@ use App\Modules\Catalog\Models\Product;
 use App\Modules\Distribution\Models\MedicalRep;
 use App\Modules\Ledger\Models\Payment;
 use App\Modules\Ledger\Support\Account;
+use App\Modules\Payroll\Repositories\IncentiveRepository;
+use App\Modules\Payroll\Support\IncentiveBasis;
 use App\Modules\Sales\Enums\ReportType;
 use App\Modules\Sales\Enums\StockMovementType;
 use App\Modules\Sales\Models\SaleLine;
@@ -38,7 +40,11 @@ class ReportRepository
         COALESCE(SUM(il.units), 0) AS units, COALESCE(SUM(il.bonus), 0) AS bonus, COALESCE(SUM(il.value), 0) AS value_tp,
         COALESCE(SUM(il.sales_tax), 0) AS sales_tax, COALESCE(SUM(il.withholding_tax), 0) AS withholding_tax, COALESCE(SUM(il.total), 0) AS gross';
 
-    public function __construct(private readonly InvoiceLineRepository $invoiceLines, private readonly ProfitRepository $profit) {}
+    public function __construct(
+        private readonly InvoiceLineRepository $invoiceLines,
+        private readonly ProfitRepository $profit,
+        private readonly IncentiveRepository $incentives,
+    ) {}
 
     /**
      * @param  CarbonImmutable|ReportRange  $when  a month, or any range
@@ -127,7 +133,8 @@ class ReportRepository
             'Invoiced at trade price' => [$table['totals']['value_tp'], fmt_num($table['totals']['units']).' units + '.fmt_num($table['totals']['bonus']).' bonus, incl. shipments to distributors'],
             'Invoiced incl. taxes' => [$table['totals']['gross'], fmt_num($rows[0]['docs']).' '.str('invoice')->plural($rows[0]['docs'])],
             'Payments and claims received' => [$paid, $paid === null ? 'not split by product or rep' : 'in these dates'],
-            'Medical rep incentive' => [$byKind->sum('incentive'), 'on these invoices'],
+            'Medical rep incentive' => [round($this->incentives->between($range->from, $range->to, $filters)->sum('incentive'), 2),
+                IncentiveBasis::packsFrom()?->lte($range->to) ? 'per pack from '.IncentiveBasis::packsFrom()->format('M Y') : 'on these invoices'],
         ];
 
         return $table;
@@ -169,30 +176,31 @@ class ReportRepository
             ['share' => fn () => $total ? 100 : null]);
     }
 
-    /** Per medical rep: what their invoices sold and the incentive they earned; invoices with no rep shown separately. */
+    /**
+     * Per medical rep: what they sold and the incentive they earned; lines with no rep shown separately. Months
+     * before the per-pack start pay on invoices; from it, on packs from direct invoices and distributor files.
+     */
     private function incentive(ReportRange $range, array $filters): array
     {
-        $sums = self::SUMS.', COALESCE(SUM(il.units * il.exfp_price), 0) AS sales, COALESCE(SUM('.InvoiceLineRepository::EARNED.'), 0) AS incentive';
-        $byRep = $this->invoiceLines->between($range->from, $range->to, $filters)->whereRaw(InvoiceLineRepository::REP.' IS NOT NULL')
-            ->groupByRaw(InvoiceLineRepository::REP)->selectRaw(InvoiceLineRepository::REP.' AS medical_rep_id, '.$sums)->get()->keyBy('medical_rep_id');
+        $byRep = $this->incentives->between($range->from, $range->to, $filters);
         $keep = fn ($r) => array_intersect_key((array) $r, array_flip(['invoices', 'units', 'bonus', 'value_tp', 'sales', 'incentive']));
 
-        $rows = MedicalRep::with('territory:id,name')->findMany($byRep->keys())->sortByDesc(fn ($m) => $byRep[$m->id]->incentive)
+        $rows = MedicalRep::with('territory:id,name')->findMany($byRep->keys()->filter())->sortByDesc(fn ($m) => $byRep[$m->id]->incentive)
             ->map(fn ($m) => ['rep' => $m->name, 'territory' => $m->territory?->name] + $keep($byRep[$m->id]))->values();
 
-        if (! ($filters['rep'] ?? null)) {
-            $none = $this->invoiceLines->between($range->from, $range->to, $filters)->whereRaw(InvoiceLineRepository::REP.' IS NULL')->selectRaw($sums)->first();
-            if ((float) $none->units != 0 || (float) $none->bonus != 0 || (int) $none->invoices > 0) {
-                $rows->push(['rep' => 'No medical rep chosen', 'territory' => '–'] + $keep($none));
-            }
+        $none = $byRep->get(0);
+        if (! ($filters['rep'] ?? null) && $none && ((float) $none->units != 0 || (float) $none->bonus != 0 || (int) $none->invoices > 0)) {
+            $rows->push(['rep' => 'No medical rep chosen', 'territory' => '–'] + $keep($none));
         }
+        $perPack = IncentiveBasis::packsFrom() !== null && IncentiveBasis::packsFrom()->lte($range->to);
 
         return ReportTable::make([
-            'rep' => ['Medical rep', 'text'], 'territory' => ['Territory', 'text'], 'invoices' => ['Invoices', 'num'], 'units' => ['Units invoiced', 'num'],
-            'bonus' => ['Bonus', 'num'], 'value_tp' => ['Sales at trade price', 'money'], 'sales' => ['Sales invoiced (Ex-FP)', 'money'], 'incentive' => ['Incentive', 'money'],
+            'rep' => ['Medical rep', 'text'], 'territory' => ['Territory', 'text'], 'invoices' => [$perPack ? 'Invoices and files' : 'Invoices', 'num'],
+            'units' => [$perPack ? 'Units' : 'Units invoiced', 'num'], 'bonus' => ['Bonus', 'num'], 'value_tp' => ['Sales at trade price', 'money'],
+            'sales' => [$perPack ? 'Sales (Ex-FP)' : 'Sales invoiced (Ex-FP)', 'money'], 'incentive' => ['Incentive', 'money'],
         ], $rows, [
-            // A shared invoice contributes to multiple rows but is still one document.
-            'invoices' => fn () => $this->invoiceLines->between($range->from, $range->to, $filters)
+            // A shared invoice or file contributes to several rows but is still one document.
+            'invoices' => fn () => $perPack ? null : $this->invoiceLines->between($range->from, $range->to, $filters)
                 ->where('i.kind', InvoiceKind::Invoice->value)->distinct()->count('i.id'),
         ]);
     }
