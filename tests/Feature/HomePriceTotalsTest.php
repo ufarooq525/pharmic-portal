@@ -33,7 +33,7 @@ class HomePriceTotalsTest extends TestCase
         $home = $this->get('/dashboard?period=2026-11')->assertOk()
             ->assertSeeInOrder(['Gross trade value', 'Rs 2,395.00', 'Trade discount', 'Rs 238.00',
                 'Net trade value (DP)', 'Rs 2,157.00', 'Cost of billed packs', 'Rs 300.00', 'Ex-FP value', 'Rs 1,780.00'])
-            ->assertSee('Rs 1,480.00');
+            ->assertSee('Rs 1,857.00');   // gross profit: net TP 2,157.00 less cost 300.00
         $point = last($home->viewData('invoiceMonths'));
         $totals = app(ReportRepository::class)->build(ReportType::Profit, CarbonImmutable::parse('2026-11-01'), [])['totals'];
         foreach (['gross_tp', 'discount', 'value_exfp', 'cost', 'profit', 'margin'] as $field) {

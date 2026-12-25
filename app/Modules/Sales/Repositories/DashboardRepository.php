@@ -116,7 +116,7 @@ class DashboardRepository
         $row = $this->invoiced($period)->selectRaw('
             COALESCE(SUM(il.units), 0) AS units, COALESCE(SUM(il.bonus), 0) AS bonus_units,
             COALESCE(SUM(il.units * il.exfp_price), 0) AS value_exfp, COALESCE(SUM(il.value), 0) AS value_tp,
-            COALESCE(SUM(il.units * (il.exfp_price - il.cost_price)), 0) AS gross_profit,
+            COALESCE(SUM(il.value - il.units * il.cost_price), 0) AS gross_profit,
             COALESCE(SUM(il.bonus * il.cost_price), 0) AS bonus_cost,
             COALESCE(SUM(il.sales_tax), 0) AS sales_tax, COALESCE(SUM(il.withholding_tax), 0) AS withholding_tax,
             COALESCE(SUM('.InvoiceLineRepository::EARNED.'), 0) AS incentive')->first();

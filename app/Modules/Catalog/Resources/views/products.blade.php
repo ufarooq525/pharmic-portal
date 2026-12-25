@@ -33,7 +33,7 @@
                     <div class="flex flex-col gap-1.5">
                         <label for="ap-{{ $name }}" class="label">{{ $label }}</label>
                         <input id="ap-{{ $name }}" name="{{ $name }}" type="number" min="0" step="{{ $step }}" @if (str_ends_with($name, '_rate')) max="100" @endif @required($name !== 'pack_incentive') @if ($name === 'pack_incentive') placeholder="Default · Rs {{ $packDefault }}" @endif inputmode="decimal" class="field num" value="{{ old($name, str_ends_with($name, '_rate') ? 0 : '') }}" @error($name) aria-invalid="true" @enderror>
-                        @if ($name === 'exfp_price')<small>Profit per pack <output data-pack-profit>—</output></small>@endif
+                        @if ($name === 'trade_price')<small>Profit per pack <output data-pack-profit>—</output></small>@endif
                         @error($name)<p class="field-error">{{ $message }}</p>@enderror
                     </div>
                 @endforeach
@@ -197,7 +197,7 @@
                         @if ($name === 'pack_incentive')<small>Blank uses the default. Zero means no incentive.</small>@endif
                         @if ($name === 'salesman_per_pack')<small>Blank means salesmen earn nothing on it.</small>@endif
                         @if ($name === 'target_packs')<small>A rep who sells this many boxes in a month earns the amount once. Leave both blank for no target.</small>@endif
-                        @if ($name === 'exfp_price')<small>Profit per pack <output data-pack-profit>{{ $rate?->profitPerPack() === null ? '—' : fmt_rs($rate->profitPerPack(), 2) }}</output></small>@endif
+                        @if ($name === 'trade_price')<small>Profit per pack <output data-pack-profit>{{ $rate?->profitPerPack() === null ? '—' : fmt_rs($rate->profitPerPack(), 2) }}</output></small>@endif
                     </div>
                 @endforeach
                 <div class="flex items-end gap-2 sm:col-span-2">
