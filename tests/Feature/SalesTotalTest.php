@@ -1,0 +1,59 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\User;
+use App\Modules\Catalog\Models\Product;
+use App\Modules\Distribution\Actions\SaveDirectCustomer;
+use App\Modules\Distribution\Models\Customer;
+use App\Modules\Distribution\Models\Distributor;
+use App\Modules\Distribution\Models\MedicalRep;
+use App\Modules\Imports\Actions\ConfirmImport;
+use App\Modules\Imports\Enums\ImportStatus;
+use App\Modules\Imports\Models\Import;
+use Database\Seeders\DatabaseSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+
+/** Sales = direct invoices + distributor customer-wise files less 10%. Invoices to distributors are shown apart. */
+class SalesTotalTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_home_and_sales_overview_count_direct_invoices_and_files_less_ten_percent_but_not_shipments(): void
+    {
+        $this->seed(DatabaseSeeder::class);
+        $this->travelTo('2026-11-25 10:00:00');
+        $this->actingAs($owner = User::firstOrFail());
+        $distributor = Distributor::whereName('Irfan Enterprises')->firstOrFail();
+        $rep = MedicalRep::where('is_active', true)->orderBy('id')->firstOrFail();
+        $gyn = Product::whereCode('GYN')->firstOrFail();
+        $gyn->rates()->update(['trade_price' => 100, 'sales_tax_rate' => 0, 'withholding_tax_rate' => 0]);
+        $direct = app(SaveDirectCustomer::class)->handle(['name' => 'Direct store'], $rep->id);
+        Customer::create(['name' => 'Test store', 'match_key' => '101', 'code' => '101', 'distributor_id' => $distributor->id,
+            'first_seen' => '2026-11-01', 'last_seen' => '2026-11-01']);
+
+        foreach (['c:'.$direct->id => 4, 'd:'.$distributor->id => 30] as $account => $units) {
+            $this->post('/invoices', ['account' => $account, 'issued_on' => '2026-11-10', 'kind' => 'invoice', 'medical_rep' => 'none', 'action' => 'issue',
+                'lines' => [['product_id' => $gyn->id, 'units' => $units]]])->assertSessionHasNoErrors();
+        }
+        $file = Import::create([
+            'distributor_id' => $distributor->id, 'period' => '2026-11-01', 'status' => ImportStatus::NeedsReview, 'layout' => 'lineitem',
+            'original_name' => 'monthly.PDF', 'file_path' => 'imports/2026-11/month.pdf', 'distributor_in_file' => 'IRFAN ENTERPRISES',
+            'period_from' => '2026-11-01', 'period_to' => '2026-11-30', 'file_units' => 10, 'file_value' => 1051.5, 'parsed_units' => 10, 'parsed_value' => 1051.5,
+            'checks' => [['key' => 'totals', 'ok' => true, 'message' => 'ok']],
+            'customers' => [['code' => '101', 'name' => 'Test store', 'area' => 'TIMERGARA']], 'uploaded_by' => $owner->id,
+        ]);
+        $file->rows()->create(['customer_code' => '101', 'customer_name' => 'Test store', 'area' => 'TIMERGARA',
+            'trade_price' => 105.15, 'product_name' => $gyn->name, 'product_id' => $gyn->id, 'units' => 10, 'bonus' => 0, 'value' => 1051.5]);
+        app(ConfirmImport::class)->handle($file, $owner);
+
+        // Direct 400.00 + files 1,051.50 less 105.15 (946.35) = 1,346.35. The 3,000.00 shipment stays apart.
+        $this->get('/dashboard?range=month&period=2026-11')->assertOk()
+            ->assertSeeInOrder(['Company sales', 'Rs 1,346.35', 'Direct invoices + distributor files less 10%'])
+            ->assertSeeInOrder(['Direct customers', '400.00', 'Distributor customers', '1,051.50', '105.15', '946.35', 'Sales total', '1,346.35'])
+            ->assertSeeInOrder(['Shipped to distributors', 'Invoices to distributors', '3,000.00']);
+        $this->get('/sales?period=2026-11')->assertOk()
+            ->assertSeeInOrder(['Sales total', 'Rs 1,346', 'Direct customers', 'Rs 400', 'Distributor customers', 'Rs 946', 'Shipped to distributors', 'Rs 3,000', 'not in sales']);
+    }
+}

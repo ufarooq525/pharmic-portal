@@ -19,6 +19,7 @@ class BusinessOverviewRepository
         private readonly LedgerRepository $ledger,
         private readonly DashboardRepository $dashboard,
         private readonly PayrollRepository $payroll,
+        private readonly SalesTotal $sales,
     ) {}
 
     public function for(ReportRange $range, User $user): array
@@ -43,9 +44,11 @@ class BusinessOverviewRepository
             ->selectRaw('payments.type, COUNT(*) AS receipts, SUM(payments.amount) AS amount')
             ->orderByDesc('amount')->get();
         $payments = $credits->where('type', PaymentType::Payment->value);
+        $files = $this->sales->files($range->from, $range->to, $scope);
 
         return [
             'range' => $range, 'sales' => $profit['totals'], 'channels' => $profit['channels'],
+            'files' => $files, 'salesTotal' => SalesTotal::add($profit['channels']['direct'] ?? [], $files),
             'collected' => round($payments->sum('amount'), 2), 'receipts' => $payments->sum('receipts'),
             'collectors' => $details ? $payments : collect(),
             'discountClaims' => $credits->where('type', PaymentType::DiscountClaim->value)->sum('amount'),

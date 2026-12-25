@@ -13,8 +13,8 @@ final class DistributorDiscount
     }
 
     /** Round each sale to paisa before grouping, including negative returns. */
-    public static function sumSql(): string
+    public static function sumSql(string $table = 'sale_lines'): string
     {
-        return 'SUM(CASE WHEN sale_lines.import_id IS NULL THEN 0 ELSE ROUND(ROUND(sale_lines.value_tp * 100, 0) * '.self::PERCENT.' / 100.0, 0) END) / 100.0';
+        return "SUM(CASE WHEN {$table}.import_id IS NULL THEN 0 ELSE ROUND(ROUND({$table}.value_tp * 100, 0) * ".self::PERCENT.' / 100.0, 0) END) / 100.0';
     }
 }

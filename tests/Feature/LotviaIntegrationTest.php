@@ -120,8 +120,8 @@ class LotviaIntegrationTest extends TestCase
             ->assertDontSee('Distributor-reported sales')->assertSee(fmt_rs($net, 2));
         $this->assertSame(['2026-09', '2026-10'], array_column($home->viewData('invoiceMonths'), 'month'));
         $this->assertEquals($net, $home->viewData('invoiceMonths')[1]['value']);
-        $this->get('/sales?period=2026-10')->assertOk()->assertSee('Distributor-reported sales')
-            ->assertSee('Company invoices')->assertViewHas('headline', fn ($h) => $h['by_distributors'] == 0 && $h['to_distributors'] == $net);
+        $this->get('/sales?period=2026-10')->assertOk()->assertSee('Distributor customers')
+            ->assertSee('Shipped to distributors')->assertViewHas('headline', fn ($h) => $h['by_distributors'] == 0 && $h['to_distributors'] == $net);
     }
 
     public function test_credit_notes_follow_the_issue_date_in_home_and_summary(): void
