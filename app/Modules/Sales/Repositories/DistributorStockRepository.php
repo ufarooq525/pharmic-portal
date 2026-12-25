@@ -5,9 +5,11 @@ namespace App\Modules\Sales\Repositories;
 use App\Modules\Billing\Repositories\InvoiceLineRepository;
 use App\Modules\Catalog\Models\Product;
 use App\Modules\Distribution\Models\Distributor;
+use App\Modules\Distribution\Models\ProductAlias;
 use App\Modules\Imports\Enums\ImportStatus;
 use App\Modules\Imports\Models\Import;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 /** A distributor's physical packs. Never post these figures to company stock or the ledger. */
@@ -17,42 +19,104 @@ class DistributorStockRepository
 
     public function month(Distributor $distributor, CarbonImmutable $period): array
     {
-        $products = Product::orderBy('name')->pluck('name', 'id');
-        $files = $distributor->imports()->where('status', ImportStatus::Confirmed)
-            ->where('period', '<', $period->addMonth()->toDateString())
-            ->get(['id', 'period', 'stock_report', 'stock_report_checks'])
-            ->keyBy(fn ($f) => $f->period->format('Y-m'));
-        // No continuity through a missing file. Only fetch movements in the unbroken sequence.
-        $start = $period;
-        while ($files->has($start->subMonth()->format('Y-m'))) {
-            $start = $start->subMonth();
+        return $this->months(collect([$distributor]), $period)[$distributor->id];
+    }
+
+    /**
+     * Several distributors at once, keyed by distributor id: the same figures as month() for each,
+     * read in one set of queries rather than one per distributor.
+     *
+     * @param  Collection<int, Distributor>  $distributors
+     */
+    public function months(Collection $distributors, CarbonImmutable $period): array
+    {
+        $ids = $distributors->pluck('id')->all();
+        if (! $ids) {
+            return [];
         }
-        $files = $files->filter(fn ($f) => $f->period->gte($start));
-        $openings = DB::table('distributor_openings')->where('distributor_id', $distributor->id)
-            ->whereBetween('period', [$start->toDateString(), $period->toDateString()])->get()
-            ->groupBy(fn ($r) => substr($r->period, 0, 7));
-        $deliveries = $this->invoices->sold($start, $period, ['distributor' => $distributor->id])
-            ->whereNull('i.customer_id')->groupBy('i.period', 'il.product_id')
-            ->selectRaw('i.period, il.product_id, SUM(il.units + COALESCE(il.bonus, 0)) as packs')->get()
-            ->groupBy(fn ($r) => substr($r->period, 0, 7));
-        $sales = DB::table('sale_lines')->whereIn('import_id', $files->pluck('id'))
-            ->where('distributor_id', $distributor->id)->whereNull('invoice_id')
+        $products = Product::orderBy('name')->pluck('name', 'id');
+        $allFiles = Import::whereIn('distributor_id', $ids)->where('status', ImportStatus::Confirmed)
+            ->where('period', '<', $period->addMonth()->toDateString())
+            ->get(['id', 'distributor_id', 'period', 'stock_report', 'stock_report_checks'])->groupBy('distributor_id');
+        // No continuity through a missing file. Only use movements in each distributor's unbroken sequence.
+        $starts = $sequences = [];
+        foreach ($ids as $id) {
+            $files = $allFiles->get($id, collect())->keyBy(fn ($f) => $f->period->format('Y-m'));
+            $start = $period;
+            while ($files->has($start->subMonth()->format('Y-m'))) {
+                $start = $start->subMonth();
+            }
+            $starts[$id] = $start;
+            $sequences[$id] = $files->filter(fn ($f) => $f->period->gte($start));
+        }
+        $first = collect($starts)->min();
+        $used = collect($sequences)->flatten(1);
+        $openings = DB::table('distributor_openings')->whereIn('distributor_id', $ids)
+            ->whereBetween('period', [$first->toDateString(), $period->toDateString()])->get()
+            ->groupBy(['distributor_id', fn ($r) => substr($r->period, 0, 7)]);
+        $deliveries = $this->invoices->sold($first, $period, ['scope' => $ids])
+            ->whereNull('i.customer_id')->groupBy('i.distributor_id', 'i.period', 'il.product_id')
+            ->selectRaw('i.distributor_id, i.period, il.product_id, SUM(il.units + COALESCE(il.bonus, 0)) as packs')->get()
+            ->groupBy(['distributor_id', fn ($r) => substr($r->period, 0, 7)]);
+        $sales = DB::table('sale_lines')->whereIn('import_id', $used->pluck('id'))->whereNull('invoice_id')
             ->groupBy('import_id', 'product_id')->selectRaw('import_id, product_id, SUM(units + COALESCE(bonus_units, 0)) as packs')
             ->get()->groupBy('import_id');
+        $aliases = ProductAlias::whereIn('distributor_id', $ids)->get(['distributor_id', 'name_in_file', 'code_in_file', 'product_id'])->groupBy('distributor_id');
+        $matches = DB::table('import_rows')->whereIn('import_id', $used->filter(fn ($f) => $f->stock_report !== null)->pluck('id'))
+            ->whereNotNull('product_id')->distinct()->get(['import_id', 'product_name', 'product_id'])->groupBy('import_id');
 
+        $result = [];
+        foreach ($ids as $id) {
+            $result[$id] = $this->compute($products, $starts[$id], $period, $sequences[$id], $openings->get($id, collect()),
+                $deliveries->get($id, collect()), $sales, $aliases->get($id, collect()), $matches);
+        }
+
+        return $result;
+    }
+
+    /**
+     * Packs held by the distributors at the end of the month, by product: each distributor's reported closing
+     * where a verified stock report gives one, otherwise its expected closing. A distributor with neither is
+     * counted as unknown, never as zero. For display beside company stock only.
+     *
+     * @param  Collection<int, Distributor>  $distributors
+     * @return array{products: array<int, array{packs: float, reported: int, expected: int, unknown: int}>, distributors: int}
+     */
+    public function totals(Collection $distributors, CarbonImmutable $period): array
+    {
+        $products = [];
+        foreach ($this->months($distributors, $period) as $month) {
+            foreach ($month['rows'] as $id => $row) {
+                $products[$id] ??= ['packs' => 0.0, 'reported' => 0, 'expected' => 0, 'unknown' => 0];
+                $packs = $row['actual'] ?? $row['closing'];
+                $products[$id]['packs'] += $packs ?? 0;
+                $products[$id][match (true) {
+                    $row['actual'] !== null => 'reported',
+                    $row['closing'] !== null => 'expected',
+                    default => 'unknown',
+                }]++;
+            }
+        }
+
+        return ['products' => $products, 'distributors' => $distributors->count()];
+    }
+
+    private function compute(Collection $products, CarbonImmutable $start, CarbonImmutable $period, Collection $files, Collection $openings,
+        Collection $deliveries, Collection $sales, Collection $aliases, Collection $allMatches): array
+    {
         $normalize = fn ($name) => preg_replace('/[^A-Z0-9]/', '', mb_strtoupper($name));
         $names = $codes = [];
-        foreach ($distributor->aliases()->get() as $alias) {
+        foreach ($aliases as $alias) {
             $names[$normalize($alias->name_in_file)][$alias->product_id] = true;
             if ($alias->code_in_file) {
                 $codes[$alias->code_in_file][$alias->product_id] = true;
             }
         }
-        $matches = DB::table('import_rows')->whereIn('import_id', $files->whereNotNull('stock_report')->pluck('id'))
-            ->whereNotNull('product_id')->distinct()->get(['import_id', 'product_name', 'product_id']);
         $fileNames = [];
-        foreach ($matches as $match) {
-            $fileNames[$match->import_id][$normalize($match->product_name)][$match->product_id] = true;
+        foreach ($files->whereNotNull('stock_report') as $f) {
+            foreach ($allMatches->get($f->id, collect()) as $match) {
+                $fileNames[$match->import_id][$normalize($match->product_name)][$match->product_id] = true;
+            }
         }
 
         $carry = [];

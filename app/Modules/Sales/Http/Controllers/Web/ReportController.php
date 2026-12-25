@@ -7,6 +7,7 @@ use App\Modules\Distribution\Repositories\MedicalRepRepository;
 use App\Modules\Ledger\Support\Account;
 use App\Modules\Sales\Enums\ReportType;
 use App\Modules\Sales\Http\Requests\ReportRequest;
+use App\Modules\Sales\Repositories\ProfitRepository;
 use App\Modules\Sales\Repositories\ReportRepository;
 use App\Modules\Sales\Support\ReportRange;
 use App\Support\Http\CsvDownload;
@@ -62,7 +63,8 @@ class ReportController
         $rows = array_map(fn ($row) => array_map(fn ($key) => $row[$key] ?? '', $keys), $data['rows']);
         if ($report === ReportType::Profit) {
             foreach ($data['channels'] as $channel => $subtotal) {
-                $rows[] = array_map(fn ($key) => $key === $keys[0] ? ucfirst($channel).' invoice subtotal' : ($subtotal[$key] ?? ''), $keys);
+                $label = ProfitRepository::CHANNELS[$channel].($channel === 'distributor' && ! $request->filters()['channel'] ? ' (not in sales total)' : ' subtotal');
+                $rows[] = array_map(fn ($key) => $key === $keys[0] ? $label : ($subtotal[$key] ?? ''), $keys);
             }
         }
         $rows[] = array_map(fn ($key) => $key === $keys[0] ? ($data['totalsLabel'] ?? 'Total') : ($data['totals'][$key] ?? ''), $keys);

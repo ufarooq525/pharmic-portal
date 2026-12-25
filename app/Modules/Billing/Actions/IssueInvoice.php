@@ -14,6 +14,7 @@ use App\Modules\Ledger\Support\Account;
 use App\Modules\Sales\Enums\StockMovementType;
 use App\Modules\Sales\Models\SaleLine;
 use App\Modules\Sales\Models\StockMovement;
+use App\Modules\Sales\Repositories\StockBatches;
 use App\Modules\Sales\Support\MonthLock;
 use App\Support\Actions\Action;
 use Carbon\CarbonImmutable;
@@ -23,7 +24,8 @@ use DomainException;
  * Issues an invoice (goods going out) or a return invoice (goods coming back) to a distributor or a
  * direct customer, on a date, from the lines typed in:
  *  - the lines are priced at that date's rates and frozen with a number (INV-/RET-yymm-0001);
- *  - stock goes out (sold + bonus units) or, for a return, comes back in, on that date;
+ *  - stock goes out (sold + bonus units) or, for a return, comes back in, on that date, from each line's batch
+ *    (an invoice line with no batch takes the earliest expiry, and one bigger than its batch is split across batches);
  *  - the account's ledger is charged (a return invoice credits it);
  *  - it counts for the medical rep chosen on it (a direct customer's own rep when none is given):
  *    the rep's incentive is the lines' Ex-FP value × each product's incentive %;
@@ -37,6 +39,7 @@ class IssueInvoice extends Action
         private readonly ProductRepRepository $assignments,
         private readonly AllocationRepository $allocations,
         private readonly LedgerRepository $ledger,
+        private readonly StockBatches $batches,
     ) {}
 
     /**
@@ -56,6 +59,9 @@ class IssueInvoice extends Action
         MonthLock::assertOpen($date, 'its invoices');
 
         $priced = $this->invoices->price($lines, $date, $kind, $details['discount_percent'] ?? 0);
+        if ($kind === InvoiceKind::Invoice) {
+            $priced = $this->batches->allocate($priced);
+        }
         [$repId, $priced] = $this->assignments->invoice($account, $date, $priced, $details);
         $period = $date->startOfMonth();
 
@@ -93,6 +99,8 @@ class IssueInvoice extends Action
                     'invoice_id' => $invoice->id,
                     'type' => $kind === InvoiceKind::ReturnInvoice ? StockMovementType::Return : StockMovementType::Sale,
                     'units' => -($line['units'] + $line['bonus']),
+                    'batch_number' => $line['batch_number'] ?? null,
+                    'expiry_date' => $line['expiry_date'] ?? null,
                     'moved_on' => $date->toDateString(),
                     'note' => "{$invoice->number} · {$account->name()}",
                 ]);

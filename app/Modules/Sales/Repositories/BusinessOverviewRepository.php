@@ -44,12 +44,28 @@ class BusinessOverviewRepository
             ->orderByDesc('amount')->get();
         $payments = $credits->where('type', PaymentType::Payment->value);
 
+        // Where the claims came from: one row per account and claim type, so a total can be traced to its statements.
+        $claims = ! $details ? collect() : Payment::query()->toBase()
+            ->join('distributors as d', 'd.id', '=', 'payments.distributor_id')
+            ->leftJoin('customers as c', 'c.id', '=', 'payments.customer_id')
+            ->whereIn('payments.type', [PaymentType::DiscountClaim->value, PaymentType::BonusClaim->value])
+            ->where('payments.paid_on', '>=', $range->from->toDateString())
+            ->where('payments.paid_on', '<', $range->to->addDay()->toDateString())
+            ->when($scope !== null, fn ($q) => $q->whereIn('payments.distributor_id', $scope))
+            ->groupBy('payments.type', 'payments.distributor_id', 'payments.customer_id', 'd.name', 'c.name')
+            ->selectRaw('payments.type, payments.distributor_id, payments.customer_id, COALESCE(c.name, d.name) AS name, COUNT(*) AS entries, SUM(payments.amount) AS amount')
+            ->orderByDesc('amount')->get()
+            ->each(fn ($r) => $r->account = $r->customer_id ? 'c:'.$r->customer_id : 'd:'.$r->distributor_id)
+            ->groupBy('type');
+
         return [
+            // Sales: direct invoices + customer-wise files less the distributor discount. Shipments are a channel apart.
             'range' => $range, 'sales' => $profit['totals'], 'channels' => $profit['channels'],
             'collected' => round($payments->sum('amount'), 2), 'receipts' => $payments->sum('receipts'),
             'collectors' => $details ? $payments : collect(),
             'discountClaims' => $credits->where('type', PaymentType::DiscountClaim->value)->sum('amount'),
             'bonusClaims' => $credits->where('type', PaymentType::BonusClaim->value)->sum('amount'),
+            'claimsByAccount' => $claims,
             'outstanding' => round($debtors->sum('balance'), 2), 'owing' => $debtors->count(),
             'advances' => abs(round($balances->where('balance', '<', 0)->sum('balance'), 2)),
             'debtors' => $details ? $debtors->take(5) : collect(),

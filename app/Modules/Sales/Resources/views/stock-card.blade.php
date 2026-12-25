@@ -51,6 +51,36 @@
         <x-empty>No stock moved for {{ $product->name }} in {{ $period->format('F Y') }}. Closing stock is the opening balance.</x-empty>
     @endif
 
+    <h3 class="m-0 text-[15px] font-bold">Batches in stock now</h3>
+    @if ($stock['batches'])
+        <div class="table-wrap">
+            <table class="data">
+                <thead><tr><th scope="col">Batch</th><th scope="col">Expiry</th><th scope="col" class="r">Units</th></tr></thead>
+                <tbody>
+                @foreach ($stock['batches'] as $b)
+                    <tr>
+                        <td class="font-semibold">{{ $b['batch'] }}</td>
+                        <td class="num">{{ $b['expiry'] ? \Carbon\CarbonImmutable::parse($b['expiry'])->format('d-m-Y') : '–' }}
+                            @if (\App\Modules\Sales\Repositories\StockBatches::status($b['expiry']) === 'expired')
+                                <x-chip tone="bad">Expired</x-chip>
+                            @elseif (\App\Modules\Sales\Repositories\StockBatches::status($b['expiry']) === 'soon')
+                                <x-chip tone="warn">Expires soon</x-chip>
+                            @endif
+                        </td>
+                        <td class="r">{{ fmt_num($b['units']) }}</td>
+                    </tr>
+                @endforeach
+                @if ($stock['unbatched'] != 0)
+                    <tr><td class="text-muted" colspan="2">No batch (starting stock, older entries, transfers out)</td><td class="r">{{ fmt_num($stock['unbatched']) }}</td></tr>
+                @endif
+                </tbody>
+            </table>
+        </div>
+        <p class="m-0 text-[13px] text-muted">An invoice takes the earliest expiry first; staff can pick another batch on the line. A line bigger than its batch continues from the next earliest expiry.</p>
+    @else
+        <x-empty>No batches recorded for {{ $product->name }} yet. Enter the batch and expiry when you receive stock.</x-empty>
+    @endif
+
     <div class="flex flex-wrap gap-2">
         @if ($canReceive)
             <a href="{{ route('inventory.index', $q + ['product' => $product->id]) }}#receive" data-drawer="#receive" data-drawer-title="Receive stock" class="btn btn-primary btn-sm"><x-icon name="plus" :size="16" /> Receive stock</a>

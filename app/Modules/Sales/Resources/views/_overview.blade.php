@@ -1,7 +1,7 @@
 @php
     $user = auth()->user();
     $t = $totals;
-    $margin = $t['value_exfp'] > 0 ? $t['gross_profit'] / $t['value_exfp'] * 100 : 0;
+    $margin = $t['value_tp'] > 0 ? $t['gross_profit'] / $t['value_tp'] * 100 : 0;
     $levels = ['out' => ['Out of stock', 'bad'], 'low' => ['Reorder', 'warn'], 'ok' => ['OK', 'ok']];
     $palette = ['var(--sky-c1)', 'var(--sky-c2)', 'var(--sky-c3)', 'var(--sky-c4)', 'var(--sky-c5)', 'var(--sky-c6)', 'var(--sky-c7)'];
     $distMax = max(1, ...array_map(fn ($d) => (float) $d['value'], $byDistributor ?: [['value' => 1]]));
@@ -19,7 +19,7 @@
     <x-kpi class="md:col-span-2 xl:col-span-1" icon="trend" tone="c2" label="Sales value" :value="fmt_rs($t['value_exfp'])" :delta="$deltas['value_exfp']" note="At ex-factory prices" />
     <x-kpi class="md:col-span-2 xl:col-span-1" icon="profit" tone="c6" label="Gross profit" :value="fmt_rs($t['gross_profit'])" :delta="$deltas['gross_profit']" :note="fmt_pct($margin).' of sales'" />
     <x-kpi class="md:col-span-3 xl:col-span-1" icon="receipt" tone="c3" label="Sales tax" :value="fmt_rs($t['sales_tax'])" :note="'Withholding tax '.fmt_num($t['withholding_tax'])" />
-    <x-kpi class="col-span-2 md:col-span-3 xl:col-span-1" icon="people" tone="c4" label="Rep incentive" :value="fmt_rs($t['incentive'])" :delta="$deltas['incentive']" note="Based on sales" />
+    <x-kpi class="col-span-2 md:col-span-3 xl:col-span-1" icon="people" tone="c4" label="Rep incentive" :value="fmt_rs($t['incentive'])" :delta="$deltas['incentive']" :note="\App\Modules\Payroll\Support\IncentiveBasis::perPack($period) ? 'Per pack, direct + distributor files' : 'Based on sales'" />
 </div>
 
 <div class="dash-grid">
@@ -103,7 +103,7 @@
 
     {{-- Reps --}}
     <section class="card span-6" aria-labelledby="rep-h">
-        <x-card-head id="rep-h" title="Medical reps · Company invoices" icon="award" tone="c4" />
+        <x-card-head id="rep-h" :title="\App\Modules\Payroll\Support\IncentiveBasis::perPack($period) ? 'Medical reps · Packs sold (direct + distributor files)' : 'Medical reps · Company invoices'" icon="award" tone="c4" />
         @if ($byRep['rows'])
             @php($repMax = max(1, ...array_column($byRep['rows'], 'value')))
             <ul class="m-0 flex list-none flex-col gap-3 p-0">
@@ -122,7 +122,7 @@
             <x-empty-state icon="award" title="No rep sales yet">Reps rank here when company invoices are issued.</x-empty-state>
         @endif
         @if ($byRep['waiting'] > 0)
-            <p class="text-warn">Invoices without a medical rep earn no incentive.</p>
+            <p class="text-warn">{{ \App\Modules\Payroll\Support\IncentiveBasis::perPack($period) ? 'Packs with no medical rep assigned earn no incentive.' : 'Invoices without a medical rep earn no incentive.' }}</p>
         @endif
     </section>
 

@@ -11,9 +11,13 @@ use App\Modules\Imports\Enums\ImportStatus;
 use App\Modules\Imports\Models\Import;
 use App\Modules\Imports\Models\ImportRow;
 use App\Modules\Payroll\Repositories\IncentiveRepository;
+use App\Modules\Payroll\Support\IncentiveBasis;
+use App\Modules\Sales\Enums\ReportType;
 use App\Modules\Sales\Models\SaleLine;
+use App\Modules\Sales\Support\ReportRange;
 use App\Support\Period;
 use Carbon\CarbonImmutable;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 
@@ -34,6 +38,7 @@ class DashboardRepository
         private readonly InvoiceLineRepository $invoiceLines,
         private readonly ProfitRepository $profit,
         private readonly InventoryRepository $inventory,
+        private readonly ReportRepository $reports,
     ) {}
 
     public function stockAt(CarbonImmutable $cutoff): \Illuminate\Support\Collection
@@ -116,13 +121,18 @@ class DashboardRepository
         $row = $this->invoiced($period)->selectRaw('
             COALESCE(SUM(il.units), 0) AS units, COALESCE(SUM(il.bonus), 0) AS bonus_units,
             COALESCE(SUM(il.units * il.exfp_price), 0) AS value_exfp, COALESCE(SUM(il.value), 0) AS value_tp,
-            COALESCE(SUM(il.units * (il.exfp_price - il.cost_price)), 0) AS gross_profit,
+            COALESCE(SUM(il.value - il.units * il.cost_price), 0) AS gross_profit,
             COALESCE(SUM(il.bonus * il.cost_price), 0) AS bonus_cost,
             COALESCE(SUM(il.sales_tax), 0) AS sales_tax, COALESCE(SUM(il.withholding_tax), 0) AS withholding_tax,
             COALESCE(SUM('.InvoiceLineRepository::EARNED.'), 0) AS incentive')->first();
 
-        return array_map('floatval', (array) $row)
-            + ['customers' => (float) $this->sales()->whereDate('period', $period)->distinct()->count('customer_id')];
+        $totals = array_map('floatval', (array) $row);
+        if (IncentiveBasis::perPack($period)) {
+            // Per pack sold to direct customers and on the distributors' files, not on invoices to distributors.
+            $totals['incentive'] = (float) $this->incentives->total($period, $this->incentiveFilters())->incentive;
+        }
+
+        return $totals + ['customers' => (float) $this->sales()->whereDate('period', $period)->distinct()->count('customer_id')];
     }
 
     /** The company's own sales: the month's invoice lines within the viewer's scope and the dashboard filters. */
@@ -215,7 +225,11 @@ class DashboardRepository
         return $actions;
     }
 
-    /** Use the same dated, signed lines as Reports → Summary. Never include pre-launch months. */
+    /**
+     * Sales and profit by month, from the Profit report's month groups: direct invoices plus the
+     * customer-wise files less the distributor discount, shipments to distributors left out.
+     * "documents" is 1 when the month has any sales. Never include pre-launch months.
+     */
     public function invoiceMonths(CarbonImmutable $period, ?array $scope): array
     {
         $end = $period->startOfMonth();
@@ -224,15 +238,15 @@ class DashboardRepository
             return [];
         }
 
-        $lines = $this->invoiceLines->between($first, $end->endOfMonth(), ['scope' => $scope]);
-        $rows = $this->profit->invoiceMonths($lines);
+        $range = ReportRange::fromRequest(Request::create('/', 'GET', ['range' => 'custom', 'from' => $first->toDateString(), 'to' => $end->endOfMonth()->toDateString()]), $end);
+        $rows = array_column($this->reports->build(ReportType::Profit, $range, ['scope' => $scope, 'group' => 'month'])['rows'], null, 'month_key');
         $result = [];
         for ($date = $first; $date->lte($end); $date = $date->addMonth()) {
             $key = $date->format('Y-m');
             $row = $rows[$key] ?? null;
             $result[] = [
                 'month' => $key, 'label' => $date->format('M'), 'name' => $date->format('F Y'),
-                'documents' => (int) ($row['documents'] ?? 0), 'value' => round((float) ($row['value_tp'] ?? 0), 2),
+                'documents' => (int) ($row !== null && ((float) $row['units'] != 0 || (float) $row['value_tp'] != 0)), 'value' => round((float) ($row['value_tp'] ?? 0), 2),
                 'gross_tp' => $row['gross_tp'] ?? null, 'discount' => $row['discount'] ?? null,
                 'cost' => empty($row['missing_cost']) ? ($row['cost'] ?? null) : null,
                 'value_exfp' => empty($row['missing_rate']) ? ($row['value_exfp'] ?? null) : null,

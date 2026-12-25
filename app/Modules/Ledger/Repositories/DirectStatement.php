@@ -87,7 +87,9 @@ class DirectStatement
         $cash = (clone $matched)->whereIntegerInRaw('a.payment_id', $payments)
             ->selectRaw('a.payment_id AS entry_id,a.medical_rep_id AS rep_id,SUM(a.paisa) AS paisa')
             ->groupBy('a.payment_id', 'a.medical_rep_id')->get()->groupBy('entry_id');
-        $reps = DB::table('medical_reps')->whereIn('id', (clone $lines)->selectRaw(InvoiceLineRepository::REP))->orderBy('name')->pluck('name', 'id');
+        // Every active rep can be chosen (some sell only through distributors), plus former reps with direct sales.
+        $reps = DB::table('medical_reps')->where(fn ($q) => $q->where('is_active', true)->orWhereIn('id', (clone $lines)->selectRaw(InvoiceLineRepository::REP)))
+            ->orderBy('name')->pluck('name', 'id');
         $collectors = DB::table('users')->whereIn('id', DB::table('payments')->where('distributor_id', $direct)
             ->whereNotNull('customer_id')->where('paid_on', '<', $next)->select('collected_by'))->orderBy('name')->pluck('name', 'id');
 
