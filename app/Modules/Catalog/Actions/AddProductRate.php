@@ -17,12 +17,16 @@ class AddProductRate extends Action
     public function handle(Product $product, array $rate): ProductRate
     {
         MonthLock::assertOpen($rate['effective_from'], 'a rate starting in it');
-        // Forms without the field (the row editor, a new product) keep the salesman rate in force.
+        // Forms without these fields (the row editor, a new product) keep the salesman rate and target in force on that date.
+        $current = $product->rateOn(CarbonImmutable::parse($rate['effective_from']));
         if (! array_key_exists('salesman_per_pack', $rate)) {
-            $rate['salesman_per_pack'] = $product->rateOn(CarbonImmutable::parse($rate['effective_from']))?->salesman_per_pack;
+            $rate['salesman_per_pack'] = $current?->salesman_per_pack;
+        }
+        if (! array_key_exists('target_packs', $rate)) {
+            $rate += ['target_packs' => $current?->target_packs, 'target_amount' => $current?->target_amount];
         }
         $saved = $product->rates()->updateOrCreate(['effective_from' => $rate['effective_from']], $rate);
-        $this->log('Changed rates', "{$product->name} from {$rate['effective_from']}: ST {$rate['sales_tax_rate']}%, WHT {$rate['withholding_tax_rate']}%, TP {$rate['trade_price']}, Ex-FP {$rate['exfp_price']}, cost {$rate['cost_price']}, salesman per pack ".($rate['salesman_per_pack'] ?? 'none'));
+        $this->log('Changed rates', "{$product->name} from {$rate['effective_from']}: ST {$rate['sales_tax_rate']}%, WHT {$rate['withholding_tax_rate']}%, TP {$rate['trade_price']}, Ex-FP {$rate['exfp_price']}, cost {$rate['cost_price']}, salesman per pack ".($rate['salesman_per_pack'] ?? 'none').($rate['target_packs'] ? ", target {$rate['target_packs']} boxes = Rs {$rate['target_amount']}" : ''));
 
         return $saved;
     }

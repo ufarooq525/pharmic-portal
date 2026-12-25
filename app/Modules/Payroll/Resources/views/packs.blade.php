@@ -3,9 +3,11 @@
     $selected = $repId ? $reps->get($repId) : null;
     $filter = $repId ? ['rep' => $repId] : [];
     $count = fn ($n) => fmt_num($n, floor($n) == $n ? 0 : 2);
+    $packsFrom = \App\Modules\Payroll\Support\IncentiveBasis::packsFrom();
+    $paying = \App\Modules\Payroll\Support\IncentiveBasis::perPack($period);
 @endphp
 <x-layouts.app title="Per-pack preview" description="Compare current incentives with direct and distributor customer sales.">
-    <x-page-header title="Per-pack preview" :sub="$period->format('F Y').' · '.($closed ? 'Closed month. ' : '').'Preview only. Payslips stay unchanged.'">
+    <x-page-header title="Per-pack preview" :sub="$period->format('F Y').' · '.($closed ? 'Closed month. ' : '').($paying ? 'Payroll pays these per-pack amounts.' : 'Preview only. Payslips stay unchanged.')">
         <a class="btn" href="{{ route('payroll.packs.export', $q) }}" download>All sales CSV</a>
         <x-pdf-actions :url="route('payroll.packs.export', $q)" />
     </x-page-header>
@@ -20,6 +22,27 @@
         <x-kpi label="Eligible packs" :value="$count($eligible)" :note="$count($bonus).' bonus excluded'" />
         <x-kpi label="Held for review" :value="$held->count().' lines'" :note="$count($returns).' returned packs'" />
     </div>
+    <section class="card gap-3" aria-labelledby="pack-start-h">
+        <h2 id="pack-start-h" class="card-title">When payroll pays per pack</h2>
+        <p class="m-0 text-sm">
+            @if ($packsFrom)
+                <b>From {{ $packsFrom->format('F Y') }}</b> payroll pays the per-pack incentive on direct sales and confirmed customer-wise sales, and invoices to distributors name no medical rep. Earlier months keep the invoice incentive %.
+            @else
+                <b>Not started.</b> Payroll pays the invoice incentive %, and invoices to distributors can name a medical rep.
+            @endif
+        </p>
+        @can('payroll.adjust')
+            <form method="post" action="{{ route('payroll.packs.start', $q) }}" class="flex flex-wrap items-end gap-2 no-print">
+                @csrf
+                <label class="label min-w-0" for="pack-start">First month paid per pack
+                    <input id="pack-start" type="month" name="starts" class="field mt-1" value="{{ old('starts', $packsFrom?->format('Y-m')) }}">
+                </label>
+                <button class="btn btn-primary" data-confirm="Change how payroll works out the incentive? Open months from the chosen month are recalculated; closed months stay as paid.">Save start month</button>
+                @if ($packsFrom)<button class="btn" name="starts" value="" data-confirm="Go back to the invoice incentive % for every open month?">Clear</button>@endif
+            </form>
+            <p class="m-0 text-[13px] text-muted">Before choosing a month, assign a medical rep to every distributor customer (and product, where reps share a customer), confirm that month’s files, and review held lines. A closed month cannot be chosen.</p>
+        @endcan
+    </section>
     <section class="card gap-3">
         <div class="flex flex-wrap items-center justify-between gap-3">
             <h2 class="card-title">Incentives by medical rep</h2>

@@ -3,6 +3,7 @@
 namespace App\Modules\Ledger\Http\Controllers\Web;
 
 use App\Models\User;
+use App\Modules\Distribution\Repositories\MedicalRepRepository;
 use App\Modules\Ledger\Actions\ApplyReceipt;
 use App\Modules\Ledger\Actions\RecordPayment;
 use App\Modules\Ledger\Actions\RemovePayment;
@@ -29,7 +30,7 @@ class LedgerPageController
 {
     public function __construct(private readonly LedgerRepository $ledger, private readonly AllocationRepository $allocations) {}
 
-    public function index(LedgerRequest $request, AccountDirectory $directory): View
+    public function index(LedgerRequest $request, AccountDirectory $directory, MedicalRepRepository $medicalReps): View
     {
         $allowed = $request->user()->visibleDistributorIds();
         $period = Period::fromRequest($request);
@@ -45,8 +46,10 @@ class LedgerPageController
             $summary = $directory->summary($allowed, $request->query('type'));
 
             $directId = $directory->visibleDirectId($allowed);
+            // Choosing a rep opens their ledger: the direct statement for that rep, with their sales.
+            $reps = $directId ? $medicalReps->active()->pluck('name', 'id') : collect();
 
-            return view('ledger::accounts', compact('directId', 'period', 'accounts', 'summary', 'canRecord'));
+            return view('ledger::accounts', compact('directId', 'period', 'accounts', 'summary', 'canRecord', 'reps'));
         }
         [$range, $preset] = $this->choice($request, $current);
         $entry = $request->validated('entry');

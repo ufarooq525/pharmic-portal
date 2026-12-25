@@ -5,7 +5,9 @@ namespace App\Modules\Payroll\Http\Controllers\Web;
 use App\Modules\Distribution\Models\MedicalRep;
 use App\Modules\Payroll\Actions\AdjustPayroll;
 use App\Modules\Payroll\Actions\RecordPay;
+use App\Modules\Payroll\Actions\SetPackIncentiveStart;
 use App\Modules\Payroll\Http\Requests\AdjustPayrollRequest;
+use App\Modules\Payroll\Http\Requests\PackIncentiveStartRequest;
 use App\Modules\Payroll\Http\Requests\RecordPayRequest;
 use App\Modules\Payroll\Repositories\PackPreviewRepository;
 use App\Modules\Payroll\Repositories\SalesmanIncentives;
@@ -13,6 +15,7 @@ use App\Modules\Payroll\Repositories\PayrollLedger;
 use App\Modules\Payroll\Repositories\PayrollRepository;
 use App\Modules\Sales\Support\MonthLock;
 use App\Support\Http\CsvDownload;
+use App\Support\Http\PdfDocument;
 use App\Support\Paginate;
 use App\Support\Period;
 use Illuminate\Http\RedirectResponse;
@@ -60,6 +63,13 @@ class PayrollController
         ]);
     }
 
+    public function packStart(PackIncentiveStartRequest $request, SetPackIncentiveStart $action): RedirectResponse
+    {
+        $action->handle($month = $request->month());
+
+        return back()->with('status', $month ? 'Payroll pays the per-pack incentive from '.$month->format('F Y').'.' : 'Per-pack start cleared. Payroll pays the invoice incentive % again.');
+    }
+
     public function exportPacks(Request $request, PackPreviewRepository $preview): StreamedResponse
     {
         $month = Period::fromRequest($request);
@@ -91,7 +101,7 @@ class PayrollController
     }
 
     /** Payslip to print or save as PDF. A medical rep can open only their own. */
-    public function payslip(Request $request, MedicalRep $rep): View|\Symfony\Component\HttpFoundation\StreamedResponse
+    public function payslip(Request $request, MedicalRep $rep): View|StreamedResponse
     {
         $user = $request->user();
         abort_unless(($user->can('payroll.view') && $user->visibleDistributorIds() === null) || (int) $user->medical_rep_id === $rep->id, 403);
@@ -101,7 +111,7 @@ class PayrollController
         $data = ['period' => $period, 'row' => $row, 'breakdown' => $this->payroll->breakdown($period, $rep->id), 'staff' => $user->can('payroll.view') && $user->visibleDistributorIds() === null] + $this->ledger->statement($rep->id, $period);
 
         return $request->query('format') === 'pdf'
-            ? \App\Support\Http\PdfDocument::render('payroll::payslip', $data, 'payslip-'.$rep->id.'-'.$period->format('Y-m'))
+            ? PdfDocument::render('payroll::payslip', $data, 'payslip-'.$rep->id.'-'.$period->format('Y-m'))
             : view('payroll::payslip', $data);
     }
 }

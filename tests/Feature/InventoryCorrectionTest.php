@@ -46,6 +46,19 @@ class InventoryCorrectionTest extends TestCase
         $this->put("/inventory/products/{$gyn->id}", ['name' => 'X', 'code' => $other->code])->assertSessionHasErrors('code');
     }
 
+    public function test_each_product_shows_its_closing_stock_at_ex_fp_and_the_total_adds_up(): void
+    {
+        $this->actingAs($this->owner());
+        $page = $this->get('/inventory?period=2026-10')->assertOk()->assertSee('Value at Ex-FP');
+        $rows = $page->viewData('rows');
+
+        $gyn = $rows->firstWhere('code', 'GYN');
+        $exfp = Product::where('code', 'GYN')->firstOrFail()->rateOn(now()->setDate(2026, 10, 31))->exfp_price;
+        $this->assertGreaterThan(0, $gyn['closing']);
+        $this->assertEqualsWithDelta($gyn['closing'] * $exfp, $gyn['value_exfp'], 0.001);
+        $page->assertSee(fmt_num($gyn['value_exfp']))->assertSee(fmt_num($rows->sum('value_exfp')));
+    }
+
     public function test_each_field_needs_its_own_permission(): void
     {
         $gyn = Product::where('code', 'GYN')->firstOrFail();

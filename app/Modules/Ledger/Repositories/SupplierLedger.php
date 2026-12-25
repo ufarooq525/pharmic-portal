@@ -5,6 +5,7 @@ namespace App\Modules\Ledger\Repositories;
 use App\Modules\Ledger\Models\SupplierAccount;
 use App\Modules\Ledger\Support\PurchaseAmount;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 /** A posted stock movement is the purchase. No duplicate financial rows to reverse. */
@@ -58,7 +59,36 @@ class SupplierLedger
         return compact('rows', 'opening', 'debit', 'credit', 'closing', 'headings');
     }
 
-    private static function money(int $paisa): string
+    /**
+     * Every supplier's balance at the end of a date, in paisa, keyed by supplier id: the same figure as the
+     * closing balance on its statement. Positive = we owe them; negative = we paid in advance.
+     *
+     * @param  Collection<int, SupplierAccount>  $suppliers
+     * @return array<int, int>
+     */
+    public function balances(Collection $suppliers, string $to): array
+    {
+        $balances = $suppliers->mapWithKeys(fn (SupplierAccount $s) => [$s->id => $s->opening_on && $s->opening_on->toDateString() <= $to
+            ? (int) round((float) $s->opening_balance * 100) : 0])->all();
+
+        // Each delivery line is rounded to paisa once, as on the statement.
+        DB::table('stock_receipts as r')->join('stock_movements as m', 'r.id', '=', 'm.receipt_id')
+            ->whereIn('r.supplier_account_id', array_keys($balances))->where('r.status', 'posted')
+            ->where('m.type', 'purchase')->whereDate('r.received_on', '<=', $to)
+            ->select('r.supplier_account_id', 'm.units', 'm.unit_cost')->cursor()
+            ->each(function ($m) use (&$balances) {
+                $balances[$m->supplier_account_id] += PurchaseAmount::paisa($m->units, $m->unit_cost);
+            });
+        DB::table('supplier_payments')->whereIn('supplier_account_id', array_keys($balances))->whereDate('paid_on', '<=', $to)
+            ->select('supplier_account_id', 'amount')->cursor()
+            ->each(function ($p) use (&$balances) {
+                $balances[$p->supplier_account_id] -= (int) round($p->amount * 100);
+            });
+
+        return $balances;
+    }
+
+    public static function money(int $paisa): string
     {
         $amount = number_format(abs($paisa) / 100, 2);
 
