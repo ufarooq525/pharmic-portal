@@ -13,6 +13,7 @@
         @if(auth()->user()->visibleDistributorIds() === null)
             <a class="btn" href="{{ route('suppliers.index',$month) }}">Supplier ledger</a>
         @endif
+        <a class="btn" href="{{ route('ledger.cash',$month) }}">Salesman cash</a>
         @can('ledger.record')
             <a class="btn" data-no-soft href="{{ asset('offline/index.html') }}">Offline work</a>
         @endcan
