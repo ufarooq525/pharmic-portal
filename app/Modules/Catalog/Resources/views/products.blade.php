@@ -142,6 +142,7 @@
                                 <b>{{ fmt_rs($rate->pack_incentive ?? $packDefault, 2) }}</b>
                                 <small class="block text-muted">{{ $rate->pack_incentive === null ? 'Default' : 'Custom' }}</small>
                                 <small class="block text-muted">{{ fmt_pct($rate->incentive_rate, 2) }} of Ex-FP</small>
+                                <small class="block text-muted">Salesman {{ $rate->salesman_per_pack === null ? 'none' : fmt_rs($rate->salesman_per_pack, 2) }}</small>
                             </td>
                             <td class="r">@include('catalog::_target', ['rate' => $rate])</td>
                             <td class="r">{{ $rate->bonus_buy ? $rate->bonus_buy.' + '.$rate->bonus_free : 'None' }}</td>
@@ -181,6 +182,7 @@
                     ['cost_price', 'Cost price', 'number', $rate?->cost_price],
                     ['exfp_price', 'Ex-FP price', 'number', $rate?->exfp_price],
                     ['pack_incentive', 'Incentive per pack (Rs)', 'number', $rate?->pack_incentive],
+                    ['salesman_per_pack', 'Salesman per pack (Rs)', 'number', $rate?->salesman_per_pack],
                     ['sales_tax_rate', 'Sales tax %', 'number', $rate?->sales_tax_rate],
                     ['withholding_tax_rate', 'Withholding tax %', 'number', $rate?->withholding_tax_rate],
                     ['incentive_rate', 'Payroll incentive %', 'number', $rate?->incentive_rate],
@@ -191,8 +193,9 @@
                 ] as [$name, $label, $type, $value])
                     <div class="flex flex-col gap-1.5">
                         <label for="{{ $name }}" class="label">{{ $label }}</label>
-                        <input id="{{ $name }}" name="{{ $name }}" type="{{ $type }}" @if ($type === 'number') step="{{ $name === 'target_packs' ? 1 : 0.01 }}" min="0" @endif value="{{ old($name, $value) }}" @required(! in_array($name, ['pack_incentive', 'target_packs', 'target_amount'], true)) class="field">
+                        <input id="{{ $name }}" name="{{ $name }}" type="{{ $type }}" @if ($type === 'number') step="{{ $name === 'target_packs' ? 1 : 0.01 }}" min="0" @endif value="{{ old($name, $value) }}" @required(! in_array($name, ['pack_incentive', 'salesman_per_pack', 'target_packs', 'target_amount'], true)) class="field">
                         @if ($name === 'pack_incentive')<small>Blank uses the default. Zero means no incentive.</small>@endif
+                        @if ($name === 'salesman_per_pack')<small>Blank means salesmen earn nothing on it.</small>@endif
                         @if ($name === 'target_packs')<small>A rep who sells this many boxes in a month earns the amount once. Leave both blank for no target.</small>@endif
                         @if ($name === 'exfp_price')<small>Profit per pack <output data-pack-profit>{{ $rate?->profitPerPack() === null ? '—' : fmt_rs($rate->profitPerPack(), 2) }}</output></small>@endif
                     </div>

@@ -10,6 +10,7 @@ use App\Modules\Payroll\Http\Requests\AdjustPayrollRequest;
 use App\Modules\Payroll\Http\Requests\PackIncentiveStartRequest;
 use App\Modules\Payroll\Http\Requests\RecordPayRequest;
 use App\Modules\Payroll\Repositories\PackPreviewRepository;
+use App\Modules\Payroll\Repositories\SalesmanIncentives;
 use App\Modules\Payroll\Repositories\PayrollLedger;
 use App\Modules\Payroll\Repositories\PayrollRepository;
 use App\Modules\Sales\Support\MonthLock;
@@ -44,10 +45,11 @@ class PayrollController
         ] + $this->payroll->coverage($period));
     }
 
-    public function packs(Request $request, PackPreviewRepository $preview): View
+    public function packs(Request $request, PackPreviewRepository $preview, SalesmanIncentives $salesmen): View
     {
         $period = Period::fromRequest($request);
         $data = $preview->month($period);
+        $data['salesmen'] = $salesmen->month($period, $data['lines']);
         $review = $request->boolean('review');
         $repId = $request->integer('rep');
         $rows = $review ? $data['held'] : $data['lines'];
