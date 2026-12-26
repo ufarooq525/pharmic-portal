@@ -86,7 +86,7 @@ Resources/views, routes and Database/Migrations.
      price. A line with 0 units and only bonus is a "Bonus item".
    - Invoices are never deleted. Cancelling one issues a credit note that reverses it.
    - Numbering: `INV-YYMM-0001`, `RET-` (return), `CN-` (credit note), `TO-` (transfer out).
-4. **MR incentive.** Before the per-pack start month (`IncentiveBasis`, set on Payroll → Per-pack preview;
+4. **MR incentive.** Before the per-pack start month (`IncentiveBasis`, set on Rep payroll → Per-pack preview;
    **not set yet**): invoice Ex-FP value × the product's incentive % on the invoice date; returns and credit
    notes take it back. From that month: per pack on direct invoices and distributor files, credited through
    customer/product rep assignments, and invoices to distributors name no rep. Reports that span the
@@ -184,10 +184,13 @@ vendor/bin/pint                  # code style
   - #73: statement balance names its date. #74: invoice form shows the account's balance today.
   - #75: City / area filter on the Accounts ledger list.
 - **Still open:**
-  - The owner chooses the per-pack start month (Payroll → Per-pack preview). Until then pay is unchanged.
+  - Choose the month medical reps start being paid per pack (Rep payroll → Per-pack preview). Until then pay
+    is unchanged.
+  - The client enters the reps' base salaries and phone numbers.
+  - The client fills in the company details on Company settings.
+  - Set up salesmen on live: create them in Users & roles, assign them under Customers → Salesmen, and set
+    each product's salesman rate.
   - Q16 (403 errors from the hosting bot check): not reproducible as of 26 Dec 2026. Browsers, scripts, link
     previews, a cloud address and a 40-request burst all got through; only a fake Googlebot is refused (normal
     CDN check). If it returns: the app's own 403 says "You don't have permission…" (fix the role); a plain
     Hostinger page is the bot check (hPanel setting, owner only). Ask for the time, page and network.
-  - MR base salary and phone numbers still to be added.
-  - The client fills in the company details on Company settings.
