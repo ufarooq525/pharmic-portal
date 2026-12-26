@@ -18,6 +18,7 @@ class LedgerRequest extends FormRequest
             'search' => ['nullable', 'string', 'max:255'],
             'type' => ['nullable', 'in:distributor,customer'],
             'category' => ['nullable', 'string', 'max:500'],
+            'area' => ['nullable', 'string', 'max:255'],
             'balance' => ['nullable', 'in:outstanding,advance,settled'],
             'status' => ['nullable', 'in:active,inactive'],
             'sort' => ['nullable', 'in:name,balance,latest'],

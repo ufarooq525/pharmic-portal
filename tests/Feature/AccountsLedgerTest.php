@@ -53,6 +53,26 @@ class AccountsLedgerTest extends TestCase
         $this->get('/ledger?balance=settled')->assertOk()->assertDontSee('Store 0999');
     }
 
+    public function test_the_accounts_list_filters_by_city_or_area_and_totals_follow_it(): void
+    {
+        foreach (['Swat Clinic' => ['Swat', 700], 'Kohat Clinic' => ['Kohat', 400]] as $name => [$area, $opening]) {
+            $this->post('/customers/direct', ['name' => $name, 'area' => $area])->assertSessionHasNoErrors();
+            Customer::whereName($name)->update(['opening_balance' => $opening]);
+        }
+
+        // Every city and area in use is offered.
+        $this->get('/ledger')->assertOk()->assertSee('All areas')->assertSee('<option value="Swat"', false)->assertSee('<option value="Kohat"', false);
+
+        $page = $this->get('/ledger?type=customer&area=Swat')->assertOk()->assertSee('Swat Clinic')->assertDontSee('Kohat Clinic')
+            ->assertSee('Total outstanding · Swat');
+        $this->assertEquals(700, $page->viewData('summary')->due);
+        $this->assertEquals(1, $page->viewData('summary')->accounts);
+
+        // Opening an account and going back keeps the area.
+        $key = 'c:'.Customer::whereName('Swat Clinic')->value('id');
+        $this->get('/ledger?area=Swat&account='.$key)->assertOk()->assertSee('area=Swat', false);
+    }
+
     public function test_scoped_profile_changes_never_create_another_account_or_modify_its_balance(): void
     {
         $this->post('/customers/direct', ['name' => 'Direct Clinic', 'area' => 'Swat'])->assertSessionHasNoErrors();
