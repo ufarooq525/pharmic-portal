@@ -76,6 +76,24 @@ class AccountsLedgerTest extends TestCase
         $this->assertDatabaseCount('payments', 1);
     }
 
+    public function test_a_month_statement_names_its_date_and_points_to_todays_balance_from_the_list(): void
+    {
+        $this->post('/customers/direct', ['name' => 'Dated Clinic', 'area' => 'Swat'])->assertSessionHasNoErrors();
+        $key = 'c:'.Customer::whereName('Dated Clinic')->value('id');
+        $this->post('/ledger/payments', ['account' => $key, 'paid_on' => '2026-11-10', 'amount' => 100, 'method' => 'cash'])->assertSessionHasNoErrors();
+        $this->post('/ledger/payments', ['account' => $key, 'paid_on' => '2026-12-05', 'amount' => 50, 'method' => 'cash'])->assertSessionHasNoErrors();
+
+        // November, opened in December: the tile is the 30 Nov balance, and today's (as on the list) is shown beside it.
+        $this->get('/ledger?period=2026-11&account='.$key)->assertOk()
+            ->assertSeeInOrder(['Paid in advance on 30 Nov 2026', 'Rs 100.00'])
+            ->assertSee('Today · Rs 150.00 paid in advance')->assertSee('Entries after 30 Nov 2026 are not in this statement');
+        $this->get('/ledger?period=2026-11&search=Dated')->assertOk()->assertSee('150.00');
+
+        // A statement running to today needs neither.
+        $this->get('/ledger?period=2026-11&range=all&account='.$key)->assertOk()
+            ->assertDontSee('Paid in advance on')->assertDontSee('Entries after');
+    }
+
     public function test_credit_note_is_separate_from_the_goods_returned_and_carries_forward(): void
     {
         $key = 'd:'.$this->owner->id;
