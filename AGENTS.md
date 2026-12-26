@@ -63,39 +63,59 @@ Resources/views, routes and Database/Migrations.
    - Transfer out reduces stock: expired, old or damaged goods. It is permission-based, needs a
      comment, is valued at trade price, and has no account and no tax.
    - Return invoices bring stock back.
-   - "Receive stock" (supplier deliveries) adds stock.
+   - "Receive stock" (supplier deliveries) adds stock, with an optional batch number and expiry per line.
+   - **Batches:** an invoice line takes the earliest-expiry batch in stock unless staff pick another. A line
+     bigger than its batch is split across batches on issue, with the money shared so the total doesn't
+     change. Expired batches are flagged red, not blocked. "Expires soon" = within 3 months.
    - `stock_movements` types: `opening`, `purchase`, `sale`, `return`, `adjustment`, `transfer_out`.
      Units are signed.
-2. **Distributors' monthly customer-wise PDFs are for statistics and verification only.** They never
-   touch stock, the ledger, invoice reports or incentive.
+2. **Distributors' monthly customer-wise files never touch stock or the ledger.** Since December 2026 they
+   do count for sales, profit and (from the per-pack start month) incentive:
+   - **Sales total** = direct customers' invoices + the distributors' customer-wise files less 10%
+     (`DistributorDiscount`). Invoices *to* distributors are "Shipped to distributors": they move stock and
+     the ledger but are not sales.
+   - **Gross profit** = net trade price − cost everywhere; margin on net trade price.
 3. **Invoices**
    - Who they bill: a distributor, or a direct customer. Direct customers sit under the "Direct
      sales" distributor (`is_direct`).
    - Prices come from each product's dated rates: trade price, Ex-FP, cost, sales tax %, WHT %,
-     incentive % and bonus scheme.
+     incentive %, per-pack incentive, salesman per pack, rep target and bonus scheme.
+   - Each line has its own TP discount %; the invoice-wide % is a shortcut that fills every line.
    - Every invoice names the MR it counts for. "No medical rep" is allowed and gets flagged.
    - Bonus units leave stock and earn no incentive. They are free by default, or charged at a bonus
      price. A line with 0 units and only bonus is a "Bonus item".
    - Invoices are never deleted. Cancelling one issues a credit note that reverses it.
    - Numbering: `INV-YYMM-0001`, `RET-` (return), `CN-` (credit note), `TO-` (transfer out).
-4. **MR incentive** = invoice Ex-FP value × the product's incentive % on the invoice date. Returns
-   and credit notes take it back.
+4. **MR incentive.** Before the per-pack start month (`IncentiveBasis`, set on Payroll → Per-pack preview;
+   **not set yet**): invoice Ex-FP value × the product's incentive % on the invoice date; returns and credit
+   notes take it back. From that month: per pack on direct invoices and distributor files, credited through
+   customer/product rep assignments, and invoices to distributors name no rep. Reports that span the
+   start month use each month's own basis.
+   - **Salesmen** are assigned per customer and product and earn their own dated per-pack rate (report only
+     for now).
+   - **Rep targets** (boxes + amount per product per month) are a report only.
 5. **MR payroll** = base salary + incentive + allowance − deductions.
 6. **Ledger**, per account: opening balance + invoices (incl. both taxes) − returns − credit notes −
    payments − claims.
    - Account keys: `d:{distributor id}` is a distributor's own invoices (customer_id null).
      `c:{customer id}` is a direct customer.
    - The statement mirrors the distributors' own ledger book: Dr/Cr running balance and a totals row.
-7. **Customers and MRs.** Each customer has one MR. Bulk assign is available.
+7. **Customers and MRs.** Each customer has an MR, with per-product overrides. Bulk assign (with undo) is
+   available.
+9. **Salesman cash.** Cash payments a salesman collected stay in their hands until a daily cash challan is
+   marked received by the office (`ledger.remove`). Bank and cheque payments never go on a challan.
 8. **Month close** is permission-based and locks that month. Reopening needs a reason.
 
 ## Reports (`app/Modules/Sales`)
 
-Reports are built from invoices, not from distributor files.
+Most reports are built from invoices. Summary, Profit, Customer-wise, By medical rep (per-pack months) and
+the Home and Sales overview sales totals also use the confirmed distributor files (rule 2). Everything
+counts documents by the date they were issued: a credit note counts in the month it was issued.
 
-- **`ReportType`** (enum) lists the ten reports:
-  - Summary, By product, By customer, By medical rep, By month, Invoice list
+- **`ReportType`** (enum) lists the reports:
+  - Summary, Profit, By product, By customer, By medical rep, Customer-wise, By month, Invoice list
   - Bonus, Sales tax & WHT, Money owed by age, Stock movement
+  - Rep performance and Distributor sales are separate pages linked from the same tabs.
 - **`ReportRange`** sets the dates: this month, last month, quarter, year, financial year (Jul–Jun)
   or custom from–to. Ranges count from the working month and go by `COALESCE(issued_on, period)`.
 - **`ReportRepository::build()`** produces every report. Filters: `account` (`d:`/`c:` key),
@@ -139,19 +159,28 @@ vendor/bin/pint                  # code style
 - It commits a build to the `production` branch, and Hostinger pulls that branch every 5 minutes.
 - `deploy/hostinger.sh` runs `migrate` on the server.
 
-## Live state (as of 16 Dec 2026)
+## Live state (as of 26 Dec 2026)
 
-- **Data:** test data was cleared for the September 2026 go-live.
-  - Opening balances: Rs 100,000 for each of the 7 distributors (Rs 700,000 in total).
-  - Starting stock: 3,000 units of each of the 12 products, from 1 Sep 2026.
+- **Data:** real use since the September 2026 go-live.
+- **Deployed:** `main` up to #70 (production build `386dcb3`). All migrations have run on production.
 - **Merged PRs:**
-  - #3–#7: UI/UX audit fixes.
-  - #8: dropdown fix.
-  - #9: Company settings and logo.
-  - #10: go-live changes (invoice line validation, Add product, remembered month).
-  - #11: Reports redesign.
+  - #3–#11: UI/UX audit fixes, Company settings, go-live changes, Reports redesign.
+  - #12–#48: Lotvia UI and phases 1–6 (direct customers, per-pack preview, payroll and PF, payment
+    matching, profit reports, offline drafts, supplier ledger, distributor stock).
+  - #49–#58: the client's December notes: totals and claims, Ex-FP stock value, supplier total,
+    Customer-wise tab, rep ledger, rep targets, combined inventory, per-pack switch, salesman
+    assignment, per-line discount.
+  - #59–#61, #64: sales total and profit on net trade price (direct + files less 10%).
+  - #62: salesman cash ledger and challans. #63, #66: batches and expiry, auto-split.
+  - #65: per-pack incentive in reports. #67: Sales overview counts by issue date.
+  - #69: batch expiry shown in the date picker; per-pack wording on payroll and Rep performance.
+  - #70: on By medical rep, packs with no rep earn nothing, so the total equals payroll.
 - **Still open:**
-  - Q16: 403 errors from the hosting bot check.
-  - Undo after bulk MR assign.
+  - The owner chooses the per-pack start month (Payroll → Per-pack preview). Until then pay is unchanged.
+  - Salesman payroll from the salesman per-pack rate (report only today).
+  - Q16 (403 errors from the hosting bot check): not reproducible as of 26 Dec 2026. Browsers, scripts, link
+    previews, a cloud address and a 40-request burst all got through; only a fake Googlebot is refused (normal
+    CDN check). If it returns: the app's own 403 says "You don't have permission…" (fix the role); a plain
+    Hostinger page is the bot check (hPanel setting, owner only). Ask for the time, page and network.
   - MR base salary and phone numbers still to be added.
   - The client fills in the company details on Company settings.
