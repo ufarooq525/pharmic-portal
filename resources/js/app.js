@@ -1325,6 +1325,21 @@ document.addEventListener('change', (event) => {
     const own = account.selectedOptions?.[0]?.dataset.rep;
     if (rep) { rep.tomselect ? rep.tomselect.setValue(own || '', true) : (rep.value = own || ''); rep.dispatchEvent(new Event('change', { bubbles: true })); }
 });
+// Invoice form: show the chosen account's balance today (as on the accounts list), so a large one is seen before billing more.
+document.addEventListener('change', (event) => {
+    const account = event.target;
+    if (account?.name !== 'account' || !account.form) return;
+    const note = account.form.querySelector('[data-account-balance]');
+    if (!note) return;
+    const raw = account.selectedOptions?.[0]?.dataset.balance;
+    note.hidden = raw === undefined;
+    if (raw === undefined) return;
+    const balance = parseFloat(raw);
+    const rs = (n) => 'Rs ' + Math.abs(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    note.textContent = balance > 0 ? 'Outstanding today: ' + rs(balance) : (balance < 0 ? 'Paid in advance: ' + rs(balance) : 'Nothing outstanding today');
+    note.classList.toggle('text-warn', balance > 0);
+    note.classList.toggle('text-muted', balance <= 0);
+});
 // Invoice lines: picking a product fills its earliest-expiry batch in stock; a batch typed by hand keeps its own
 // expiry. Both can still be changed. Returns and transfers are left blank (the goods' own batch is typed in).
 document.addEventListener('change', (event) => {
