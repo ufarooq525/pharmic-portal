@@ -7,7 +7,7 @@
     $closingLabel = ($s['closing'] < 0 ? 'Paid in advance' : ($s['closing'] == 0 ? 'Settled' : 'Outstanding')).($endsEarlier ? ' on '.$range->to->format('j M Y') : '');
     $periodQuery = ['period' => $period->format('Y-m')];
     $accountQuery = $periodQuery + ['account' => $current->key()];
-    $backQuery = $periodQuery + request()->only(['search','type','category','balance','status','sort','direction','page','per_page']);
+    $backQuery = $periodQuery + request()->only(['search','type','area','category','balance','status','sort','direction','page','per_page']);
     $entries = \App\Support\Paginate::collection($s['rows'], 50, 'entries_page', 'statement');
     $broughtForward = $entries->currentPage() > 1 && ! $entry ? $s['rows'][$entries->firstItem() - 2]['balance'] : null;
     $drcr = fn (float $v) => fmt_num(abs($v), $v == round($v) ? 0 : 2).' '.($v < 0 ? 'Cr' : 'Dr');
@@ -63,7 +63,7 @@
             <x-print-export :export="route('ledger.export', $accountQuery + ($preset === 'all' ? ['range' => 'all'] : $range->query()) + ['entry' => $entry])" export-label="Export statement (CSV)" print-label="Print statement" />
         </div>
             <form method="get" action="{{ route('ledger.index') }}" class="no-print flex flex-wrap items-end gap-2" aria-label="Statement period" data-period-form>
-            @foreach (request()->only(['search','type','category','balance','status','sort','direction','page','per_page']) as $key => $value)
+            @foreach (request()->only(['search','type','area','category','balance','status','sort','direction','page','per_page']) as $key => $value)
                 @if (is_scalar($value))<input type="hidden" name="{{ $key }}" value="{{ $value }}">@endif
             @endforeach
             <input type="hidden" name="account" value="{{ $current->key() }}">

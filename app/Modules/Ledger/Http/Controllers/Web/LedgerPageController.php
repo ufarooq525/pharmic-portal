@@ -43,13 +43,14 @@ class LedgerPageController
                 $request->query->set('type', 'customer');
             }
             $accounts = $directory->page($allowed, ['type' => $request->query('type')] + $request->validated(), PerPage::resolve('page', 25));
-            $summary = $directory->summary($allowed, $request->query('type'));
+            $summary = $directory->summary($allowed, $request->query('type'), $request->validated('area'));
+            $areas = $directory->areas($allowed, $request->query('type'));
 
             $directId = $directory->visibleDirectId($allowed);
             // Choosing a rep opens their ledger: the direct statement for that rep, with their sales.
             $reps = $directId ? $medicalReps->active()->pluck('name', 'id') : collect();
 
-            return view('ledger::accounts', compact('directId', 'period', 'accounts', 'summary', 'canRecord', 'reps'));
+            return view('ledger::accounts', compact('directId', 'period', 'accounts', 'summary', 'canRecord', 'reps', 'areas'));
         }
         [$range, $preset] = $this->choice($request, $current);
         $entry = $request->validated('entry');
