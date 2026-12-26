@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\User;
+use App\Modules\Access\Models\Role;
 use App\Modules\Billing\Models\Invoice;
 use App\Modules\Catalog\Models\Product;
 use App\Modules\Distribution\Models\Customer;
@@ -10,6 +11,7 @@ use App\Modules\Distribution\Models\Distributor;
 use App\Modules\Ledger\Repositories\LedgerRepository;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 class AccountsLedgerTest extends TestCase
@@ -74,6 +76,29 @@ class AccountsLedgerTest extends TestCase
         $this->put('/ledger/accounts/'.$key, ['active' => 1])->assertNotFound();
         $this->put('/ledger/accounts/d:'.$d->id, ['active' => 0])->assertForbidden();
         $this->assertDatabaseCount('payments', 1);
+    }
+
+    public function test_the_invoice_form_shows_todays_balance_of_the_chosen_account_to_people_who_may_see_the_ledger(): void
+    {
+        foreach (['Owing Clinic' => 5000, 'Advance Clinic' => 0] as $name => $opening) {
+            $this->post('/customers/direct', ['name' => $name, 'area' => 'Swat'])->assertSessionHasNoErrors();
+            Customer::whereName($name)->update(['opening_balance' => $opening]);
+        }
+        $owing = 'c:'.Customer::whereName('Owing Clinic')->value('id');
+        $advance = 'c:'.Customer::whereName('Advance Clinic')->value('id');
+        $this->post('/ledger/payments', ['account' => $owing, 'paid_on' => '2026-12-05', 'amount' => 1250.5, 'method' => 'cash'])->assertSessionHasNoErrors();
+        $this->post('/ledger/payments', ['account' => $advance, 'paid_on' => '2026-12-05', 'amount' => 300, 'method' => 'cash'])->assertSessionHasNoErrors();
+
+        // The same figure as the accounts list, for the account chosen and on every option.
+        $this->get('/invoices?account='.$owing)->assertOk()->assertSee('Outstanding today: Rs 3,749.50')->assertSee('data-balance="3749.5"', false);
+        $this->get('/invoices?account='.$advance)->assertOk()->assertSee('Paid in advance: Rs 300.00');
+        $this->get('/ledger?search=Owing')->assertOk()->assertSee('3,749.50');
+
+        // Someone who may bill but not see the ledger gets no balances.
+        $role = Role::create(['name' => 'Billing only']);
+        DB::table('role_permission')->insert([['role_id' => $role->id, 'permission' => 'invoices.view'], ['role_id' => $role->id, 'permission' => 'invoices.issue']]);
+        $this->actingAs(User::factory()->withRole($role)->create())->get('/invoices?account='.$owing)->assertOk()
+            ->assertDontSee('Outstanding today')->assertDontSee('data-balance=', false);
     }
 
     public function test_a_month_statement_names_its_date_and_points_to_todays_balance_from_the_list(): void

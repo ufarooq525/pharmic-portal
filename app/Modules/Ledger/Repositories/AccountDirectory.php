@@ -48,6 +48,19 @@ class AccountDirectory
         return DB::query()->fromSub($accounts, 'positions');
     }
 
+    /**
+     * Today's balance of every billable account, keyed like Account::key() ("d:5", "c:82"): the same
+     * figure as the accounts list. Positive is owed to us, negative is paid in advance.
+     *
+     * @return array<string, float>
+     */
+    public function balances(?array $allowed): array
+    {
+        return $this->positions($allowed)->get(['account_type', 'owner_id', 'client_id', 'balance'])
+            ->mapWithKeys(fn ($row) => [($row->account_type === 'customer' ? 'c:'.$row->client_id : 'd:'.$row->owner_id) => (float) $row->balance])
+            ->all();
+    }
+
     /** Reuse the ledger position, including advances, for just the displayed direct customers. */
     public function customerBalances(int $directId, array $ids): array
     {
