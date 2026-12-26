@@ -100,10 +100,15 @@ Resources/views, routes and Database/Migrations.
    - Account keys: `d:{distributor id}` is a distributor's own invoices (customer_id null).
      `c:{customer id}` is a direct customer.
    - The statement mirrors the distributors' own ledger book: Dr/Cr running balance and a totals row.
+   - The accounts list, the invoice form ("Outstanding today") and the "Today" line show today's balance. A
+     statement for an earlier period shows the balance on its last day and says so ("Outstanding on 30 Nov").
 7. **Customers and MRs.** Each customer has an MR, with per-product overrides. Bulk assign (with undo) is
    available.
 9. **Salesman cash.** Cash payments a salesman collected stay in their hands until a daily cash challan is
    marked received by the office (`ledger.remove`). Bank and cheque payments never go on a challan.
+10. **Salesman pay.** Salesmen are users with the Salesman role. Their per-pack incentive (rule 4) is paid on
+   Rep payroll → Salesmen and recorded in `salesman_payments`: up to what is due, never in a closed month. The
+   amount earned is not frozen; a file confirmed later shows as due. No salary or PF for salesmen.
 8. **Month close** is permission-based and locks that month. Reopening needs a reason.
 
 ## Reports (`app/Modules/Sales`)
@@ -159,10 +164,10 @@ vendor/bin/pint                  # code style
 - It commits a build to the `production` branch, and Hostinger pulls that branch every 5 minutes.
 - `deploy/hostinger.sh` runs `migrate` on the server.
 
-## Live state (as of 26 Dec 2026)
+## Live state (as of 27 Dec 2026)
 
 - **Data:** real use since the September 2026 go-live.
-- **Deployed:** `main` up to #70 (production build `386dcb3`). All migrations have run on production.
+- **Deployed:** `main` up to #75 (production build `9014a12`). All migrations have run on production.
 - **Merged PRs:**
   - #3–#11: UI/UX audit fixes, Company settings, go-live changes, Reports redesign.
   - #12–#48: Lotvia UI and phases 1–6 (direct customers, per-pack preview, payroll and PF, payment
@@ -175,9 +180,11 @@ vendor/bin/pint                  # code style
   - #65: per-pack incentive in reports. #67: Sales overview counts by issue date.
   - #69: batch expiry shown in the date picker; per-pack wording on payroll and Rep performance.
   - #70: on By medical rep, packs with no rep earn nothing, so the total equals payroll.
+  - #71: Q16 marked not reproducible. #72: salesman payments (Rep payroll → Salesmen, `salesman_payments`).
+  - #73: statement balance names its date. #74: invoice form shows the account's balance today.
+  - #75: City / area filter on the Accounts ledger list.
 - **Still open:**
   - The owner chooses the per-pack start month (Payroll → Per-pack preview). Until then pay is unchanged.
-  - Salesman payroll from the salesman per-pack rate (report only today).
   - Q16 (403 errors from the hosting bot check): not reproducible as of 26 Dec 2026. Browsers, scripts, link
     previews, a cloud address and a 40-request burst all got through; only a fake Googlebot is refused (normal
     CDN check). If it returns: the app's own 403 says "You don't have permission…" (fix the role); a plain
