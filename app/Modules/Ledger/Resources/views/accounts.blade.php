@@ -6,7 +6,7 @@
     ];
     $sort = request('sort') ?: 'balance';
     $direction = request('direction') ?: ($sort === 'name' ? 'asc' : 'desc');
-    $query = request()->only(['search','type','category','balance','status','sort','direction','page','per_page']);
+    $query = request()->only(['search','type','area','category','balance','status','sort','direction','page','per_page']);
 @endphp
 <x-layouts.app title="Accounts ledger">
     <x-page-header title="Accounts ledger" sub="Current balances across all months · {{ today()->format('j M Y') }}">
@@ -41,10 +41,10 @@
             <span class="text-[13px] text-muted">Their sales, collections and what is still due, for {{ $period->format('F Y') }}.</span>
         </form>
     @endif
-    <section class="book-stats" aria-label="Balances for the selected account type">
-        <div class="book-focus"><span>Total outstanding</span><strong>{{ fmt_rs($summary->due, 2) }}</strong></div>
+    <section class="book-stats" aria-label="Balances for the selected account type{{ request('area') ? ' in '.request('area') : '' }}">
+        <div class="book-focus"><span>Total outstanding{{ request('area') ? ' · '.request('area') : '' }}</span><strong>{{ fmt_rs($summary->due, 2) }}</strong></div>
         @foreach (['accounts' => 'Total accounts', 'outstanding' => 'Outstanding', 'advance' => 'In advance', 'settled' => 'Settled'] as $key => $label)
-            <a class="flex" href="{{ route('ledger.index', $month + ['type' => request('type'), 'balance' => $key === 'accounts' ? null : $key]) }}">
+            <a class="flex" href="{{ route('ledger.index', $month + ['type' => request('type'), 'area' => request('area'), 'balance' => $key === 'accounts' ? null : $key]) }}">
                 <span>{{ $label }}</span><strong>{{ fmt_num($summary->$key) }}</strong>
             </a>
         @endforeach
@@ -56,8 +56,16 @@
             <label class="book-search">Find account
                 <input id="ledger-search" class="field" type="search" name="search" maxlength="255" placeholder="Name, code, phone, city" value="{{ request('search') }}">
             </label>
-            <button class="btn book-filter-toggle" type="button" aria-expanded="{{ request()->anyFilled(['balance','category','status','sort']) ? 'true' : 'false' }}" aria-controls="book-options">Filters &amp; sort</button>
+            <button class="btn book-filter-toggle" type="button" aria-expanded="{{ request()->anyFilled(['area','balance','category','status','sort']) ? 'true' : 'false' }}" aria-controls="book-options">Filters &amp; sort</button>
             <div class="book-options" id="book-options">
+                <label>City / area
+                    <select name="area" class="field" data-native data-autosubmit>
+                        <option value="">All areas</option>
+                        @foreach ($areas as $area)
+                            <option value="{{ $area }}" @selected(request('area') === $area)>{{ $area }}</option>
+                        @endforeach
+                    </select>
+                </label>
                 @foreach ($filters as $key => [$label, $all, $choices])
                     <label>{{ $label }}
                         <select name="{{ $key }}" class="field" data-native data-autosubmit>

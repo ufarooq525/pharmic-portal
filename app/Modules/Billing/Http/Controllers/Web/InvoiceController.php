@@ -17,6 +17,7 @@ use App\Modules\Catalog\Repositories\ProductRepository;
 use App\Modules\Distribution\Models\Distributor;
 use App\Modules\Distribution\Repositories\MedicalRepRepository;
 use App\Modules\Distribution\Repositories\ProductRepRepository;
+use App\Modules\Ledger\Repositories\AccountDirectory;
 use App\Modules\Ledger\Repositories\LedgerRepository;
 use App\Modules\Ledger\Support\Account;
 use App\Modules\Sales\Repositories\StockBatches;
@@ -34,7 +35,7 @@ class InvoiceController
     public function __construct(private readonly InvoiceRepository $invoices, private readonly ProductRepRepository $assignments) {}
 
     /** The new-invoice form, and the month's invoices, return invoices and credit notes. */
-    public function index(Request $request, ProductRepository $products, MedicalRepRepository $reps, LedgerRepository $ledger, StockBatches $batches): View
+    public function index(Request $request, ProductRepository $products, MedicalRepRepository $reps, LedgerRepository $ledger, StockBatches $batches, AccountDirectory $directory): View
     {
         $period = Period::fromRequest($request);
         $allowed = $request->user()->visibleDistributorIds();
@@ -57,6 +58,8 @@ class InvoiceController
         return view('billing::index', [
             'search' => $search,
             'balances' => $balances,
+            // Today's balance beside "Bill to", for people who may see the ledger.
+            'accountBalances' => $request->user()->can('ledger.view') ? $directory->balances($allowed) : null,
             'period' => $period,
             'accounts' => $accounts,
             'filter' => $filter,

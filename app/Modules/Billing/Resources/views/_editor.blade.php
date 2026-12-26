@@ -47,15 +47,21 @@
                         <option value="">Choose a distributor or direct customer…</option>
                         <optgroup label="Distributors">
                             @foreach ($distributorAccounts as $a)
-                                <option value="{{ $a->key() }}" @selected($chosenAccount === $a->key()) data-rep="{{ $lastReps[$a->distributor->id] ?? '' }}">{{ $a->name() }} · {{ $a->sub() }}</option>
+                                <option value="{{ $a->key() }}" @selected($chosenAccount === $a->key()) data-rep="{{ $lastReps[$a->distributor->id] ?? '' }}" @isset($accountBalances[$a->key()]) data-balance="{{ $accountBalances[$a->key()] }}" @endisset>{{ $a->name() }} · {{ $a->sub() }}</option>
                             @endforeach
                         </optgroup>
                         <optgroup label="Direct customers">
                             @foreach ($directAccounts as $a)
-                                <option value="{{ $a->key() }}" @selected($chosenAccount === $a->key()) data-rep="{{ $customerReps[$a->customer->id] ?? '' }}">{{ $a->name() }}{{ $a->customer->area ? ' · '.$a->customer->area : '' }}</option>
+                                <option value="{{ $a->key() }}" @selected($chosenAccount === $a->key()) data-rep="{{ $customerReps[$a->customer->id] ?? '' }}" @isset($accountBalances[$a->key()]) data-balance="{{ $accountBalances[$a->key()] }}" @endisset>{{ $a->name() }}{{ $a->customer->area ? ' · '.$a->customer->area : '' }}</option>
                             @endforeach
                         </optgroup>
                     </select>
+                    @endif
+                    @if (($accountBalances ?? null) !== null)
+                        @php
+                            $shown = $accountBalances[$correcting ? $correcting->account() : $chosenAccount] ?? null;
+                        @endphp
+                        <p class="m-0 text-[13px] font-bold @if ($shown > 0) text-warn @else text-muted @endif" data-account-balance aria-live="polite" @if ($shown === null) hidden @endif>@if ($shown !== null){{ $shown > 0 ? 'Outstanding today: '.fmt_rs($shown, 2) : ($shown < 0 ? 'Paid in advance: '.fmt_rs(-$shown, 2) : 'Nothing outstanding today') }}@endif</p>
                     @endif
                     @if ($canAddDirect && ! $correcting)<a class="text-xs font-bold" href="{{ route('customers.direct.index', $q + ['add' => 'direct']) }}#direct-form">New direct customer</a>@endif
                 </div>

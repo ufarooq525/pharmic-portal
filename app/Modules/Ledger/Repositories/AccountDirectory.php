@@ -48,6 +48,19 @@ class AccountDirectory
         return DB::query()->fromSub($accounts, 'positions');
     }
 
+    /**
+     * Today's balance of every billable account, keyed like Account::key() ("d:5", "c:82"): the same
+     * figure as the accounts list. Positive is owed to us, negative is paid in advance.
+     *
+     * @return array<string, float>
+     */
+    public function balances(?array $allowed): array
+    {
+        return $this->positions($allowed)->get(['account_type', 'owner_id', 'client_id', 'balance'])
+            ->mapWithKeys(fn ($row) => [($row->account_type === 'customer' ? 'c:'.$row->client_id : 'd:'.$row->owner_id) => (float) $row->balance])
+            ->all();
+    }
+
     /** Reuse the ledger position, including advances, for just the displayed direct customers. */
     public function customerBalances(int $directId, array $ids): array
     {
@@ -55,13 +68,25 @@ class AccountDirectory
             ->whereIn('client_id', $ids)->pluck('balance', 'client_id')->all();
     }
 
-    public function summary(?array $allowed, ?string $type = null): object
+    public function summary(?array $allowed, ?string $type = null, ?string $area = null): object
     {
-        return $this->positions($allowed)->when($type, fn ($q) => $q->where('account_type', $type))->selectRaw('COUNT(*) AS accounts,
+        return $this->positions($allowed)->when($type, fn ($q) => $q->where('account_type', $type))
+            ->when($area, fn ($q) => $q->where('city', $area))->selectRaw('COUNT(*) AS accounts,
             COUNT(CASE WHEN balance > 0 THEN 1 END) AS outstanding,
             COUNT(CASE WHEN balance < 0 THEN 1 END) AS advance,
             COUNT(CASE WHEN balance = 0 THEN 1 END) AS settled,
             SUM(CASE WHEN balance > 0 THEN balance ELSE 0 END) AS due')->first();
+    }
+
+    /**
+     * The cities (distributors) and areas (direct customers) in use, for the area filter.
+     *
+     * @return list<string>
+     */
+    public function areas(?array $allowed, ?string $type = null): array
+    {
+        return $this->positions($allowed)->when($type, fn ($q) => $q->where('account_type', $type))
+            ->whereNotNull('city')->where('city', '!=', '')->distinct()->orderBy('city')->pluck('city')->all();
     }
 
     public function page(?array $allowed, array $filters, int $perPage): LengthAwarePaginator
@@ -81,6 +106,9 @@ class AccountDirectory
         }
         if ($filters['type'] ?? null) {
             $query->where('account_type', $filters['type']);
+        }
+        if ($filters['area'] ?? null) {
+            $query->where('city', $filters['area']);
         }
         if ($filters['category'] ?? null) {
             $query->whereJsonContains('ledger_categories', $filters['category']);
