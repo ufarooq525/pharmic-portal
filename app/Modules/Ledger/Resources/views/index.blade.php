@@ -2,7 +2,9 @@
     $s = $statement;
     $location = $current->isDirectCustomer() ? $current->customer->area : $current->distributor->city;
     $profile = $current->customer ?? $current->distributor;
-    $closingLabel = $s['closing'] < 0 ? 'Paid in advance' : ($s['closing'] == 0 ? 'Settled' : 'Outstanding');
+    // A statement that ends before today shows the balance on its last day, not today's (the list shows today's).
+    $endsEarlier = $range->to->lt(today());
+    $closingLabel = ($s['closing'] < 0 ? 'Paid in advance' : ($s['closing'] == 0 ? 'Settled' : 'Outstanding')).($endsEarlier ? ' on '.$range->to->format('j M Y') : '');
     $periodQuery = ['period' => $period->format('Y-m')];
     $accountQuery = $periodQuery + ['account' => $current->key()];
     $backQuery = $periodQuery + request()->only(['search','type','category','balance','status','sort','direction','page','per_page']);
@@ -24,7 +26,9 @@
                 · Account created {{ fmt_timestamp($profile->created_at) }}
             </p>
             @if ($due != $s['closing'])
-                <p><b>Today · {{ fmt_rs(abs($due), 2) }} {{ $due < 0 ? 'paid in advance' : ($due == 0 ? 'settled' : 'outstanding') }}</b></p>
+                <p><b>Today · {{ fmt_rs(abs($due), 2) }} {{ $due < 0 ? 'paid in advance' : ($due == 0 ? 'settled' : 'outstanding') }}</b>
+                    @if ($endsEarlier)<span class="text-muted"> · as on the accounts list. Entries after {{ $range->to->format('j M Y') }} are not in this statement: choose All history to see them.</span>@endif
+                </p>
             @endif
             @can($current->profilePermission())
                 <a class="link-btn" data-drawer="#ledger-profile" href="#ledger-profile">Edit account details</a>
