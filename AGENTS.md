@@ -168,7 +168,7 @@ vendor/bin/pint                  # code style
 
 - **Data:** real use since the September 2026 go-live.
 - **Deployed:** `main` up to #75 (production build `9014a12`). All migrations have run on production.
-  Merged but not deployed yet: #77–#81.
+  Merged but not deployed yet: #77–#83.
 - **Merged PRs:**
   - #3–#11: UI/UX audit fixes, Company settings, go-live changes, Reports redesign.
   - #12–#48: Lotvia UI and phases 1–6 (direct customers, per-pack preview, payroll and PF, payment
@@ -191,6 +191,8 @@ vendor/bin/pint                  # code style
     from that supplier's own statement.
   - #81: compact invoice PDF (blocks side by side; rep per line only when lines differ; 0% tax rates
     hidden). A 12-line invoice fits one A4 page; `DocumentPdfTest` checks the page count.
+  - #82: live state for #79–#83. #83: invoices always print the Discount column (0.00 / 0% when none; not on
+    transfers out). A 12-line invoice with a discount still fits one page.
 - **Still open:**
   - Choose the month medical reps start being paid per pack (Rep payroll → Per-pack preview). Until then pay
     is unchanged.
