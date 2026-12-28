@@ -124,6 +124,8 @@ class CustomerRepository extends Repository
             ->when($repId, fn ($lines) => $lines->creditedTo($repId))->toBase()
             ->when($productId, fn ($q) => $q->where('product_id', $productId))
             ->selectRaw(DistributorDiscount::sumSql().' AS discount')
+            // Our own invoices (no distributor file): the direct share on All customers.
+            ->selectRaw('COALESCE(SUM(CASE WHEN import_id IS NULL THEN value_tp ELSE 0 END), 0) AS direct_value')
             ->selectRaw('COALESCE(SUM(units), 0) AS units, COALESCE(SUM(bonus_units), 0) AS bonus, COALESCE(SUM(value_tp), 0) AS value, COALESCE(SUM(sales_tax), 0) AS sales_tax, COALESCE(SUM(withholding_tax), 0) AS wht')
             ->first();
     }

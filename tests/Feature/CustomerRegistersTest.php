@@ -10,10 +10,12 @@ use App\Modules\Catalog\Models\Product;
 use App\Modules\Distribution\Actions\SaveDirectCustomer;
 use App\Modules\Distribution\Models\Customer;
 use App\Modules\Distribution\Models\Distributor;
+use App\Modules\Distribution\Models\MedicalRep;
 use App\Modules\Imports\Actions\ConfirmImport;
 use App\Modules\Imports\Enums\ImportStatus;
 use App\Modules\Imports\Models\Import;
 use App\Modules\Ledger\Repositories\AccountDirectory;
+use App\Modules\Sales\Models\SaleLine;
 use Carbon\CarbonImmutable;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -131,6 +133,30 @@ class CustomerRegistersTest extends TestCase
         $this->actingAs($this->owner);
         $this->confirm('2026-12', '123');
         $this->assertSame('Corrected store', Customer::where('distributor_id', $this->distributor)->sole()->name);
+    }
+
+    public function test_all_customers_lists_one_reps_direct_and_distributor_sales_together(): void
+    {
+        $rep = MedicalRep::where('is_active', true)->orderBy('id')->firstOrFail();
+        // A file credits the rep assigned when it is confirmed: assign after October, credit November.
+        $this->confirm('2026-10', 'PDF-123');
+        $this->put('/customers/'.Customer::whereCode('PDF-123')->value('id').'/reps', ['rep' => $rep->id])->assertSessionHasNoErrors();
+        $this->confirm('2026-11', 'PDF-123');
+        $direct = SaveDirectCustomer::run(['name' => 'Oak Pharmacy', 'area' => 'Swat'], $rep->id);
+        $this->post('/invoices', ['account' => 'c:'.$direct->id, 'kind' => 'invoice', 'issued_on' => '2026-11-10',
+            'action' => 'issue', 'medical_rep' => (string) $rep->id, 'lines' => [['product_id' => Product::whereCode('GYN')->value('id'), 'units' => 5]]])
+            ->assertSessionHasNoErrors();
+        $directValue = (float) SaleLine::where('customer_id', $direct->id)->sum('value_tp');
+
+        $this->get('/customers/all?rep='.$rep->id)->assertOk()
+            ->assertSee('Oak Pharmacy')->assertSee('PDF-123')->assertSee('Our invoices')->assertSee('Irfan Enterprises')
+            ->assertDontSee('id="f-distributor"', false)
+            ->assertViewHas('counts', fn ($counts) => $counts['all'] === 2)
+            ->assertViewHas('totals', fn ($t) => $directValue > 0 && $t->units == 15 && abs($t->direct_value - $directValue) < 0.01 && abs($t->discount - 417) < 0.01);
+        $csv = $this->get('/customers/export?register=all&rep='.$rep->id)->assertOk()->streamedContent();
+        $this->assertStringContainsString('Oak Pharmacy', $csv);
+        $this->assertStringContainsString('PDF-123', $csv);
+        $this->get('/customers/distributor?rep='.$rep->id)->assertDontSee('Oak Pharmacy');
     }
 
     public function test_direct_reprints_and_credit_notes_keep_the_original_billing_label(): void

@@ -1,11 +1,11 @@
 @php
-    $register = $direct ? 'direct' : 'distributor';
-    $listRoute = $direct ? 'customers.direct.index' : 'customers.distributor.index';
-    $title = $direct ? 'Direct customers' : 'Distributor customers';
+    $register = $direct ? 'direct' : ($all ? 'all' : 'distributor');
+    $listRoute = 'customers.'.$register.'.index';
+    $title = $direct ? 'Direct customers' : ($all ? 'All customers' : 'Distributor customers');
     $month = ['period' => $period->format('Y-m')];
     $listQuery = ['register' => $register] + $month;
     $options = ['product' => ['Product', $products], 'rep' => ['Medical rep', $repOptions]];
-    if (! $direct) {
+    if (! $direct && ! $all) {
         $options = ['distributor' => ['Distributor', $distributors]] + $options;
     }
     $p = $period;
@@ -16,7 +16,7 @@
     };
 @endphp
 <x-layouts.app :title="$title">
-    <x-page-header :title="$title" :sub="$direct ? ($canLedger ? 'We invoice these customers directly. Balances include all months.' : 'Customers we invoice directly.') : 'Customers who buy through a distributor. Sales come from confirmed monthly files.'">
+    <x-page-header :title="$title" :sub="$direct ? ($canLedger ? 'We invoice these customers directly. Balances include all months.' : 'Customers we invoice directly.') : ($all ? 'Direct and distributor customers together. Choose a medical rep to see all their sales customer by customer.' : 'Customers who buy through a distributor. Sales come from confirmed monthly files.')">
         @if (! $direct && auth()->user()->can('imports.view'))
             <a class="btn btn-primary" href="{{ route('imports.index', $month + ['distributor' => $distributorId]) }}"><x-icon name="upload" /> Distributor files</a>
         @endif
@@ -31,7 +31,10 @@
             <a class="tab" href="{{ route('customers.direct.index', $month) }}" @if ($direct) aria-current="page" @endif>Direct customers</a>
         @endif
         @if ($distributors->isNotEmpty() || ! $direct)
-            <a class="tab" href="{{ route('customers.distributor.index', $month) }}" @unless ($direct) aria-current="page" @endunless>Distributor customers</a>
+            <a class="tab" href="{{ route('customers.distributor.index', $month) }}" @unless ($direct || $all) aria-current="page" @endunless>Distributor customers</a>
+        @endif
+        @if ($canSeeDirect && $distributors->isNotEmpty())
+            <a class="tab" href="{{ route('customers.all.index', $month) }}" @if ($all) aria-current="page" @endif>All customers</a>
         @endif
     </nav>
     @if (! $direct && $distributorId && ($selected = $distributors->firstWhere('id', $distributorId)))
@@ -94,7 +97,7 @@
     @endif
     <section class="card flex flex-col gap-4" aria-label="Customers" data-select-scope>
         {{-- Search on the left; the shared Distributor / Product / Medical rep bar on the right --}}
-        <div class="customer-filters {{ $direct ? 'direct-filters' : '' }}">
+        <div class="customer-filters {{ $direct || $all ? 'direct-filters' : '' }}">
             <form method="get" class="flex min-w-0 items-end gap-2" role="search">
                 <x-keep-page-size />
                 @foreach ($listQuery + ['status' => $status] + $filters as $k => $v)
@@ -110,7 +113,7 @@
                 Filters and status · {{ fmt_num($customers->total()) }} {{ str('customer')->plural($customers->total()) }}
                 <span aria-hidden="true">⌄</span>
             </button>
-            <x-filter-bar id="register-filters" :show-scope="! $direct" :filters="$filters" :keep="$listQuery + ['status' => $status, 'q' => $search]" :options="$options" />
+            <x-filter-bar id="register-filters" :show-scope="! $direct && ! $all" :filters="$filters" :keep="$listQuery + ['status' => $status, 'q' => $search]" :options="$options" />
         </div>
 
         @php($chips = collect(['needs_rep' => $statuses['needs_rep']])->merge(collect($statuses)->except('needs_rep')))
@@ -155,13 +158,14 @@
                 <thead>
                 <tr>
                     @if ($canAssign)<th scope="col" class="w-10"><label class="sr-only" for="select-all">Tick every customer on this page</label><input id="select-all" type="checkbox" class="size-4 accent-[var(--sky-accent)]" data-select-all></th>@endif
-                    <th scope="col">Customer</th><th scope="col">{{ $direct ? ($canLedger ? 'Current balance' : 'Contact') : 'Distributor' }}</th><th scope="col" class="r">{{ $period->format('M') }} units</th><th scope="col" class="r">Bonus</th><th scope="col" class="r">Sales at trade price (Rs) @unless ($direct)<small class="block">Net after 10% off</small>@endunless</th>
+                    <th scope="col">Customer</th><th scope="col">{{ $direct ? ($canLedger ? 'Current balance' : 'Contact') : ($all ? 'Bought from' : 'Distributor') }}</th><th scope="col" class="r">{{ $period->format('M') }} units</th><th scope="col" class="r">Bonus</th><th scope="col" class="r">Sales at trade price (Rs) @unless ($direct)<small class="block">{{ $all ? 'Distributor sales net after 10% off' : 'Net after 10% off' }}</small>@endunless</th>
                     <th scope="col">{{ $direct ? ($canLedger ? 'Phone' : 'Added') : 'Last bought' }}</th><th scope="col">Status</th><th scope="col">Default medical rep</th>
                 </tr>
                 </thead>
                 <tbody>
                 @forelse ($customers as $c)
-                    @php([$label, $tone] = $c->distributor_id === $directId ? ($c->ledger_active ? ['Active', 'ok'] : ['Inactive', 'mute']) : $state($c))
+                    @php($rowDirect = $c->distributor_id === $directId)
+                    @php([$label, $tone] = $direct ? ($c->ledger_active ? ['Active', 'ok'] : ['Inactive', 'mute']) : $state($c))
                     <tr>
                         @if ($canAssign)<td><label class="sr-only" for="pick-{{ $c->id }}">Tick {{ $c->distributor_id === $directId ? $c->name : imported_name($c->name) }}</label><input id="pick-{{ $c->id }}" type="checkbox" name="customers[]" value="{{ $c->id }}" form="bulk-reps" class="size-4 accent-[var(--sky-accent)]" data-select-row></td>@endif
                         <td><span class="block font-bold" data-source-name="{{ $c->name }}">{{ $c->distributor_id === $directId ? $c->name : imported_name($c->name) }}</span><span class="text-[13px] text-muted">{{ $c->code ? 'Code '.$c->code.' · ' : '' }}{{ $c->area ?: 'No area' }}</span>
@@ -178,7 +182,7 @@
                                         <a class="workspace-link" href="{{ route('invoices.index', $month + ['account' => 'c:'.$c->id, 'new' => 1]) }}">New invoice</a>
                                     @endif
                                 </div>
-                            @elseif ($canRename)
+                            @elseif ($canRename && ! $rowDirect)
                                 <a class="no-print btn btn-sm row-icon" title="Correct customer name" aria-label="Edit name of {{ $c->name }}" href="#rename-{{ $c->id }}" data-force-drawer data-drawer="#rename-{{ $c->id }}"><x-icon name="pencil" :size="16" /></a>
                                 <section id="rename-{{ $c->id }}" data-drawer-source class="no-print" data-drawer-size="narrow">
                                     <h2 class="card-title">Correct customer name</h2>
@@ -195,7 +199,10 @@
                             @endif
                         </td>
                         <td>
-                            @if (! $direct)
+                            @if ($all && $rowDirect)
+                                <span class="font-bold">Direct</span>
+                                <span class="block text-[13px] text-muted">Our invoices</span>
+                            @elseif (! $direct)
                                 <a class="font-bold" href="{{ route('customers.distributor.index', $month + ['distributor' => $c->distributor_id]) }}">{{ $c->distributor->name }}</a>
                             @elseif ($canLedger)
                                 @php($balance = (float) $balances[$c->id])
@@ -208,7 +215,7 @@
                         </td>
                         <td class="r">{{ $c->month_units !== null ? fmt_num($c->month_units) : '' }}</td>
                         <td class="r">{{ (float) $c->month_bonus ? fmt_num($c->month_bonus) : '' }}</td>
-                        @if (! $direct && $c->month_value !== null)
+                        @if (! $direct && ! $rowDirect && $c->month_value !== null)
                             @include('imports::_gross-net', ['row' => ['value' => $c->month_value, 'discount' => $c->month_discount, 'net' => $c->month_value - $c->month_discount]])
                         @else
                             <td class="r">{{ $c->month_value !== null ? fmt_price($c->month_value) : '' }}</td>
@@ -238,7 +245,7 @@
                         </td>
                     </tr>
                 @empty
-                    <tr><td colspan="{{ $canAssign ? 9 : 8 }}"><x-empty>{{ $direct ? 'No direct customers match. Clear the filters or add a customer.' : 'No customers match. Clear the filters or check the distributor’s monthly file.' }}</x-empty>
+                    <tr><td colspan="{{ $canAssign ? 9 : 8 }}"><x-empty>{{ $direct ? 'No direct customers match. Clear the filters or add a customer.' : ($all ? 'No customers match. Clear the filters.' : 'No customers match. Clear the filters or check the distributor’s monthly file.') }}</x-empty>
                         @if ($canAddDirect)<a class="btn" data-drawer="#direct-form" href="{{ route('customers.direct.index', $month + ['add' => 'direct']) }}#direct-form">New direct customer</a>@endif
                         @if (! $direct && auth()->user()->can('imports.view'))<a class="btn" href="{{ route('imports.index', $month) }}">Distributor files</a>@endif
                         <a class="btn" href="{{ route($listRoute, $month + ['distributor' => 0]) }}">Show all customers</a>
@@ -255,7 +262,13 @@
                         @else
                             @include('imports::_gross-net', ['row' => ['value' => $totals->value, 'discount' => $totals->discount, 'net' => $totals->value - $totals->discount]])
                         @endif
-                        <td colspan="3" class="text-[13px] font-normal text-muted">{{ $direct ? 'From direct invoices, net of returns and credit notes.' : 'From the distributors’ files, for checking only. The discount leaves balances unchanged.' }}</td>
+                        <td colspan="3" class="text-[13px] font-normal text-muted">
+                            @if ($all)
+                                Direct invoices {{ fmt_price($totals->direct_value) }} + distributor customers {{ fmt_price($totals->value - $totals->direct_value - $totals->discount) }} net (files less 10%).
+                            @else
+                                {{ $direct ? 'From direct invoices, net of returns and credit notes.' : 'From the distributors’ files, for checking only. The discount leaves balances unchanged.' }}
+                            @endif
+                        </td>
                     </tr>
                     </tfoot>
                 @endif
