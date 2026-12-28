@@ -47,18 +47,25 @@ class CustomerPageController
     ) {}
 
     /** The list as a CSV that opens in Excel: every customer matching the filters, with the month's figures. */
-    public function export(Request $request): StreamedResponse
+    public function export(Request $request, AccountDirectory $directory): StreamedResponse
     {
         [$period, $filter, $base, $filters, $direct, $directId, $all] = $this->query($request);
-        $rows = collect($this->customers->list($base, $filter, $period, productId: $filters['product'], repId: $filters['rep'], all: true)->items())->map(fn (Customer $c) => [
-            $c->name, $c->code, $c->area, $direct ? $c->phone : ($c->distributor_id === $directId ? 'Direct' : $c->distributor->name), $c->medicalReps->first()?->name ?? 'Not assigned',
+        $customers = $this->customers->list($base, $filter, $period, productId: $filters['product'], repId: $filters['rep'], all: true)->items();
+        // As on the page: direct customers' current balance, for users who can see the ledger.
+        $canLedger = $direct && $request->user()->can('ledger.view');
+        $balances = $canLedger ? $directory->customerBalances($directId, array_map(fn (Customer $c) => $c->id, $customers)) : [];
+        $balance = fn (Customer $c) => (float) ($balances[$c->id] ?? 0);
+        $rows = collect($customers)->map(fn (Customer $c) => [
+            $c->name, $c->code, $c->area, $direct ? $c->phone : ($c->distributor_id === $directId ? 'Direct' : $c->distributor->name),
+            ...($canLedger ? [abs($balance($c)), $balance($c) < 0 ? 'Paid in advance' : ($balance($c) > 0 ? 'Outstanding' : 'Settled')] : []),
+            $c->medicalReps->first()?->name ?? 'Not assigned',
             (float) $c->month_units, (float) $c->month_bonus, (float) $c->month_value,
             ...($direct ? [] : [(float) $c->month_discount, round($c->month_value - $c->month_discount, 2)]),
             (float) $c->month_sales_tax, (float) $c->month_wht, $c->last_seen->format('M Y'),
         ])->all();
 
         return CsvDownload::make(($direct ? 'direct-customers-' : ($all ? 'all-customers-' : 'distributor-customers-')).$period->format('Y-m').'.csv',
-            ['Customer', 'Code', 'Area', $direct ? 'Phone' : ($all ? 'Bought from' : 'Distributor'), 'Default medical rep', 'Units', 'Bonus', ...($direct ? ['Sales at trade price'] : ['Gross sales', 'Discount (10%)', 'Net sales']), 'Sales tax', 'WHT', $direct ? 'Last recorded month' : 'Last bought'], $rows);
+            ['Customer', 'Code', 'Area', $direct ? 'Phone' : ($all ? 'Bought from' : 'Distributor'), ...($canLedger ? ['Current balance', 'Balance status'] : []), 'Default medical rep', 'Units', 'Bonus', ...($direct ? ['Sales at trade price'] : ['Gross sales', 'Discount (10%)', 'Net sales']), 'Sales tax', 'WHT', $direct ? 'Last recorded month' : 'Last bought'], $rows);
     }
 
     /** @return array{0: CarbonImmutable, 1: CustomerFilter, 2: Builder, 3: array{distributor: ?int, product: ?int, rep: ?int}, 4: bool, 5: int, 6: bool} */
