@@ -22,7 +22,7 @@ use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
-/** Payroll switches from the invoice incentive % to the per-pack incentive from a chosen month. */
+/** From a chosen month, payroll adds the per-pack incentive to the invoice incentive %. */
 class PerPackIncentiveTest extends TestCase
 {
     use RefreshDatabase;
@@ -88,69 +88,81 @@ class PerPackIncentiveTest extends TestCase
         return (float) app(PayrollRepository::class)->month(CarbonImmutable::parse($month), $this->rep->id)[0]['incentive'];
     }
 
-    public function test_from_the_start_month_payroll_pays_per_pack_on_direct_and_distributor_customer_sales(): void
+    public function test_from_the_start_month_payroll_adds_per_pack_to_the_invoice_percent(): void
     {
         $this->invoice('c:'.$this->direct->id, 4);          // a direct sale: 4 packs
-        $this->invoice('d:'.$this->distributor->id, 30);    // a shipment to the distributor, still naming the rep before the switch
+        $this->invoice('d:'.$this->distributor->id, 30);    // a shipment to the distributor, naming the rep
         $this->confirmFile(6);                               // the distributor's customer-wise file: 6 packs to this rep's customer
         $percent = $this->incentive();
-        $this->assertGreaterThan(0, $percent);               // today: % of the invoices' Ex-FP, shipment included
+        $this->assertGreaterThan(0, $percent);               // the % of the invoices' Ex-FP, shipment included
 
         $this->post('/payroll/pack-preview/start', ['starts' => '2026-11'])->assertSessionHasNoErrors();
         $this->assertDatabaseHas('activity_logs', ['action' => 'Changed incentive basis']);
 
-        // 4 direct + 6 file packs at Rs 25. The shipment to the distributor earns nothing now.
-        $this->assertEquals(250, $this->incentive());
-        $this->assertEquals(250, app(PackPreviewRepository::class)->month(CarbonImmutable::parse('2026-11-01'))['proposed']);
+        // The invoice % stays, and 4 direct + 6 file packs at Rs 25 are added to it.
+        $this->assertEqualsWithDelta($percent + 250, $this->incentive(), 0.001);
+        $row = app(PayrollRepository::class)->month(CarbonImmutable::parse('2026-11-01'), $this->rep->id)[0];
+        $this->assertEqualsWithDelta($percent, $row['percent_incentive'], 0.001);
+        $this->assertEquals(250, $row['pack_incentive']);
+        $preview = app(PackPreviewRepository::class)->month(CarbonImmutable::parse('2026-11-01'));
+        $this->assertEquals(250, $preview['proposed']);
+        $this->assertEqualsWithDelta($percent, $preview['current'], 0.001);
+
+        // The payslip lists the % by invoice account, then the per-pack part.
         $slip = app(PayrollRepository::class)->breakdown(CarbonImmutable::parse('2026-11-01'), $this->rep->id);
-        $this->assertEqualsCanonicalizing([['Direct store', 100.0], ['Irfan Enterprises customers', 150.0]], array_map(fn ($b) => [$b->name, $b->incentive], $slip));
-        $this->get('/payroll/pack-preview?period=2026-11')->assertOk()->assertSee('From November 2026')->assertSee('Payroll pays these per-pack amounts.');
-        $this->get('/payroll?period=2026-11')->assertOk()->assertSee('Incentives are paid per pack this month', false);
+        $this->assertEqualsWithDelta($percent, collect($slip)->where('basis', 'percent')->sum('incentive'), 0.001);
+        $this->assertEqualsCanonicalizing([['Direct store', 100.0], ['Irfan Enterprises customers', 150.0]],
+            collect($slip)->where('basis', 'pack')->map(fn ($b) => [$b->name, $b->incentive])->values()->all());
+        $this->get('/payroll/'.$this->rep->id.'/payslip?period=2026-11')->assertOk()
+            ->assertSeeInOrder(['Incentive % by invoice account', 'Per-pack incentive', 'Per-pack total']);
+        $this->get('/payroll/pack-preview?period=2026-11')->assertOk()->assertSee('From November 2026')->assertSee('Payroll adds these per-pack amounts to the incentive %.');
+        $this->get('/payroll?period=2026-11')->assertOk()->assertSee('plus</b> the per-pack incentive', false);
         $this->get('/payroll?period=2026-10')->assertOk()->assertSee('Distributor files and per-pack estimates stay in the preview.');
-        $this->get('/reports/performance?period=2026-11&range=month')->assertOk()->assertSee('Payroll pays these per-pack amounts.');
+        $this->get('/reports/performance?period=2026-11&range=month')->assertOk()->assertSee('Payroll adds these per-pack amounts to the incentive %.');
 
-        // An invoice to a distributor from the start month names no rep, whatever the form sends.
+        // An invoice to a distributor keeps its rep and earns the % as before.
         $shipment = $this->invoice('d:'.$this->distributor->id, 5, '2026-11-20');
-        $this->assertNull($shipment->medical_rep_id);
-        $this->assertEquals(250, $this->incentive());   // the shipment adds nothing to the rep's pay
-        $this->get('/invoices?period=2026-11')->assertOk()->assertSee('data-packs-from="2026-11-01"', false);
+        $this->assertSame($this->rep->id, $shipment->medical_rep_id);
+        $this->assertGreaterThan($percent + 250, $this->incentive());
+        $this->get('/invoices?period=2026-11')->assertOk()->assertDontSee('data-packs-from', false);
 
-        // Clearing goes back to the invoice %.
+        // Clearing goes back to the invoice % only.
+        $withShipment = (float) app(PayrollRepository::class)->month(CarbonImmutable::parse('2026-11-01'), $this->rep->id)[0]['percent_incentive'];
         $this->post('/payroll/pack-preview/start', ['starts' => ''])->assertSessionHasNoErrors();
         $this->assertNull(IncentiveBasis::packsFrom());
-        $this->assertGreaterThan(0, $this->incentive());
+        $this->assertEqualsWithDelta($withShipment, $this->incentive(), 0.001);
     }
 
-    public function test_reports_and_dashboard_follow_the_basis_of_each_month(): void
+    public function test_reports_and_dashboard_add_per_pack_from_the_start_month(): void
     {
-        $this->invoice('c:'.$this->direct->id, 2, '2026-10-10');   // October: still the invoice %
+        $this->invoice('c:'.$this->direct->id, 2, '2026-10-10');   // October: invoice % only
         $this->invoice('c:'.$this->direct->id, 4);                 // November: 4 direct packs
-        $this->invoice('d:'.$this->distributor->id, 30);           // a shipment: nothing per pack
+        $this->invoice('d:'.$this->distributor->id, 30);           // a shipment: % only, nothing per pack
         $this->confirmFile(6);                                      // 6 file packs
-        $october = $this->incentive('2026-10-01');
-        $this->assertGreaterThan(0, $october);
-        $this->post('/payroll/pack-preview/start', ['starts' => '2026-11'])->assertSessionHasNoErrors();
-
         // A direct sale with no rep anywhere: shown on its own row, earning nothing, so totals equal payroll.
         $noRep = app(SaveDirectCustomer::class)->handle(['name' => 'No rep store'], null);
         $this->invoice('c:'.$noRep->id, 3, '2026-11-12', '');
+        $october = $this->incentive('2026-10-01');
+        $november = $this->incentive();
+        $this->assertGreaterThan(0, $october);
+        $this->post('/payroll/pack-preview/start', ['starts' => '2026-11'])->assertSessionHasNoErrors();
 
-        // November alone: 10 packs × Rs 25, from the direct invoice and the file; 3 packs with no rep earn nothing.
+        // November: the invoice % plus 10 packs × Rs 25 from the direct invoice and the file. Units are the invoices'.
         $this->get('/reports/incentive?period=2026-11&range=month')->assertOk()
-            ->assertSee('Invoices and files')->assertSee('No medical rep chosen')
-            ->assertViewHas('totals', fn ($t) => $t['incentive'] == 250 && $t['units'] == 13);
-        $this->assertEquals(250, $this->incentive());
-        $this->get('/reports/summary?period=2026-11&range=month')->assertOk()->assertSeeInOrder(['Medical rep incentive', 'Rs 250.00', 'per pack from Nov 2026']);
+            ->assertSeeInOrder(['Incentive %', 'Per pack'])->assertSee('No medical rep chosen')
+            ->assertViewHas('totals', fn ($t) => abs($t['incentive'] - ($november + 250)) < 0.01 && $t['units'] == 37);
+        $this->assertEqualsWithDelta($november + 250, $this->incentive(), 0.001);
+        $this->get('/reports/summary?period=2026-11&range=month')->assertOk()->assertSeeInOrder(['Medical rep incentive', 'incentive % on these invoices + per pack from Nov 2026']);
         $this->get('/sales?period=2026-11')->assertOk()
-            ->assertSeeInOrder(['Rep incentive', 'Rs 250', 'Per pack, direct + distributor files'])
-            ->assertSee('Medical reps · Packs sold (direct + distributor files)');
+            ->assertSeeInOrder(['Rep incentive', 'Incentive % + per pack'])
+            ->assertSee('Medical reps · Company invoices');
 
-        // October to November: October on its invoice %, November per pack.
+        // October to November: October on its %, November % + per pack.
         $this->get('/reports/incentive?range=custom&from=2026-10-01&to=2026-11-30')->assertOk()
-            ->assertViewHas('totals', fn ($t) => abs($t['incentive'] - ($october + 250)) < 0.01 && $t['units'] == 15);
+            ->assertViewHas('totals', fn ($t) => abs($t['incentive'] - ($october + $november + 250)) < 0.01 && $t['units'] == 39);
 
         // October alone is unchanged.
-        $this->get('/reports/incentive?period=2026-10&range=month')->assertOk()->assertSee('Units invoiced')
+        $this->get('/reports/incentive?period=2026-10&range=month')->assertOk()->assertSee('Units invoiced')->assertDontSee('Per pack')
             ->assertViewHas('totals', fn ($t) => abs($t['incentive'] - $october) < 0.01);
     }
 

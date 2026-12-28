@@ -7,7 +7,7 @@
     $paying = \App\Modules\Payroll\Support\IncentiveBasis::perPack($period);
 @endphp
 <x-layouts.app title="Per-pack preview" description="Compare current incentives with direct and distributor customer sales.">
-    <x-page-header title="Per-pack preview" :sub="$period->format('F Y').' · '.($closed ? 'Closed month. ' : '').($paying ? 'Payroll pays these per-pack amounts.' : 'Preview only. Payslips stay unchanged.')">
+    <x-page-header title="Per-pack preview" :sub="$period->format('F Y').' · '.($closed ? 'Closed month. ' : '').($paying ? 'Payroll adds these per-pack amounts to the incentive %.' : 'Preview only. Payslips stay unchanged.')">
         <a class="btn" href="{{ route('payroll.packs.export', $q) }}" download>All sales CSV</a>
         <x-pdf-actions :url="route('payroll.packs.export', $q)" />
     </x-page-header>
@@ -18,8 +18,8 @@
             <a class="tab" href="{{ route('payroll.distributor',$q) }}">Distributor sales</a>
     </nav>
     <div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <x-kpi label="Current incentive" :value="fmt_rs($current, 2)" note="Existing payroll" />
-        <x-kpi label="Per-pack preview" :value="fmt_rs($proposed, 2)" note="Eligible sales only" />
+        <x-kpi label="Incentive %" :value="fmt_rs($current, 2)" note="On invoices, in payroll" />
+        <x-kpi :label="$paying ? 'Per-pack incentive' : 'Per-pack preview'" :value="fmt_rs($proposed, 2)" :note="$paying ? 'Added to the incentive %' : 'Eligible sales only'" />
         <x-kpi label="Eligible packs" :value="$count($eligible)" :note="$count($bonus).' bonus excluded'" />
         <x-kpi label="Held for review" :value="$held->count().' lines'" :note="$count($returns).' returned packs'" />
     </div>
@@ -27,9 +27,9 @@
         <h2 id="pack-start-h" class="card-title">When payroll pays per pack</h2>
         <p class="m-0 text-sm">
             @if ($packsFrom)
-                <b>From {{ $packsFrom->format('F Y') }}</b> payroll pays the per-pack incentive on direct sales and confirmed customer-wise sales, and invoices to distributors name no medical rep. Earlier months keep the invoice incentive %.
+                <b>From {{ $packsFrom->format('F Y') }}</b> payroll pays the invoice incentive % <b>plus</b> the per-pack incentive on direct sales and confirmed customer-wise sales. Earlier months pay the incentive % only.
             @else
-                <b>Not started.</b> Payroll pays the invoice incentive %, and invoices to distributors can name a medical rep.
+                <b>Not started.</b> Payroll pays the invoice incentive % only. Choose a month to add the per-pack incentive to it from then on.
             @endif
         </p>
         @can('payroll.adjust')
@@ -38,8 +38,8 @@
                 <label class="label min-w-0" for="pack-start">First month paid per pack
                     <input id="pack-start" type="month" name="starts" class="field mt-1" value="{{ old('starts', $packsFrom?->format('Y-m')) }}">
                 </label>
-                <button class="btn btn-primary" data-confirm="Change how payroll works out the incentive? Open months from the chosen month are recalculated; closed months stay as paid.">Save start month</button>
-                @if ($packsFrom)<button class="btn" name="starts" value="" data-confirm="Go back to the invoice incentive % for every open month?">Clear</button>@endif
+                <button class="btn btn-primary" data-confirm="Add the per-pack incentive to payroll from this month? Open months from the chosen month are recalculated; closed months stay as paid.">Save start month</button>
+                @if ($packsFrom)<button class="btn" name="starts" value="" data-confirm="Stop adding the per-pack incentive in every open month? Payroll goes back to the incentive % only.">Clear</button>@endif
             </form>
             <p class="m-0 text-[13px] text-muted">Before choosing a month, assign a medical rep to every distributor customer (and product, where reps share a customer), confirm that month’s files, and review held lines. A closed month cannot be chosen.</p>
         @endcan
@@ -61,12 +61,12 @@
             <p class="rounded-xl border border-line p-5 text-center">No direct sales or confirmed customer sales for {{ $period->format('F Y') }}.</p>
         @else
         <div class="hidden grid-cols-[2fr_repeat(6,minmax(0,1fr))] gap-2 rounded-xl bg-sunk px-3 py-3 text-right text-xs font-bold text-muted lg:grid">
-            <span class="text-left">Medical rep</span><span>Direct packs</span><span>File packs</span><span>Sales at Ex-FP</span><span>Current Rs</span><span>Preview Rs</span><span>Change Rs</span>
+            <span class="text-left">Medical rep</span><span>Direct packs</span><span>File packs</span><span>Sales at Ex-FP</span><span>Incentive % Rs</span><span>Per pack Rs</span><span>{{ $paying ? 'Total Rs' : 'Both Rs' }}</span>
         </div>
         @foreach ($reps as $row)
             <a class="grid grid-cols-3 items-center gap-2 rounded-xl border border-line p-3 text-right text-sm transition-colors hover:bg-sunk lg:grid-cols-[2fr_repeat(6,minmax(0,1fr))]" href="{{ route('payroll.packs', $q + ['rep'=>$row['id']]) }}#sales">
                 <span class="col-span-3 text-left font-bold lg:col-span-1">{{ $row['name'] }} @if ($row['outside'])<small>Outside payroll</small>@endif</span>
-                @foreach (['direct'=>'Direct packs', 'reported'=>'File packs', 'exfp'=>'Sales at Ex-FP', 'current'=>'Current Rs', 'proposed'=>'Preview Rs', 'difference'=>'Change Rs'] as $key => $label)
+                @foreach (['direct'=>'Direct packs', 'reported'=>'File packs', 'exfp'=>'Sales at Ex-FP', 'current'=>'Incentive % Rs', 'proposed'=>'Per pack Rs', 'total'=>$paying ? 'Total Rs' : 'Both Rs'] as $key => $label)
                     <span class="min-w-0 break-words {{ $key === 'proposed' ? 'font-bold text-ink' : 'text-ink' }}">
                         <small class="block text-muted lg:hidden">{{ $label }}</small>
                         {{ in_array($key,['direct','reported']) ? $count($row[$key]) : fmt_price($row[$key]) }}
