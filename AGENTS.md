@@ -88,9 +88,10 @@ Resources/views, routes and Database/Migrations.
    - Numbering: `INV-YYMM-0001`, `RET-` (return), `CN-` (credit note), `TO-` (transfer out).
 4. **MR incentive.** Before the per-pack start month (`IncentiveBasis`, set on Rep payroll → Per-pack preview;
    **not set yet**): invoice Ex-FP value × the product's incentive % on the invoice date; returns and credit
-   notes take it back. From that month: per pack on direct invoices and distributor files, credited through
-   customer/product rep assignments, and invoices to distributors name no rep. Reports that span the
-   start month use each month's own basis.
+   notes take it back. From that month the incentive is that % **plus** per pack on direct invoices and
+   distributor files, credited through customer/product rep assignments. Invoices to distributors keep
+   their rep and earn the %. The payslip shows both parts. Reports that span the start month use each
+   month's own basis.
    - **Salesmen** are assigned per customer and product and earn their own dated per-pack rate (report only
      for now).
    - **Rep targets** (boxes + amount per product per month) are a report only.
@@ -168,7 +169,7 @@ vendor/bin/pint                  # code style
 
 - **Data:** real use since the September 2026 go-live.
 - **Deployed:** `main` up to #75 (production build `9014a12`). All migrations have run on production.
-  Merged but not deployed yet: #77–#85.
+  Merged but not deployed yet: #77–#86.
 - **Merged PRs:**
   - #3–#11: UI/UX audit fixes, Company settings, go-live changes, Reports redesign.
   - #12–#48: Lotvia UI and phases 1–6 (direct customers, per-pack preview, payroll and PF, payment
@@ -197,9 +198,12 @@ vendor/bin/pint                  # code style
     `imports.confirm`, open months only). File lines confirmed before their customer had a rep (`rep_source =
     'unassigned'`) go to the customer's current rep, product rep first; credited, `review` and legacy lines
     stay. #85: this live state.
+  - #86: from the per-pack start month, incentive = invoice % + per pack (no longer per pack instead of the
+    %). Payslip: "Incentive % by invoice account" and "Per-pack incentive", each with a subtotal. Invoices to
+    distributors keep their rep. Per-pack preview shows Incentive %, Per pack and Total. #87: this live state.
 - **Still open:**
-  - Choose the month medical reps start being paid per pack (Rep payroll → Per-pack preview). Until then pay
-    is unchanged.
+  - Choose the month medical reps start being paid per pack on top of the % (Rep payroll → Per-pack
+    preview). Until then pay is the % only.
   - The client enters the reps' base salaries and phone numbers.
   - The client fills in the company details on Company settings.
   - Set up salesmen on live: create them in Users & roles, assign them under Customers → Salesmen, and set
