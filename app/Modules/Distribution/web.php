@@ -11,6 +11,7 @@ Route::middleware('auth')->prefix('customers')->name('customers.')->group(functi
     Route::get('/', [CustomerPageController::class, 'index'])->middleware('permission:customers.view')->name('index');
     Route::get('direct', [CustomerPageController::class, 'index'])->middleware('permission:customers.view')->name('direct.index');
     Route::get('distributor', [CustomerPageController::class, 'index'])->middleware('permission:customers.view')->name('distributor.index');
+    Route::get('all', [CustomerPageController::class, 'index'])->middleware('permission:customers.view')->name('all.index');
     Route::get('export', [CustomerPageController::class, 'export'])->middleware('permission:customers.view')->name('export');
     Route::post('reps/undo', [CustomerPageController::class, 'undoAssignment'])->middleware('permission:customers.assign')->name('reps.undo');
     Route::put('reps', [CustomerPageController::class, 'assignRepsToMany'])->middleware('permission:customers.assign')->name('reps.bulk');
