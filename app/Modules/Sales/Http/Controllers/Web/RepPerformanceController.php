@@ -2,8 +2,10 @@
 
 namespace App\Modules\Sales\Http\Controllers\Web;
 
+use App\Modules\Imports\Actions\CreditFileSalesToCurrentReps;
 use App\Modules\Sales\Http\Requests\RepPerformanceRequest;
 use App\Modules\Sales\Repositories\RepPerformanceRepository;
+use App\Modules\Sales\Support\MonthLock;
 use App\Support\Http\CsvDownload;
 use App\Support\Period;
 use Illuminate\View\View;
@@ -23,7 +25,17 @@ class RepPerformanceController
 
     public function show(RepPerformanceRequest $request): View
     {
-        return view('sales::performance', $this->data($request) + ['period' => Period::fromRequest($request)]);
+        $data = $this->data($request);
+        $range = $data['range'];
+        // One whole month: offer to credit file lines confirmed before their customers had a rep.
+        $credit = null;
+        if ($range->preset === 'month' && $request->user()->can('imports.confirm')) {
+            $month = $range->from->startOfMonth();
+            $lines = CreditFileSalesToCurrentReps::unassigned($month, $request->user()->visibleDistributorIds())->count();
+            $credit = $lines ? ['lines' => $lines, 'month' => $month, 'closed' => MonthLock::isClosed($month)] : null;
+        }
+
+        return view('sales::performance', $data + ['period' => Period::fromRequest($request), 'credit' => $credit]);
     }
 
     public function export(RepPerformanceRequest $request): StreamedResponse
