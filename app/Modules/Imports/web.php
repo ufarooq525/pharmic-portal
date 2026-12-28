@@ -1,5 +1,6 @@
 <?php
 
+use App\Modules\Imports\Http\Controllers\Web\CreditRepsController;
 use App\Modules\Imports\Http\Controllers\Web\ImportPageController;
 use Illuminate\Support\Facades\Route;
 
@@ -30,5 +31,7 @@ Route::middleware('auth')->prefix('imports')->name('imports.')->controller(Impor
         Route::delete('{import}', 'discard')->name('discard');
     });
     Route::post('{import}/confirm', 'confirm')->middleware('permission:imports.confirm')->name('confirm');
+    // Files confirmed before their customers had a rep: credit those lines to the reps assigned now.
+    Route::post('credit-reps', CreditRepsController::class)->middleware('permission:imports.confirm')->name('credit-reps');
     Route::post('{import}/reverse', 'reverse')->middleware('permission:imports.revert')->name('reverse');
 });
