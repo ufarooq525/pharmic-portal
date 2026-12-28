@@ -9,6 +9,7 @@ use App\Modules\Ledger\Support\StatementRange;
 use App\Support\Http\PdfDocument;
 use App\Support\Period;
 use App\Support\PerPage;
+use Carbon\CarbonImmutable;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
@@ -29,10 +30,23 @@ class DirectStatementController
 
             return PdfDocument::table('direct-sales-'.($name ? str($name)->slug().'-' : '').$range->slug(),
                 ['Customer', 'Date', 'Reference', 'Rep share', 'Collector', 'Debit', 'Credit', 'Balance'],
-                $data['repSales'] ? [...$repSales->exportRows($data['repSales'], $data['share'] ?? 0), ...$statement->exportRows($data)] : $statement->exportRows($data),
+                $data['repSales'] ? [...$repSales->exportRows($data['repSales'], $data['share'] ?? 0), ...$this->dueRows($data['dueByCustomer']), ...$statement->exportRows($data)] : $statement->exportRows($data),
                 ($name ? $name.' · Medical rep ledger · ' : 'Direct sales statement · ').$range->label());
         }
 
         return view('ledger::direct', compact('period', 'range', 'filters') + $data);
+    }
+
+    /** Due by customer, in the download's columns: amount in Rep share, oldest unpaid in Date, last payment in Collector. */
+    private function dueRows(iterable $customers): array
+    {
+        $rows = [];
+        foreach ($customers as $c) {
+            $rows[] = [$c->name.($c->area ? ', '.$c->area : ''), $c->oldest ? CarbonImmutable::parse($c->oldest)->format('d-m-Y') : '',
+                $c->invoices ? 'Due · '.$c->invoices.' unpaid '.($c->invoices === 1 ? 'invoice' : 'invoices') : 'Settled', sprintf('%.2f', $c->due / 100),
+                $c->last_paid_on ? 'Last paid '.CarbonImmutable::parse($c->last_paid_on)->format('d-m-Y').' · '.fmt_num($c->last_paid / 100, 2) : 'No payment yet', '', '', ''];
+        }
+
+        return $rows;
     }
 }

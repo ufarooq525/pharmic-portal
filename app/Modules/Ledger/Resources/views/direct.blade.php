@@ -88,6 +88,37 @@
         </section>
     @endif
 
+    @if ($rep !== null)
+        <section class="card gap-3" aria-labelledby="rep-due-h">
+            <h2 id="rep-due-h" class="card-title">Due by customer · {{ $repLabel($rep) }} · {{ $dueByCustomer->count() }}</h2>
+            <p class="m-0 text-[13px] text-muted">Every direct customer {{ $repLabel($rep) }} has invoiced: what they still owe on {{ $repLabel($rep) }}’s invoices through {{ $range->to->format('d M Y') }}, including earlier months, and their last payment to us. Open a customer for their ledger with this rep.</p>
+            @if ($dueByCustomer->isNotEmpty())
+                <div class="table-wrap">
+                    <table class="data" data-cards="1 3 4 5">
+                        <thead><tr><th scope="col">Customer</th><th scope="col" class="r">Unpaid invoices</th><th scope="col">Oldest unpaid</th><th scope="col">Last payment</th><th scope="col" class="r">Due (Rs)</th></tr></thead>
+                        <tbody>
+                        @foreach ($dueByCustomer as $c)
+                            <tr>
+                                <td><a class="font-bold" href="{{ route('ledger.rep-customer', [$rep, $c->customer_id] + $month + $dates) }}">{{ $c->name }}</a>
+                                    <small class="block text-muted">{{ $c->area }}</small></td>
+                                <td class="r">{{ $c->invoices }}</td>
+                                <td>@if ($c->oldest){{ \Carbon\CarbonImmutable::parse($c->oldest)->format('d-m-Y') }}
+                                    <small class="block text-muted">{{ (int) \Carbon\CarbonImmutable::parse($c->oldest)->diffInDays($range->to) }} days</small>@else — @endif</td>
+                                <td>@if ($c->last_paid_on){{ \Carbon\CarbonImmutable::parse($c->last_paid_on)->format('d-m-Y') }}
+                                    <small class="block text-muted">{{ fmt_rs($c->last_paid / 100, 2) }}</small>@else <span class="text-muted">No payment yet</span> @endif</td>
+                                <td class="r font-bold">{{ fmt_num($c->due / 100, 2) }}</td>
+                            </tr>
+                        @endforeach
+                        </tbody>
+                        <tfoot><tr><td>Total</td><td class="r">{{ $dueByCustomer->sum('invoices') }}</td><td></td><td></td><td class="r">{{ fmt_num($dueByCustomer->sum('due') / 100, 2) }}</td></tr></tfoot>
+                    </table>
+                </div>
+            @else
+                <x-empty>{{ $repLabel($rep) }} has no direct invoices through {{ $range->to->format('d M Y') }}.</x-empty>
+            @endif
+        </section>
+    @endif
+
     @if ($shares->sum() > 0)
         <details class="rounded-2xl border border-line bg-surface p-4">
             <summary class="cursor-pointer font-bold">Unpaid invoices by rep · {{ $range->to->format('d M Y') }}</summary>
