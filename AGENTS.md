@@ -168,7 +168,7 @@ vendor/bin/pint                  # code style
 
 - **Data:** real use since the September 2026 go-live.
 - **Deployed:** `main` up to #75 (production build `9014a12`). All migrations have run on production.
-  Merged but not deployed yet: #77, #78.
+  Merged but not deployed yet: #77–#81.
 - **Merged PRs:**
   - #3–#11: UI/UX audit fixes, Company settings, go-live changes, Reports redesign.
   - #12–#48: Lotvia UI and phases 1–6 (direct customers, per-pack preview, payroll and PF, payment
@@ -186,6 +186,11 @@ vendor/bin/pint                  # code style
   - #75: City / area filter on the Accounts ledger list.
   - #77: AGENTS.md still-open list as setup steps (salesmen on live). #78: Customers → All customers tab
     (direct + distributor together; with a medical rep chosen, all their sales customer by customer).
+  - #79: AGENTS.md live state for #77–#78. #80: Supplier ledger → All suppliers tab
+    (`/ledger/suppliers/all`): a line per supplier and every delivery and payment by date, each figure
+    from that supplier's own statement.
+  - #81: compact invoice PDF (blocks side by side; rep per line only when lines differ; 0% tax rates
+    hidden). A 12-line invoice fits one A4 page; `DocumentPdfTest` checks the page count.
 - **Still open:**
   - Choose the month medical reps start being paid per pack (Rep payroll → Per-pack preview). Until then pay
     is unchanged.
