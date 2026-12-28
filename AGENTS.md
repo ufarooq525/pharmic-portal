@@ -164,11 +164,11 @@ vendor/bin/pint                  # code style
 - It commits a build to the `production` branch, and Hostinger pulls that branch every 5 minutes.
 - `deploy/hostinger.sh` runs `migrate` on the server.
 
-## Live state (as of 28 Dec 2026)
+## Live state (as of 29 Dec 2026)
 
 - **Data:** real use since the September 2026 go-live.
 - **Deployed:** `main` up to #75 (production build `9014a12`). All migrations have run on production.
-  Merged but not deployed yet: #77–#83.
+  Merged but not deployed yet: #77–#85.
 - **Merged PRs:**
   - #3–#11: UI/UX audit fixes, Company settings, go-live changes, Reports redesign.
   - #12–#48: Lotvia UI and phases 1–6 (direct customers, per-pack preview, payroll and PF, payment
@@ -193,6 +193,10 @@ vendor/bin/pint                  # code style
     hidden). A 12-line invoice fits one A4 page; `DocumentPdfTest` checks the page count.
   - #82: live state for #79–#83. #83: invoices always print the Discount column (0.00 / 0% when none; not on
     transfers out). A 12-line invoice with a discount still fits one page.
+  - #84: Rep performance → "Credit to current reps" (`CreditFileSalesToCurrentReps`, `POST /imports/credit-reps`,
+    `imports.confirm`, open months only). File lines confirmed before their customer had a rep (`rep_source =
+    'unassigned'`) go to the customer's current rep, product rep first; credited, `review` and legacy lines
+    stay. #85: this live state.
 - **Still open:**
   - Choose the month medical reps start being paid per pack (Rep payroll → Per-pack preview). Until then pay
     is unchanged.
@@ -204,6 +208,9 @@ vendor/bin/pint                  # code style
     previews, a cloud address and a 40-request burst all got through; only a fake Googlebot is refused (normal
     CDN check). If it returns: the app's own 403 says "You don't have permission…" (fix the role); a plain
     Hostinger page is the bot check (hPanel setting, owner only). Ask for the time, page and network.
+  - November 2026 file sales show File TP 0 for every rep: the files were confirmed before their new customers
+    had reps. After deploying #84: reopen November, give every November file customer a rep, press Credit to
+    current reps on Rep performance (November, Month), check File TP, close November again.
   - Supplier ledger, Medicom supirior: is its Rs 100,000 opening money we owed them or an advance we paid?
     Asked the client 28 Dec 2026. Receipts #4 (30 Nov) and #10 (26 Dec) are separate deliveries, not
     duplicates. If owed: nothing to change (Rs 440,000 owed on 31 Dec). If advance: every Medicom balance
