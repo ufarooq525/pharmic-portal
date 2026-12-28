@@ -6,6 +6,7 @@
     $isTransfer = ! $dummy && $invoice->isTransferOut();
     $isReturn = ! $dummy && $invoice->kind === \App\Modules\Billing\Enums\InvoiceKind::ReturnInvoice;
     $discounted = (float) $amounts->discount_amount != 0;
+    // Always print the Discount column (0.00 when none), as on the usual trade invoice. Transfers carry no price.
     $sharedDiscount = \App\Modules\Billing\Support\LineDiscount::shared($printedLines, (float) $invoice->discount_percent);
     // The header names the rep. Name it on each line only when the lines are credited to different reps.
     $repPerLine = ! $dummy && $printedLines->map(fn ($line) => $line->rep_source ? $line->creditedRep?->name : null)->filter()->unique()->count() > 1;
@@ -79,7 +80,7 @@
                     <th scope="col" class="item">{{ $dummy ? 'Dummy invoice · Product' : 'Product' }}</th>
                     <th scope="col">TP</th><th scope="col">Units</th><th scope="col">Bonus</th>
                     <th scope="col">Gross</th>
-                    @if ($discounted)<th scope="col">Discount @if ($sharedDiscount !== null)<small>{{ fmt_pct($sharedDiscount, 2) }}</small>@endif</th>@endif
+                    @unless ($isTransfer && ! $discounted)<th scope="col">Discount @if ($sharedDiscount !== null)<small>{{ fmt_pct($sharedDiscount, 2) }}</small>@endif</th>@endunless
                     @unless ($isTransfer)
                         <th scope="col">Sales tax</th><th scope="col">WHT</th>
                     @endunless
@@ -101,7 +102,7 @@
                             @if ($line->bonus && $line->bonus_price)<small>@ {{ fmt_price($line->bonus_price) }}</small>@endif
                         </td>
                         <td data-title="Gross">{{ fmt_price($line->value + $line->discount_amount) }}</td>
-                        @if ($discounted)<td data-title="Discount">{{ fmt_price($line->discount_amount) }}@if ($sharedDiscount === null)<small>{{ fmt_pct($line->discount_percent ?? $invoice->discount_percent, 2) }}</small>@endif</td>@endif
+                        @unless ($isTransfer && ! $discounted)<td data-title="Discount">{{ fmt_price($line->discount_amount) }}@if ($sharedDiscount === null)<small>{{ fmt_pct($line->discount_percent ?? $invoice->discount_percent, 2) }}</small>@endif</td>@endunless
                         @unless ($isTransfer)
                             <td data-title="Sales tax">{{ fmt_num($line->sales_tax, 2) }}@if ((float) $line->sales_tax_rate)<small>{{ fmt_pct($line->sales_tax_rate, 2) }}</small>@endif</td>
                             <td data-title="WHT">{{ fmt_num($line->withholding_tax, 2) }}@if ((float) $line->withholding_tax_rate)<small>{{ fmt_pct($line->withholding_tax_rate, 2) }}</small>@endif</td>
