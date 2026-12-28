@@ -24,6 +24,7 @@ class SupplierLedger
             ->selectRaw("paid_on as day, 2 as kind, id, 'Payment' as particular, reference, null as receipt, null as units, null as rate, amount as payment, created_at");
         $balance = 0;
         $rows = [];
+        $order = [];
         $debit = $credit = 0;
         if ($supplier->opening_on && $supplier->opening_on->toDateString() <= $to) {
             $balance = (int) round((float) $supplier->opening_balance * 100);
@@ -49,14 +50,52 @@ class SupplierLedger
                 $r->receipt ? self::money($dr) : '', $cr ? self::money($cr) : '',
                 self::money($balance), fmt_timestamp($r->created_at),
             ];
+            // Same order as the statement, so rows from several suppliers interleave by date.
+            $order[] = sprintf('%s|%d|%s|%010d', $date, $r->kind, $r->created_at, $r->id);
         }
         $headings = ['Date', 'Particular', 'Reference', 'Quantity', 'Rate', 'Debit', 'Credit', 'Balance', 'Created'];
+        $paisa = ['opening' => $opening, 'debit' => $debit, 'credit' => $credit, 'closing' => $balance];
         $opening = self::money($opening);
         $debit = self::money($debit);
         $credit = self::money($credit);
         $closing = self::money($balance);
 
-        return compact('rows', 'opening', 'debit', 'credit', 'closing', 'headings');
+        return compact('rows', 'opening', 'debit', 'credit', 'closing', 'headings', 'paisa', 'order');
+    }
+
+    /**
+     * Every supplier's statement for the same dates: one summary line each, and all their deliveries and
+     * payments in date order with the supplier named. Each figure is the one on that supplier's own statement.
+     *
+     * @param  Collection<int, SupplierAccount>  $suppliers
+     */
+    public function combined(Collection $suppliers, string $from, string $to): array
+    {
+        $totals = ['opening' => 0, 'debit' => 0, 'credit' => 0, 'closing' => 0];
+        $summary = [];
+        $lines = [];
+        foreach ($suppliers as $supplier) {
+            $statement = $this->statement($supplier, $from, $to);
+            $summary[] = ['supplier' => $supplier] + array_map(self::money(...), $statement['paisa']);
+            foreach ($statement['rows'] as $i => $row) {
+                $lines[] = [$statement['order'][$i], [$supplier->name, ...$row]];
+            }
+            foreach ($totals as $key => $value) {
+                $totals[$key] = $value + $statement['paisa'][$key];
+            }
+        }
+        usort($lines, fn ($a, $b) => strcmp($a[0], $b[0]));
+        $headings = ['Supplier', 'Date', 'Particular', 'Reference', 'Quantity', 'Rate', 'Debit', 'Credit', 'Supplier balance', 'Created'];
+
+        return [
+            'summary' => $summary,
+            'rows' => array_column($lines, 1),
+            'headings' => $headings,
+            'opening' => self::money($totals['opening']),
+            'debit' => self::money($totals['debit']),
+            'credit' => self::money($totals['credit']),
+            'closing' => self::money($totals['closing']),
+        ];
     }
 
     /**

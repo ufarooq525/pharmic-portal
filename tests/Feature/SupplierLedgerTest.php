@@ -76,6 +76,37 @@ class SupplierLedgerTest extends TestCase
         $page->assertViewHas('overall', fn ($o) => $o['market'] === number_format($market, 2));
     }
 
+    public function test_all_suppliers_statement_lists_every_supplier_by_date_with_matching_figures(): void
+    {
+        $owed = SupplierAccount::create(['name' => 'Owed factory', 'opening_on' => '2026-09-01', 'opening_balance' => 1000]);
+        $ahead = SupplierAccount::create(['name' => 'Advance factory', 'opening_on' => '2026-09-01', 'opening_balance' => -500000]);
+        $this->post('/inventory/receipts', $this->receipt(105.10) + ['supplier_account_id' => $owed->id])->assertSessionHasNoErrors();
+        $this->post('/ledger/suppliers/'.$ahead->id.'/payments', ['paid_on' => '2026-09-10', 'amount' => '50', 'reference' => 'CHQ-9'])->assertSessionHasNoErrors();
+        $this->post('/ledger/suppliers/'.$owed->id.'/payments', ['paid_on' => '2026-10-10', 'amount' => '0.30'])->assertSessionHasNoErrors();
+
+        $page = $this->get('/ledger/suppliers/all?from=2026-09-01&to=2026-09-30')->assertOk()
+            ->assertSee('All suppliers · Account statement')->assertDontSee('Record supplier payment')
+            ->assertViewHas('opening', '(499,000.00)')->assertViewHas('debit', '323,392.70')->assertViewHas('credit', '50.00')
+            ->assertViewHas('closing', '(175,657.30)');
+        foreach ([$owed, $ahead] as $supplier) {
+            $own = $this->get('/ledger/suppliers/'.$supplier->id.'?from=2026-09-01&to=2026-09-30');
+            $line = collect($page->viewData('summary'))->firstWhere('supplier.id', $supplier->id);
+            $this->assertSame($own->viewData('closing'), $line['closing']);
+            $this->assertSame($own->viewData('debit'), $line['debit']);
+        }
+        // The payment on 10 Sep comes before the delivery on 23 Sep, each with its supplier named.
+        $rows = $page->viewData('rows');
+        $this->assertSame(['Advance factory', 'Owed factory'], array_column($rows, 0));
+        $this->assertSame('CHQ-9', $rows[0][3]);
+        // The October payment is outside the dates.
+        $this->assertCount(2, $rows);
+
+        $csv = $this->get('/ledger/suppliers/all?from=2026-09-01&to=2026-09-30&export=1')->assertOk()->streamedContent();
+        $this->assertStringContainsString('CHQ-9', $csv);
+        $this->assertStringContainsString('18601', $csv);
+        $this->get('/ledger/suppliers/'.$owed->id)->assertOk()->assertSee('All suppliers</a>', false);
+    }
+
     public function test_no_duplicate_stock_or_automatic_historical_link_and_month_protection(): void
     {
         $supplier = SupplierAccount::create(['name' => 'Factory']);
