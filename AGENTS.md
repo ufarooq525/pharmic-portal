@@ -204,3 +204,8 @@ vendor/bin/pint                  # code style
     previews, a cloud address and a 40-request burst all got through; only a fake Googlebot is refused (normal
     CDN check). If it returns: the app's own 403 says "You don't have permission…" (fix the role); a plain
     Hostinger page is the bot check (hPanel setting, owner only). Ask for the time, page and network.
+  - Supplier ledger, Medicom supirior: is its Rs 100,000 opening money we owed them or an advance we paid?
+    Asked the client 28 Dec 2026. Receipts #4 (30 Nov) and #10 (26 Dec) are separate deliveries, not
+    duplicates. If owed: nothing to change (Rs 440,000 owed on 31 Dec). If advance: every Medicom balance
+    drops by Rs 200,000. A supplier's opening can't be edited in the app, so ask the owner whether to fix
+    the record once or add an edit control.
