@@ -159,6 +159,29 @@ class CustomerRegistersTest extends TestCase
         $this->get('/customers/distributor?rep='.$rep->id)->assertDontSee('Oak Pharmacy');
     }
 
+    public function test_the_direct_customers_download_shows_the_current_balance_like_the_page(): void
+    {
+        $c = SaveDirectCustomer::run(['name' => 'Balance store', 'area' => 'Mardan'], null);
+        $this->post('/invoices', ['account' => 'c:'.$c->id, 'kind' => 'invoice', 'issued_on' => '2026-11-10',
+            'action' => 'issue', 'medical_rep' => 'none', 'lines' => [['product_id' => Product::whereCode('GYN')->value('id'), 'units' => 3]]])
+            ->assertSessionHasNoErrors();
+        $balance = (float) app(AccountDirectory::class)->customerBalances(Distributor::direct()->id, [$c->id])[$c->id];
+        $this->assertGreaterThan(0, $balance);
+
+        $csv = $this->get('/customers/export?register=direct')->assertOk()->streamedContent();
+        $this->assertStringContainsString('Current balance', $csv);
+        $line = collect(explode("\n", $csv))->first(fn ($l) => str_contains($l, 'Balance store'));
+        $this->assertStringContainsString('Outstanding', $line);
+        $this->assertStringContainsString((string) round($balance, 2), $line);
+        $this->get('/customers/export?register=direct&format=pdf')->assertOk()->assertHeader('content-type', 'application/pdf');
+
+        // Without ledger access the balance stays out, as on the page.
+        $role = Role::create(['name' => 'Customer viewer']);
+        $role->permissionRows()->create(['permission' => 'customers.view']);
+        $this->actingAs(User::factory()->withRole($role)->create());
+        $this->assertStringNotContainsString('Current balance', $this->get('/customers/export?register=direct')->assertOk()->streamedContent());
+    }
+
     public function test_direct_reprints_and_credit_notes_keep_the_original_billing_label(): void
     {
         $c = SaveDirectCustomer::run(['name' => 'Original store', 'area' => 'Swat'], null);
