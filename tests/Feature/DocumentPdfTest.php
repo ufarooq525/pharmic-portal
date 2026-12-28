@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\User;
 use App\Modules\Billing\Models\Invoice;
 use App\Modules\Catalog\Models\Product;
+use App\Modules\Distribution\Actions\SaveDirectCustomer;
 use App\Modules\Distribution\Models\Distributor;
 use App\Modules\Distribution\Models\MedicalRep;
 use App\Modules\Sales\Enums\ReportType;
@@ -20,6 +21,24 @@ class DocumentPdfTest extends TestCase
     {
         $this->get('/reports/summary/export?format=pdf')->assertRedirect();
         $this->get('/ledger/statement/export?format=pdf')->assertRedirect();
+    }
+
+    public function test_a_twelve_line_invoice_pdf_fits_on_one_page(): void
+    {
+        $this->seed(DatabaseSeeder::class);
+        $this->travelTo('2026-11-25 10:00:00');
+        $this->actingAs(User::whereHas('role', fn ($q) => $q->where('is_owner', true))->firstOrFail());
+        $rep = MedicalRep::where('is_active', true)->orderBy('id')->firstOrFail();
+        $customer = SaveDirectCustomer::run(['name' => 'One page store', 'area' => 'Mardan'], $rep->id);
+        $lines = Product::orderBy('id')->get()->take(12)->map(fn ($p) => ['product_id' => $p->id, 'units' => 10, 'bonus' => 4])->values()->all();
+        $this->post('/invoices', ['account' => 'c:'.$customer->id, 'kind' => 'invoice', 'issued_on' => '2026-11-04', 'medical_rep' => 'auto', 'action' => 'issue', 'lines' => $lines])
+            ->assertSessionHasNoErrors();
+        $invoice = Invoice::firstOrFail();
+
+        $pdf = $this->get(route('invoices.print', $invoice).'?format=pdf')->assertOk()->streamedContent();
+        $this->assertSame(1, preg_match_all('#/Type\s*/Page[^s]#', $pdf));
+        // One rep for every line: the header names them once, not on each line.
+        $this->assertSame(1, substr_count($this->get(route('invoices.print', $invoice))->assertOk()->getContent(), e($rep->name)));
     }
 
     public function test_share_controls_export_real_pdf_files_and_keep_csv(): void
