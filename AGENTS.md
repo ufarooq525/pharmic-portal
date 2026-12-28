@@ -169,7 +169,7 @@ vendor/bin/pint                  # code style
 
 - **Data:** real use since the September 2026 go-live.
 - **Deployed:** `main` up to #75 (production build `9014a12`). All migrations have run on production.
-  Merged but not deployed yet: #77–#86.
+  Merged but not deployed yet: #77–#90.
 - **Merged PRs:**
   - #3–#11: UI/UX audit fixes, Company settings, go-live changes, Reports redesign.
   - #12–#48: Lotvia UI and phases 1–6 (direct customers, per-pack preview, payroll and PF, payment
@@ -201,7 +201,19 @@ vendor/bin/pint                  # code style
   - #86: from the per-pack start month, incentive = invoice % + per pack (no longer per pack instead of the
     %). Payslip: "Incentive % by invoice account" and "Per-pack incentive", each with a subtotal. Invoices to
     distributors keep their rep. Per-pack preview shows Incentive %, Per pack and Total. #87: this live state.
+  - #88: the Direct customers download (PDF / Excel) has Current balance and Balance status, for users with
+    `ledger.view`, from the same ledger position as the page.
+  - #89: Medical rep ledger → "Due by customer": every direct customer the rep invoiced, due on the rep's
+    invoices (adds up to the rep's Due), unpaid invoices, oldest unpaid and days, last payment; in the PDF.
+    Each customer opens a ledger with that rep (`ledger.rep-customer`,
+    `/ledger/direct/reps/{rep}/customers/{customer}`, `RepCustomerLedger`): the rep's invoice shares, matched
+    receipts and credit notes with a running balance, a PDF, and the customer's balance split by rep plus what
+    stays on the account (opening, unmatched payments, claims). #90: this live state.
 - **Still open:**
+  - Rep target eligibility for incentive (a rep earns incentive only on reaching the Rs target at Ex-FP):
+    raised 28 Dec 2026, questions not answered yet. Not started.
+  - Rep ledgers count only receipts matched to invoices: staff should match payments when recording them, or
+    the rep's due stays high and the money shows as unmatched on the account.
   - Choose the month medical reps start being paid per pack on top of the % (Rep payroll → Per-pack
     preview). Until then pay is the % only.
   - The client enters the reps' base salaries and phone numbers.
