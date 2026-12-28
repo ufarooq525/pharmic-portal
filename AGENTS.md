@@ -211,7 +211,7 @@ vendor/bin/pint                  # code style
     stays on the account (opening, unmatched payments, claims). #90: this live state.
 - **Still open:**
   - Rep target eligibility for incentive (a rep earns incentive only on reaching the Rs target at Ex-FP):
-    raised 28 Dec 2026, questions not answered yet. Not started.
+    raised in December 2026, questions not answered yet. Not started.
   - Rep ledgers count only receipts matched to invoices: staff should match payments when recording them, or
     the rep's due stays high and the money shows as unmatched on the account.
   - Choose the month medical reps start being paid per pack on top of the % (Rep payroll → Per-pack
