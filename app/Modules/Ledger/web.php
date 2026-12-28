@@ -9,6 +9,7 @@ use Illuminate\Support\Facades\Route;
 
 Route::middleware(['auth', 'permission:ledger.view', 'all-distributors'])->prefix('ledger/suppliers')->name('suppliers.')->controller(SupplierController::class)->group(function () {
     Route::get('{supplier?}', 'index')->whereNumber('supplier')->name('index');
+    Route::get('all', 'all')->name('all');
     Route::post('/', 'store')->middleware('permission:stock.receive')->name('store');
     Route::post('{supplier}/payments', 'pay')->middleware('permission:ledger.record')->name('pay');
 });

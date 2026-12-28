@@ -14,6 +14,7 @@ use App\Support\Http\CsvDownload;
 use App\Support\Period;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Support\Collection;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -22,14 +23,9 @@ class SupplierController
 {
     public function index(SupplierEntryRequest $request, SupplierLedger $ledger, LedgerRepository $accounts, ?SupplierAccount $supplier = null): View|StreamedResponse
     {
-        $period = Period::fromRequest($request);
+        [$period, $from, $to] = $this->dates($request);
         $suppliers = SupplierAccount::orderBy('name')->get();
         $supplier ??= $suppliers->first();
-        $from = $request->validated('from') ?? $period->startOfMonth()->toDateString();
-        $to = $request->validated('to') ?? $period->endOfMonth()->toDateString();
-        if ($from > $to) {
-            throw ValidationException::withMessages(['to' => 'Choose an end date on or after the start date.']);
-        }
         $data = $supplier ? $ledger->statement($supplier, $from, $to) : [];
         if ($supplier && $request->boolean('export')) {
             $rows = [
@@ -42,17 +38,56 @@ class SupplierController
                 $supplier->name.' · Supplier ledger · '.$from.' to '.$to.' · Advances in brackets');
         }
 
-        // All suppliers at the end date, beside what customers and distributors owe us on the same date.
+        return view('ledger::suppliers', compact('period', 'supplier', 'suppliers', 'from', 'to') + ['all' => false]
+            + $this->overall($ledger, $accounts, $suppliers, $to) + $data);
+    }
+
+    /** Every supplier's statement on one page for the same dates, with a line per supplier. */
+    public function all(SupplierEntryRequest $request, SupplierLedger $ledger, LedgerRepository $accounts): View|StreamedResponse
+    {
+        [$period, $from, $to] = $this->dates($request);
+        $suppliers = SupplierAccount::orderBy('name')->get();
+        $data = $ledger->combined($suppliers, $from, $to);
+        if ($request->boolean('export')) {
+            $rows = [
+                ...array_map(fn ($line) => [$line['supplier']->name, 'Summary', 'Opening '.$line['opening'], '', '', '', $line['debit'], $line['credit'], $line['closing'], ''], $data['summary']),
+                ...$data['rows'],
+                ['All suppliers', 'Total', 'Opening '.$data['opening'], '', '', '', $data['debit'], $data['credit'], $data['closing'], ''],
+            ];
+
+            return CsvDownload::make("suppliers-all-{$from}-{$to}.csv", $data['headings'], $rows,
+                'All suppliers · Supplier ledger · '.$from.' to '.$to.' · Advances in brackets');
+        }
+
+        return view('ledger::suppliers', compact('period', 'suppliers', 'from', 'to') + ['supplier' => null, 'all' => true]
+            + $this->overall($ledger, $accounts, $suppliers, $to) + $data);
+    }
+
+    /** @return array{0: CarbonImmutable, 1: string, 2: string} the working month and the From / To dates */
+    private function dates(SupplierEntryRequest $request): array
+    {
+        $period = Period::fromRequest($request);
+        $from = $request->validated('from') ?? $period->startOfMonth()->toDateString();
+        $to = $request->validated('to') ?? $period->endOfMonth()->toDateString();
+        if ($from > $to) {
+            throw ValidationException::withMessages(['to' => 'Choose an end date on or after the start date.']);
+        }
+
+        return [$period, $from, $to];
+    }
+
+    /** All suppliers at the end date, beside what customers and distributors owe us on the same date. */
+    private function overall(SupplierLedger $ledger, LedgerRepository $accounts, Collection $suppliers, string $to): array
+    {
         $balances = $ledger->balances($suppliers, $to);
         $end = CarbonImmutable::parse($to);
         $market = collect($accounts->month($end->startOfMonth(), null, $end))->where('balance', '>', 0)->sum('balance');
-        $overall = [
+
+        return ['balances' => $balances, 'overall' => [
             'owed' => SupplierLedger::money(array_sum(array_filter($balances, fn ($b) => $b > 0))),
             'advance' => SupplierLedger::money(-array_sum(array_filter($balances, fn ($b) => $b < 0))),
             'market' => number_format($market, 2),
-        ];
-
-        return view('ledger::suppliers', compact('period', 'supplier', 'suppliers', 'from', 'to', 'balances', 'overall') + $data);
+        ]];
     }
 
     public function store(SupplierEntryRequest $request, CreateSupplier $action): RedirectResponse
@@ -73,6 +108,6 @@ class SupplierController
     {
         $action->handle($receipt, $request->integer('supplier_account_id'));
 
-        return back()->with('status','Receipt linked. Stock quantities stayed the same.');
+        return back()->with('status', 'Receipt linked. Stock quantities stayed the same.');
     }
 }
