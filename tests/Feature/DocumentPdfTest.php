@@ -23,7 +23,7 @@ class DocumentPdfTest extends TestCase
         $this->get('/ledger/statement/export?format=pdf')->assertRedirect();
     }
 
-    public function test_a_twelve_line_invoice_pdf_fits_on_one_page(): void
+    public function test_a_twelve_line_discounted_invoice_pdf_fits_on_one_page(): void
     {
         $this->seed(DatabaseSeeder::class);
         $this->travelTo('2026-11-25 10:00:00');
@@ -31,7 +31,7 @@ class DocumentPdfTest extends TestCase
         $rep = MedicalRep::where('is_active', true)->orderBy('id')->firstOrFail();
         $customer = SaveDirectCustomer::run(['name' => 'One page store', 'area' => 'Mardan'], $rep->id);
         $lines = Product::orderBy('id')->get()->take(12)->map(fn ($p) => ['product_id' => $p->id, 'units' => 10, 'bonus' => 4])->values()->all();
-        $this->post('/invoices', ['account' => 'c:'.$customer->id, 'kind' => 'invoice', 'issued_on' => '2026-11-04', 'medical_rep' => 'auto', 'action' => 'issue', 'lines' => $lines])
+        $this->post('/invoices', ['account' => 'c:'.$customer->id, 'kind' => 'invoice', 'issued_on' => '2026-11-04', 'medical_rep' => 'auto', 'discount_percent' => 10, 'action' => 'issue', 'lines' => $lines])
             ->assertSessionHasNoErrors();
         $invoice = Invoice::firstOrFail();
 
@@ -50,7 +50,8 @@ class DocumentPdfTest extends TestCase
         $this->post('/invoices', ['account' => $account, 'kind' => 'invoice', 'issued_on' => '2026-11-04', 'medical_rep' => 'none', 'action' => 'issue',
             'lines' => [['product_id' => Product::where('code', 'GYN')->value('id'), 'units' => 3, 'bonus' => 0]]])->assertSessionHasNoErrors();
         $invoice = route('invoices.print', Invoice::firstOrFail());
-        $this->get($invoice)->assertOk()->assertSee('Share PDF via WhatsApp');
+        // The Discount column prints even with no discount, as 0.00.
+        $this->get($invoice)->assertOk()->assertSee('Share PDF via WhatsApp')->assertSee('<th scope="col">Discount', false);
         $this->get('/reports/summary')->assertOk()->assertSee('Download PDF');
         $this->get('/reports/summary/export')->assertOk()->assertHeader('content-type', 'text/csv; charset=UTF-8');
         $urls = [$invoice, '/sales/distributor-stock', '/ledger/direct', '/ledger/statement/export?account='.$account, '/reports/performance/export', '/payroll/pack-preview/export', '/payroll/'.MedicalRep::firstOrFail()->id.'/payslip'];

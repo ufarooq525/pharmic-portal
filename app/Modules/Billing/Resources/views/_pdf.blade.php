@@ -20,8 +20,8 @@
 .invoice .parties strong {font-size:10pt}
 .invoice .label {font-size:7pt;letter-spacing:.6pt;text-transform:uppercase;color:#425c66}
 .invoice table {margin-top:0;font-size:7.8pt}
-.invoice th,.invoice td {padding:2.5pt 3pt}
-.invoice td small {font-size:6.8pt;color:#425c66}
+.invoice th,.invoice td {padding:2pt 3pt;line-height:1.2}
+.invoice td small {font-size:6.6pt;line-height:1.1;color:#425c66}
 .invoice .summary {padding:6pt 0;page-break-inside:avoid}
 .invoice .summary > div {width:50%;padding-right:14pt}
 .invoice .summary > .amounts {padding:0 0 0 14pt}
