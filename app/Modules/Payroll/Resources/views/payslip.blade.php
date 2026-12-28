@@ -134,15 +134,23 @@
             </div>
         @endif
         @if ($breakdown)
-            <div>
-                <b>Incentive by invoice account · {{ $month }}</b>
-                @foreach ($breakdown as $b)
-                    <article class="flex flex-wrap justify-between gap-1 border-t border-line py-1">
-                        <span>{{ $b->name }} · {{ $b->area }} · {{ fmt_num($b->units) }} units · {{ fmt_rs($b->sales,2) }} Ex-FP</span>
-                        <b>{{ fmt_rs($b->incentive,2) }}</b>
-                    </article>
-                @endforeach
-            </div>
+            {{-- Incentive % by invoice account, then (from the per-pack start month) the per-pack incentive. Older slips have no basis: all %. --}}
+            @php($parts = collect($breakdown)->groupBy(fn ($b) => $b->basis ?? 'percent'))
+            @foreach (['percent' => 'Incentive % by invoice account', 'pack' => 'Per-pack incentive'] as $basis => $heading)
+                @continue(! $parts->has($basis))
+                <div>
+                    <b>{{ $heading }} · {{ $month }}</b>
+                    @foreach ($parts[$basis] as $b)
+                        <article class="flex flex-wrap justify-between gap-1 border-t border-line py-1">
+                            <span>{{ $b->name }} · {{ $b->area }} · {{ fmt_num($b->units) }} {{ $basis === 'pack' ? 'packs' : 'units' }} · {{ fmt_rs($b->sales,2) }} Ex-FP</span>
+                            <b>{{ fmt_rs($b->incentive,2) }}</b>
+                        </article>
+                    @endforeach
+                    @if ($parts->count() > 1)
+                        <article class="flex justify-between gap-1 border-t border-line py-1 font-bold"><span>{{ $basis === 'pack' ? 'Per-pack' : 'Incentive %' }} total</span><span>{{ fmt_rs($parts[$basis]->sum('incentive'),2) }}</span></article>
+                    @endif
+                </div>
+            @endforeach
         @endif
         @include('partials.print-footer', ['signatures' => ['Approved by', 'Received by']])
     </main>
