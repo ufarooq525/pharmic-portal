@@ -2,9 +2,10 @@
 
 namespace App\Modules\Imports\Actions;
 
+use App\Modules\Distribution\Enums\BonusSource;
 use App\Modules\Imports\Models\Import;
-use App\Modules\Sales\Support\MonthLock;
 use App\Modules\Imports\Parsers\StockReportParser;
+use App\Modules\Sales\Support\MonthLock;
 use App\Support\Actions\Action;
 use Carbon\CarbonImmutable;
 use DomainException;
@@ -13,9 +14,11 @@ use Illuminate\Support\Facades\Storage;
 use RuntimeException;
 
 /**
- * Reads the distributor's Sales & Stock report and keeps it with the import of the same month, for
- * sharing each product's bonus out across customers. A new report replaces the earlier one. Its checks
- * are warnings: a report that disagrees with the customer file never blocks the import.
+ * Reads the distributor's Sales & Stock report and keeps it with the import of the same month. It gives each
+ * product's opening and closing stock at the distributor (Distributor stock, Inventory → At distributors) and, for
+ * distributors whose customer file prints no bonus, the bonus shared out across customers. A new report replaces the
+ * earlier one. Its checks are warnings: a report that disagrees with the customer file never blocks the import.
+ * A confirmed file takes one too, unless its bonus was shared out from the report (revert it first).
  */
 class AttachStockReport extends Action
 {
@@ -24,11 +27,11 @@ class AttachStockReport extends Action
     public function handle(Import $import, UploadedFile $file): Import
     {
         MonthLock::assertOpen($import->period, 'this file');
-        if ($import->isConfirmed()) {
-            throw new DomainException('This import is already confirmed. Revert it first to change its Sales & Stock report.');
+        $import->loadMissing('distributor');
+        if ($import->isConfirmed() && $import->distributor->bonus_source === BonusSource::Allocated) {
+            throw new DomainException('This import is already confirmed and its bonus came from the Sales & Stock report. Revert it first to change the report.');
         }
 
-        $import->loadMissing('distributor');
         $path = $file->store('imports/'.$import->period->format('Y-m').'/stock');
 
         try {

@@ -126,7 +126,7 @@
                 </div>
             @endif
 
-            @if ($canMap)
+            @if ($canAttachStock)
                 <form method="post" data-ajax action="{{ route('imports.stock-report', $import) }}" enctype="multipart/form-data" class="flex flex-wrap items-end gap-3">
                     @csrf
                     <div class="flex flex-col gap-1.5">
@@ -135,6 +135,42 @@
                     </div>
                     <button class="btn {{ $import->hasStockReport() ? '' : 'btn-primary' }}" data-busy-label="Reading…">Read the report</button>
                 </form>
+            @endif
+        </section>
+    @else
+        {{-- The bonus comes from the customer file; the Sales & Stock report gives the distributor's stock. --}}
+        <section id="stock-report" class="card scroll-mt-4" aria-labelledby="ssr-h">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+                <h2 id="ssr-h" class="card-title card-title-icon"><span class="card-icon" style="--tone: var(--sky-c3)"><x-icon name="box" /></span>Sales &amp; Stock report · distributor stock</h2>
+                @if ($import->hasStockReport())
+                    <span class="flex flex-wrap items-center gap-2 text-[13px] text-muted">
+                        {{ $import->stock_report_name }}
+                        <a href="{{ route('imports.stock-report.file', $import) }}" class="btn btn-sm">Open the PDF</a>
+                    </span>
+                @endif
+            </div>
+            <p class="m-0 text-[13px] text-muted">Each product’s opening and closing stock on this report shows on <a class="font-semibold text-accent" href="{{ route('sales.stock', ['distributor' => $import->distributor_id, 'period' => $period->format('Y-m')]) }}">Distributor stock</a> and in Inventory → At distributors. The bonus still comes from the customer file. Ask the distributor to send it with every month’s file.</p>
+            @if ($import->stock_report_checks)
+                <ul class="m-0 grid list-none gap-2 p-0 sm:grid-cols-2" aria-label="Sales & Stock report checks">
+                    @foreach ($import->stock_report_checks as $check)
+                        <li class="flex items-start gap-2.5 rounded-[14px] px-3.5 py-[11px] font-semibold {{ $check['ok'] ? 'bg-ok-soft text-ok' : 'bg-warn-soft text-warn' }}">
+                            <span aria-hidden="true" class="font-extrabold">{{ $check['ok'] ? '✓' : '!' }}</span>
+                            <span><span class="sr-only">{{ $check['ok'] ? 'Passed:' : 'Warning:' }}</span> {{ $check['message'] }}</span>
+                        </li>
+                    @endforeach
+                </ul>
+            @endif
+            @if ($canAttachStock)
+                <form method="post" data-ajax action="{{ route('imports.stock-report', $import) }}" enctype="multipart/form-data" class="flex flex-wrap items-end gap-3">
+                    @csrf
+                    <div class="flex flex-col gap-1.5">
+                        <label for="stock-report-file" class="label">{{ $import->hasStockReport() ? 'Replace the Sales & Stock report' : 'Upload the Sales & Stock report for '.$period->format('F Y') }}</label>
+                        <input id="stock-report-file" name="stock_report" type="file" accept="application/pdf,.pdf" required class="field w-auto bg-surface">
+                    </div>
+                    <button class="btn {{ $import->hasStockReport() ? '' : 'btn-primary' }}" data-busy-label="Reading…">Read the report</button>
+                </form>
+            @elseif (! $import->hasStockReport() && auth()->user()->can('imports.upload'))
+                <p class="m-0 text-[13px] text-muted">{{ $period->format('F Y') }} is closed: reopen it on the Closing checklist to add the report.</p>
             @endif
         </section>
     @endif

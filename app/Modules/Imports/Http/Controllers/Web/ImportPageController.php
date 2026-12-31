@@ -3,6 +3,7 @@
 namespace App\Modules\Imports\Http\Controllers\Web;
 
 use App\Modules\Catalog\Repositories\ProductRepository;
+use App\Modules\Distribution\Enums\BonusSource;
 use App\Modules\Distribution\Repositories\DistributorRepository;
 use App\Modules\Distribution\Repositories\MedicalRepRepository;
 use App\Modules\Imports\Actions\AddImportLine;
@@ -28,6 +29,7 @@ use App\Modules\Imports\Models\ImportRow;
 use App\Modules\Imports\Repositories\ImportPdfRepository;
 use App\Modules\Imports\Repositories\ImportRepository;
 use App\Modules\Imports\Repositories\ImportReviewRepository;
+use App\Modules\Sales\Support\MonthLock;
 use App\Support\Http\CsvDownload;
 use App\Support\Paginate;
 use App\Support\Period;
@@ -137,6 +139,8 @@ class ImportPageController
             'shownLines' => Paginate::collection($lines, 50, 'lines_page', 'customers'),
             'products' => $products->active(['id', 'name']),
             'canMap' => $canMap,
+            // The Sales & Stock report: before confirming, or after it when the bonus did not come from the report.
+            'canAttachStock' => $user->can('imports.upload') && ! MonthLock::isClosed($import->period) && (! $import->isConfirmed() || ! $data['allocated']),
             'canConfirm' => $user->can('imports.confirm') && $import->status === ImportStatus::NeedsReview && $data['unmapped'] === [],
             'canReverse' => $user->can('imports.revert') && $import->isConfirmed(),
             'canDiscard' => $user->can('imports.upload') && ! $import->isConfirmed(),
@@ -244,7 +248,9 @@ class ImportPageController
             return back()->withErrors(['stock_report' => $e->getMessage()]);
         }
 
-        return back()->with('status', 'Sales & Stock report read. Each product’s bonus is now shared out across its customers; check the products table.');
+        return back()->with('status', $import->distributor->bonus_source === BonusSource::Allocated
+            ? 'Sales & Stock report read. Each product’s bonus is now shared out across its customers; check the products table.'
+            : 'Sales & Stock report read. Its opening and closing stock now show on Distributor stock and in Inventory → At distributors.');
     }
 
     public function stockReportFile(Request $request, Import $import): StreamedResponse
