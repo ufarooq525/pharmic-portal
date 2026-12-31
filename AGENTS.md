@@ -169,7 +169,7 @@ vendor/bin/pint                  # code style
 ## Live state (as of 29 Dec 2026)
 
 - **Data:** real use since the September 2026 go-live.
-- **Deployed:** `main` up to #96 (production build `176d83f`, 31 December 2026). All migrations have run on production.
+- **Deployed:** `main` up to #101 (production build `beecbac`, 31 December 2026). All migrations have run on production.
 - **Merged PRs:**
   - #3–#11: UI/UX audit fixes, Company settings, go-live changes, Reports redesign.
   - #12–#48: Lotvia UI and phases 1–6 (direct customers, per-pack preview, payroll and PF, payment
@@ -216,6 +216,17 @@ vendor/bin/pint                  # code style
     as 1,234.50 (codes, phones and counts as written).
   - #96: Inventory → Correct starting stock: "Closing (count)" saves a physical count; the difference is a
     `stock_movements` `adjustment` with note "Stock count" (month end, or today), refused in closed months.
+  - #98: Accounts ledger (direct customers) has Medical rep and Salesman columns (`AccountDirectory::people`:
+    the customer's rep, product reps marked "(some products)", salesmen from product salesman timelines).
+  - #99: any distributor file can take a Sales & Stock report for the distributor's stock, also after
+    confirming (`AttachStockReport`). Only distributors with allocated bonus are refused once confirmed.
+  - #100: payslip lines have "How it adds up" (per product: units, sales, rate, amount, for % and per pack).
+    The per-pack preview shows each line's incentive % and amount and has a Medical rep filter.
+  - #101: Inventory → Edit stock: Opening, In, Out and Closing are editable per product (`CorrectProduct`,
+    each sent with `*_was`). Changes are adjustments for the difference: Opening sets the starting stock in
+    the starting month, later an "Opening correction" on the previous month's last day (refused if that month
+    is closed); "In correction" / "Out correction" on the count day (shown in their own column); Closing a
+    "Stock count", applied last.
 - **Still open:**
   - Rep target eligibility for incentive (a rep earns incentive only on reaching the Rs target at Ex-FP):
     raised in December 2026, questions not answered yet. Not started.
