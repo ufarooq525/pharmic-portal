@@ -23,7 +23,39 @@ final class PdfDocument
             ? array_map(fn ($part) => [...array_slice($columns, 0, 4), ...$part], array_chunk(array_slice($columns, 4), 6))
             : [$columns];
 
-        return self::render('pdf.table', compact('title', 'groups', 'headings', 'rows'), $name, $portrait);
+        [$numeric, $money, $weights] = self::columns($headings, $rows);
+
+        return self::render('pdf.table', compact('title', 'groups', 'headings', 'rows', 'numeric', 'money', 'weights'), $name, $portrait);
+    }
+
+    /** A plain number, not a code or phone written with a leading zero. */
+    private static function isAmount(mixed $value): bool
+    {
+        return is_numeric($value) && ! preg_match('/^-?0\d/', (string) $value);
+    }
+
+    /**
+     * Per column: numeric (right-aligned, heading too), money (shown as 1,234.50), and a width weight from its content.
+     * A numeric column is money when it has decimals or its heading names an amount; codes and counts stay as written.
+     *
+     * @return array{0: array<int, bool>, 1: array<int, bool>, 2: array<int, float>}
+     */
+    private static function columns(array $headings, $rows): array
+    {
+        $numeric = $money = $weights = [];
+        foreach ($headings as $i => $heading) {
+            $values = $rows->pluck($i)->filter(fn ($v) => $v !== null && $v !== '');
+            $numeric[$i] = $values->isNotEmpty() && $values->every(fn ($v) => self::isAmount($v));
+            $money[$i] = $numeric[$i] && ($values->contains(fn ($v) => str_contains((string) $v, '.'))
+                || preg_match('/amount|balance|opening|closing|due|received|invoiced|paid|total|sales|value|price|incentive|discount|debit|credit|\(rs\)|\brs\b/i', $heading));
+            $longest = $values->map(fn ($v) => mb_strlen($money[$i] ? number_format((float) $v, 2) : (string) $v))->sort()->values();
+            // The 90th percentile, so one long name does not widen the whole column; headings wrap by word.
+            $content = (float) ($longest->get((int) floor(max(0, $longest->count() - 1) * 0.9)) ?? 0);
+            $word = (float) collect(preg_split('/\s+/', (string) $heading))->map(fn ($w) => mb_strlen($w))->max();
+            $weights[$i] = min(28, max(5, $content, $word));
+        }
+
+        return [$numeric, $money, $weights];
     }
 
     public static function render(string $view, array $data, string $name, bool $portrait = true): StreamedResponse
