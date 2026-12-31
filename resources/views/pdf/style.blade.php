@@ -10,6 +10,7 @@ p {margin:2pt 0 4pt}
 table {width:100%;border-collapse:collapse;margin-top:10pt;font-size:8pt}
 table.report {table-layout:fixed}
 table.report td {padding:3pt 2pt;line-height:1.2}
+table.report .right {padding-right:7pt}
 th,td {word-wrap:break-word;padding:5pt 3pt;text-align:left;vertical-align:top;border-bottom:.5pt solid #cedddc}
 th {background:#10514d;color:white}
 tbody tr:nth-child(even) {background:#eef6f5}
