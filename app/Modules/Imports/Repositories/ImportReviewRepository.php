@@ -5,6 +5,7 @@ namespace App\Modules\Imports\Repositories;
 use App\Modules\Catalog\Models\Product;
 use App\Modules\Distribution\Enums\BonusSource;
 use App\Modules\Distribution\Models\Customer;
+use App\Modules\Distribution\Models\MedicalRep;
 use App\Modules\Imports\Bonus\ImportBonus;
 use App\Modules\Imports\Models\Import;
 use App\Modules\Sales\Support\DistributorDiscount;
@@ -49,6 +50,7 @@ class ImportReviewRepository
         // Also the products the corrected lines were read as, to show the reading without a query per line.
         $products = Product::with('rates')->findMany($rows->pluck('product_id')->merge($rows->pluck('as_read.product_id'))->filter()->unique())->keyBy('id');
         $register = Customer::where('distributor_id', $import->distributor_id)->with('medicalReps:id,name')->get()->keyBy('match_key');
+        $chosenReps = MedicalRep::whereIn('id', collect($import->customers)->pluck('rep_id')->filter()->all())->get(['id', 'name'])->keyBy('id');
         $bonuses = new ImportBonus($import, $rows, $products, $period);
 
         $grouped = $rows->groupBy(fn ($r) => Customer::matchKey($r->customer_code, $r->customer_name, $r->area));
@@ -121,7 +123,8 @@ class ImportReviewRepository
             $totalOk = $file['units'] === null ? null
                 : abs($file['units'] - $sum['units']) < 0.01 && ($file['value'] === null || $import->layout?->value === 'matrix' || abs($file['value'] - $readValue) < 1);
 
-            $reps = $known?->medicalReps ?? collect();
+            // A new customer: the rep chosen while reviewing, given to it on confirming.
+            $reps = $known?->medicalReps ?? $chosenReps->only([$c['rep_id'] ?? 0])->values();
             [$status, $tone] = match (true) {
                 $totalOk === false => ['Total differs', 'bad'],
                 isset($flags['unmapped']) => ['Link product', 'bad'],
@@ -142,7 +145,7 @@ class ImportReviewRepository
                     .($c['original']['code'] ? ', code '.$c['original']['code'] : '').($c['original']['area'] ? ', '.$c['original']['area'] : '') : null,
                 // In the register once a file with it is confirmed; until then there is no customer to give a rep.
                 'customer_id' => $known?->id, 'rep_ids' => $reps->pluck('id')->values()->all(),
-                'reps' => $reps->pluck('name')->join(', '),
+                'reps' => $reps->pluck('name')->join(', '), 'rep_on_confirm' => $known === null && $reps->isNotEmpty(),
                 'status' => $status, 'tone' => $tone, 'attention' => $tone !== 'ok', 'lines' => $lines,
                 'bonus_estimated' => collect($lines)->contains('bonus_estimated', true),
                 'file_units' => $file['units'], 'file_bonus' => $file['bonus'], 'file_value' => $file['value'], 'read_value' => $readValue, 'total_ok' => $totalOk,

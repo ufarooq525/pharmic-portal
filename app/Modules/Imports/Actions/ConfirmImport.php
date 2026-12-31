@@ -7,6 +7,7 @@ use App\Modules\Catalog\Models\Product;
 use App\Modules\Catalog\Repositories\PackRateRepository;
 use App\Modules\Distribution\Models\Customer;
 use App\Modules\Distribution\Models\Distributor;
+use App\Modules\Distribution\Models\MedicalRep;
 use App\Modules\Distribution\Repositories\ProductRepRepository;
 use App\Modules\Imports\Bonus\ImportBonus;
 use App\Modules\Imports\Enums\ImportStatus;
@@ -160,6 +161,11 @@ class ConfirmImport extends Action
                 ['distributor_id' => $import->distributor_id, 'match_key' => $key],
                 ['code' => $c['code'] ?? null, 'name' => $c['name'], 'area' => $c['area'] ?? null, 'first_seen' => $period, 'last_seen' => $period],
             );
+
+            // The rep chosen for a new customer while the file was reviewed (before its lines are credited below).
+            if ($customer->wasRecentlyCreated && ($c['rep_id'] ?? null) && MedicalRep::whereKey($c['rep_id'])->where('is_active', true)->exists()) {
+                $customer->medicalReps()->sync([$c['rep_id'] => ['share_percent' => 100]]);
+            }
 
             if ($customer->last_seen->lt($period)) {
                 $customer->update(['last_seen' => $period]);

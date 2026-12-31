@@ -30,6 +30,8 @@ Route::middleware('auth')->prefix('imports')->name('imports.')->controller(Impor
         Route::delete('{import}/lines/{row}', 'removeLine')->name('line.destroy');
         Route::delete('{import}', 'discard')->name('discard');
     });
+    // A customer's medical rep, while the file is reviewed (a new customer gets it on confirming).
+    Route::put('{import}/customers/{index}/rep', 'customerRep')->whereNumber('index')->middleware('permission:customers.assign')->name('customer.rep');
     Route::post('{import}/confirm', 'confirm')->middleware('permission:imports.confirm')->name('confirm');
     // Files confirmed before their customers had a rep: credit those lines to the reps assigned now.
     Route::post('credit-reps', CreditRepsController::class)->middleware('permission:imports.confirm')->name('credit-reps');
