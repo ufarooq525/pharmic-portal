@@ -99,6 +99,7 @@
             <table class="data book-table" data-cards="1 3 7 10">
                 <thead><tr>
                     <th>Account name</th><th>Code</th><th>Type</th><th>Phone</th><th>City / area</th>
+                    @if ($people !== null)<th>Medical rep</th><th>Salesman</th>@endif
                     <th class="r">Opening (Rs)</th><th class="r">Balance (Rs)</th><th>Status</th><th>Last transaction</th><th>Actions</th>
                 </tr></thead>
                 <tbody>
@@ -112,6 +113,11 @@
                             <td>{{ $row->code ?: $row->key }}</td>
                             <td>{{ $kind }}@if ($row->categories)<small>{{ implode(' · ', $row->categories) }}</small>@endif</td>
                             <td>{{ $row->phone ?: '—' }}</td><td>{{ $row->city ?: '—' }}</td>
+                            @if ($people !== null)
+                                @php($who = $row->client_id ? ($people[(int) $row->client_id] ?? null) : null)
+                                <td>{{ $who && $who['reps'] ? implode(', ', $who['reps']) : '—' }}</td>
+                                <td>{{ $who && $who['salesmen'] ? implode(', ', $who['salesmen']) : '—' }}</td>
+                            @endif
                             <td class="r">{{ fmt_price($row->opening_balance) }}</td>
                             <td class="r"><b>{{ fmt_price(abs($row->balance)) }}</b>
                                 <small class="{{ $row->balance > 0 ? 'text-warn' : ($row->balance < 0 ? 'text-softfg' : 'text-ok') }}">{{ $row->balance > 0 ? 'Outstanding' : ($row->balance < 0 ? 'In advance' : 'Settled') }}</small>
