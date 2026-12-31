@@ -85,6 +85,27 @@ class CreditFileSalesToCurrentRepsTest extends TestCase
         $this->assertSame($rep->id, $line->fresh()->credited_rep_id);
     }
 
+    public function test_lines_confirmed_before_rep_crediting_existed_are_offered_and_credited(): void
+    {
+        $this->confirm();
+        // Files confirmed before 17 Dec 2026 have no rep source at all (legacy), even once the customer has a rep.
+        SaleLine::whereNotNull('import_id')->update(['rep_source' => null, 'credited_rep_id' => null]);
+        $rep = MedicalRep::where('is_active', true)->orderBy('id')->firstOrFail();
+        $cedar = Customer::whereCode('C1')->firstOrFail();
+        $this->put("/customers/{$cedar->id}/reps", ['rep' => $rep->id])->assertSessionHasNoErrors();
+
+        $page = '/reports/performance?period=2026-11&range=month';
+        $this->get($page)->assertOk()->assertSee('Credit to current reps')->assertSee('2 file lines in November 2026');
+        $this->post('/imports/credit-reps', ['period' => '2026-11'])->assertSessionHasNoErrors()
+            ->assertSessionHas('status', '1 line of November 2026 file sales credited to current reps. 1 line still has no rep. Assign a rep to the customer, then credit again.');
+
+        $line = SaleLine::where('customer_id', $cedar->id)->sole();
+        $this->assertSame($rep->id, $line->credited_rep_id);
+        $this->assertSame('default', $line->rep_source);
+        $this->assertNull(SaleLine::where('customer_id', Customer::whereCode('C2')->value('id'))->sole()->rep_source);
+        $this->get($page.'&rep='.$rep->id)->assertViewHas('totals', fn ($t) => $t['reported'] > 0);
+    }
+
     public function test_a_closed_month_and_users_without_confirm_rights_cannot_credit(): void
     {
         $this->confirm();
