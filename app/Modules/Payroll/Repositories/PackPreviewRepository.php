@@ -110,6 +110,8 @@ class PackPreviewRepository
                 'rep_id' => $r->rep_id, 'rep' => $reps->get($r->rep_id, 'Unassigned'),
                 'units' => $units, 'bonus' => (float) $r->bonus, 'exfp' => round($units * $r->exfp_price, 2),
                 'exfp_price' => (float) $r->exfp_price, 'rate' => (float) $rate,
+                // The invoice incentive % on the same line (direct invoices only; customer files earn no %).
+                'percent_rate' => $r->incentive_rate === null ? null : (float) $r->incentive_rate, 'percent' => round((float) $r->percent_amount, 2),
                 'estimated' => $estimated, 'reason' => $reason,
                 'amount' => $reason ? 0 : round($units * $rate, 2),
             ];
@@ -133,7 +135,7 @@ class PackPreviewRepository
 
             ->selectRaw("'Direct' as source, i.period, il.value + il.discount_amount AS gross, il.discount_amount AS discount, i.number as reference, i.issued_on as sale_date, i.customer_id, COALESCE(i.bill_to_snapshot,c.name) as customer,
                 d.id as distributor_id, d.name as distributor, il.product_id, il.product_name as product, il.units, il.bonus, il.exfp_price,
-                il.rep_source, il.pack_incentive as pack_rate, ".InvoiceLineRepository::REP.' AS rep_id')
+                il.rep_source, il.pack_incentive as pack_rate, il.incentive_rate, ".InvoiceLineRepository::EARNED.' AS percent_amount, '.InvoiceLineRepository::REP.' AS rep_id')
             ->orderBy('il.id')->get();
     }
 
@@ -149,7 +151,7 @@ class PackPreviewRepository
             ->where('sl.period', '>=', $from->toDateString())->where('sl.period', '<', $to->addDay()->toDateString())
             ->selectRaw("'Distributor' as source, sl.period, sl.value_tp AS gross, f.original_name as reference, NULL as sale_date, sl.customer_id, c.name as customer,
                 sl.distributor_id, d.name as distributor, sl.product_id, p.name as product, sl.units, sl.bonus_units as bonus,
-                sl.exfp_price, sl.rep_source, sl.pack_incentive as pack_rate, sl.credited_rep_id as rep_id")
+                sl.exfp_price, sl.rep_source, sl.pack_incentive as pack_rate, NULL as incentive_rate, 0 as percent_amount, sl.credited_rep_id as rep_id")
             ->orderBy('sl.id')->get();
     }
 }

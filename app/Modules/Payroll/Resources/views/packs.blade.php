@@ -106,8 +106,18 @@
     <section id="sales" class="card scroll-mt-20 gap-3">
         <div class="flex flex-wrap items-center justify-between gap-2">
             <h2 class="card-title">{{ $selected['name'] ?? 'All reps' }} · Product details</h2>
-            @if ($repId)<a href="{{ route('payroll.packs', $q) }}#sales" class="btn btn-sm">All reps</a>@endif
+            <form method="get" action="{{ route('payroll.packs') }}#sales" class="flex flex-wrap items-end gap-2">
+                @foreach ($q as $name => $value)<input type="hidden" name="{{ $name }}" value="{{ $value }}">@endforeach
+                @if ($review)<input type="hidden" name="review" value="1">@endif
+                <label class="label" for="details-rep">Medical rep</label>
+                <select id="details-rep" name="rep" class="field min-h-9 w-auto py-1" data-autosubmit>
+                    <option value="">All reps</option>
+                    @foreach ($reps as $row)<option value="{{ $row['id'] }}" @selected($repId === (int) $row['id'])>{{ $row['name'] }}</option>@endforeach
+                </select>
+                <noscript><button class="btn btn-sm">Show</button></noscript>
+            </form>
         </div>
+        <p class="m-0 text-[13px] text-muted">Each line: packs × incentive per pack, and on direct invoices the incentive % on its Ex-FP value. Incentive % on invoices to distributors shows on the rep’s payslip.</p>
         <nav class="tabs" aria-label="Pack status">
             <a class="tab" href="{{ route('payroll.packs', $q + $filter) }}#sales" @unless ($review) aria-current="page" @endunless>All lines</a>
             <a class="tab" href="{{ route('payroll.packs', $q + $filter + ['review'=>1]) }}#sales" @if ($review) aria-current="page" @endif>Held for review</a>
@@ -129,7 +139,10 @@
                 @if ($line['reason'])
                     <span class="rounded-lg bg-sunk p-2 font-semibold text-warn">{{ $line['reason'] }}</span>
                 @else
-                    <strong class="num text-ink">{{ fmt_rs($line['amount'], 2) }}</strong>
+                    <span class="text-right">
+                        <strong class="num block text-ink">{{ fmt_rs($line['amount'], 2) }}</strong>
+                        <small class="block text-muted">{{ $line['percent_rate'] === null ? 'No incentive % · customer file' : 'Incentive % '.fmt_num($line['percent_rate'], 2).'% · '.fmt_rs($line['percent'], 2) }}</small>
+                    </span>
                 @endif
             </article>
         @empty
