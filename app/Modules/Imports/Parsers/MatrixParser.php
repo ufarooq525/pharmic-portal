@@ -31,8 +31,24 @@ final class MatrixParser implements LayoutParser
     {
         $num = '/^'.PdfText::NUM.'$/';
         $lines = $customers = $columns = $grandColumns = [];
-        $area = $previous = null;
+        $area = $previous = $previousRow = null;
         $units = $value = null;
+
+        // A customer whose name wraps onto the next line: "MARHABA MEDICOSE TAKHT" / "BHAI".
+        $joinName = function (string $key, string $rest) use (&$customers, &$lines, &$area): void {
+            $full = $customers[$key]['name'].' '.$rest;
+            $newKey = self::key($full, $area);
+            $customers[$newKey] = ['name' => $full] + $customers[$key];
+            unset($customers[$key]);
+
+            foreach ($lines as &$line) {
+                if ($line['_key'] === $key) {
+                    $line['customer'] = $full;
+                    $line['_key'] = $newKey;
+                }
+            }
+            unset($line);
+        };
 
         foreach (PdfText::wordLines($path) as $pageIndex => $page) {
             $texts = array_map(fn ($ws) => trim(implode(' ', array_column($ws, 'text'))), $page);
@@ -95,6 +111,17 @@ final class MatrixParser implements LayoutParser
                     continue; // stray punctuation at page breaks
                 }
 
+                $figures = array_map(fn ($w) => PdfText::number($w['text']), $nums);
+
+                if (count($nums) >= 3 && $previous !== null && $name !== '' && $previousRow === [$pageIndex - 1, $figures]) {
+                    // The last customer on a page is printed again at the top of the next one, with the rest
+                    // of its wrapped name ("ABUBAKAR M/S PURANA" / "SABZI MANDI"): the same row, not a new customer.
+                    $joinName($previous, $name);
+                    $previous = $previousRow = null;
+
+                    continue;
+                }
+
                 if (count($nums) >= 3) {
                     if ($header || ! $columns) {
                         $columns = $this->columns(array_slice($nums, 0, -1), $header);
@@ -118,22 +145,10 @@ final class MatrixParser implements LayoutParser
                     }
 
                     $previous = $key;
+                    $previousRow = [$pageIndex, $figures];
                 } elseif ($previous !== null && $name !== '') {
-                    // wrapped customer name: "MARHABA MEDICOSE TAKHT" / "BHAI"
-                    $full = $customers[$previous]['name'].' '.$name;
-                    $newKey = self::key($full, $area);
-                    $customers[$newKey] = ['name' => $full] + $customers[$previous];
-                    unset($customers[$previous]);
-
-                    foreach ($lines as &$line) {
-                        if ($line['_key'] === $previous) {
-                            $line['customer'] = $full;
-                            $line['_key'] = $newKey;
-                        }
-                    }
-                    unset($line);
-
-                    $previous = null;
+                    $joinName($previous, $name);
+                    $previous = $previousRow = null;
                 } elseif ($name !== '') {
                     $area = $name;
                     $previous = null;
