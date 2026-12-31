@@ -168,7 +168,7 @@ vendor/bin/pint                  # code style
 ## Live state (as of 29 Dec 2026)
 
 - **Data:** real use since the September 2026 go-live.
-- **Deployed:** `main` up to #90 (production build `3a14ab5`, 31 December 2026). All migrations have run on production.
+- **Deployed:** `main` up to #92 (production build `402c4a3`, 31 December 2026). All migrations have run on production.
 - **Merged PRs:**
   - #3–#11: UI/UX audit fixes, Company settings, go-live changes, Reports redesign.
   - #12–#48: Lotvia UI and phases 1–6 (direct customers, per-pack preview, payroll and PF, payment
@@ -196,7 +196,8 @@ vendor/bin/pint                  # code style
   - #84: Rep performance → "Credit to current reps" (`CreditFileSalesToCurrentReps`, `POST /imports/credit-reps`,
     `imports.confirm`, open months only). File lines confirmed before their customer had a rep (`rep_source =
     'unassigned'`) go to the customer's current rep, product rep first; credited, `review` and legacy lines
-    stay. #85: this live state.
+    stay. #85: this live state. #92: legacy lines (no `rep_source`, no rep: files confirmed before 17 Dec 2026,
+    such as November's) are credited too.
   - #86: from the per-pack start month, incentive = invoice % + per pack (no longer per pack instead of the
     %). Payslip: "Incentive % by invoice account" and "Per-pack incentive", each with a subtotal. Invoices to
     distributors keep their rep. Per-pack preview shows Incentive %, Per pack and Total. #87: this live state.
