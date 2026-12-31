@@ -17,13 +17,13 @@ class CorrectProductRequest extends FormRequest
         $details = $this->hasAny(['name', 'code']);
 
         return (! $details || $user->can('products.rates'))
-            && (! $this->hasAny(['opening', 'closing']) || $user->can('stock.receive'));
+            && (! $this->hasAny(['opening', 'in', 'out', 'closing']) || $user->can('stock.receive'));
     }
 
     public function after(): array
     {
         return [function ($validator) {
-            if (! $this->hasAny(['name', 'code', 'opening', 'closing'])) {
+            if (! $this->hasAny(['name', 'code', 'opening', 'in', 'out', 'closing'])) {
                 $validator->errors()->add('name', 'Nothing to change.');
             }
         }];
@@ -35,7 +35,13 @@ class CorrectProductRequest extends FormRequest
             'name' => ['sometimes', 'required', 'string', 'max:255'],
             'code' => ['sometimes', 'required', 'string', 'max:10', Rule::unique('products', 'code')->ignore($this->route('product'))],
             'opening' => ['sometimes', 'required', 'numeric', 'min:0', 'max:9999999'],
-            // A physical count of the closing stock; closing_was is the figure the row showed, so an unchanged count is no change.
+            // The month's figures, each with the value the row showed (*_was), so an unchanged one is no change.
+            'opening_was' => ['sometimes', 'numeric'],
+            'in' => ['sometimes', 'required', 'numeric', 'min:0', 'max:9999999'],
+            'in_was' => ['required_with:in', 'numeric'],
+            'out' => ['sometimes', 'required', 'numeric', 'min:0', 'max:9999999'],
+            'out_was' => ['required_with:out', 'numeric'],
+            // A physical count of the closing stock.
             'closing' => ['sometimes', 'required', 'numeric', 'min:0', 'max:9999999'],
             'closing_was' => ['required_with:closing', 'numeric'],
         ];
@@ -43,6 +49,6 @@ class CorrectProductRequest extends FormRequest
 
     public function attributes(): array
     {
-        return ['opening' => 'starting stock', 'closing' => 'counted closing stock'];
+        return ['opening' => 'opening stock', 'in' => 'stock in', 'out' => 'stock out', 'closing' => 'counted closing stock'];
     }
 }

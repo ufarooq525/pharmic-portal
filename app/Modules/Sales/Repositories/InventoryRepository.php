@@ -3,6 +3,7 @@
 namespace App\Modules\Sales\Repositories;
 
 use App\Modules\Catalog\Models\Product;
+use App\Modules\Sales\Enums\StockMovementType;
 use App\Support\Period;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
@@ -56,7 +57,7 @@ class InventoryRepository
                 return [
                     'date' => CarbonImmutable::parse($m->moved_on),
                     'created_at' => $m->created_at,
-                    'type' => \App\Modules\Sales\Enums\StockMovementType::tryFrom($m->type),
+                    'type' => StockMovementType::tryFrom($m->type),
                     'units' => (float) $m->units,
                     'detail' => collect([$m->distributor, $m->note, $m->batch ? 'Batch '.$m->batch : null])->filter()->join(' · '),
                     'balance' => $balance,
@@ -75,7 +76,7 @@ class InventoryRepository
         $cutoff = ($through ?? $period->endOfMonth())->endOfDay();
         [$start, $end] = [Period::start($period), $cutoff->toDateTimeString()];
         $from3 = Period::start($period->subMonths(2));
-        $in = "moved_on >= ? AND moved_on <= ?";
+        $in = 'moved_on >= ? AND moved_on <= ?';
 
         $moves = DB::table('stock_movements')->selectRaw("product_id,
             SUM(CASE WHEN moved_on < ? OR (type = 'opening' AND moved_on <= ?) THEN units ELSE 0 END) AS opening,
@@ -83,11 +84,13 @@ class InventoryRepository
             SUM(CASE WHEN {$in} AND type = 'sale' THEN -units ELSE 0 END) AS sold,
             SUM(CASE WHEN {$in} AND type = 'return' THEN units ELSE 0 END) AS returned,
             SUM(CASE WHEN {$in} AND type = 'adjustment' THEN units ELSE 0 END) AS adjusted,
+            SUM(CASE WHEN {$in} AND type = 'adjustment' AND (note = 'In correction' OR (COALESCE(note, '') <> 'Out correction' AND units > 0)) THEN units ELSE 0 END) AS adjusted_in,
+            SUM(CASE WHEN {$in} AND type = 'adjustment' AND (note = 'Out correction' OR (COALESCE(note, '') <> 'In correction' AND units < 0)) THEN -units ELSE 0 END) AS adjusted_out,
             SUM(CASE WHEN {$in} AND type = 'transfer_out' THEN -units ELSE 0 END) AS transferred,
             SUM(CASE WHEN moved_on <= ? THEN units ELSE 0 END) AS closing,
             SUM(CASE WHEN {$in} AND type IN ('sale', 'return') THEN -units ELSE 0 END) AS out_3m,
             COUNT(DISTINCT CASE WHEN {$in} AND type = 'sale' THEN SUBSTR(moved_on, 1, 7) END) AS sale_months",
-            [$start, $end, $start, $end, $start, $end, $start, $end, $start, $end, $start, $end, $end, $from3, $end, $from3, $end])
+            [$start, $end, $start, $end, $start, $end, $start, $end, $start, $end, $start, $end, $start, $end, $start, $end, $end, $from3, $end, $from3, $end])
             ->groupBy('product_id')->get()->keyBy('product_id');
 
         // Sold and bonus split, and the taxes invoiced this month, per product: from the invoices issued
@@ -121,10 +124,10 @@ class InventoryRepository
                 'adjusted' => (float) ($m->adjusted ?? 0),
                 'transferred' => (float) ($m->transferred ?? 0),
                 'closing' => $closing,
-                // Simple view: everything that came in (deliveries, return invoices, upward corrections)
-                // and everything that went out (invoiced units with their bonus, transfers out, downward corrections).
-                'stock_in' => (float) ($m->purchases ?? 0) + (float) ($m->returned ?? 0) + max(0, (float) ($m->adjusted ?? 0)),
-                'stock_out' => (float) ($m->sold ?? 0) + (float) ($m->transferred ?? 0) + max(0, -(float) ($m->adjusted ?? 0)),
+                // Simple view: everything that came in (deliveries, return invoices, In corrections, counts up)
+                // and everything that went out (invoiced units with their bonus, transfers out, Out corrections, counts down).
+                'stock_in' => (float) ($m->purchases ?? 0) + (float) ($m->returned ?? 0) + (float) ($m->adjusted_in ?? 0),
+                'stock_out' => (float) ($m->sold ?? 0) + (float) ($m->transferred ?? 0) + (float) ($m->adjusted_out ?? 0),
                 'value_cost' => $closing * ($rate->cost_price ?? 0),
                 'value_exfp' => $closing * ($rate->exfp_price ?? 0),
                 'sales_tax_rate' => $rate?->sales_tax_rate,
