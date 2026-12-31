@@ -12,7 +12,8 @@ use Illuminate\Support\Facades\DB;
 /**
  * A file confirmed before its customers had a rep keeps "no rep" on every line. This credits those lines to the
  * rep each customer has now, by the same rule as confirming (product rep first, then the customer's rep).
- * Lines already credited, held for review, or from before rep crediting existed are left as they are.
+ * Lines confirmed before rep crediting existed (no rep source) are credited the same way. Lines already credited
+ * or held for review are left as they are.
  * Units, values, bonus and stock do not change.
  */
 class CreditFileSalesToCurrentReps extends Action
@@ -45,7 +46,7 @@ class CreditFileSalesToCurrentReps extends Action
             $credited = 0;
             foreach ($byCredit as $key => $ids) {
                 [$rep, $source] = explode('|', $key);
-                $credited += DB::table('sale_lines')->whereIn('id', $ids)->where('rep_source', 'unassigned')
+                $credited += DB::table('sale_lines')->whereIn('id', $ids)->where(self::uncredited('sale_lines'))
                     ->update(['credited_rep_id' => (int) $rep, 'rep_source' => $source, 'updated_at' => now()]);
             }
             if ($credited) {
@@ -56,12 +57,19 @@ class CreditFileSalesToCurrentReps extends Action
         });
     }
 
+    /** Saved with no rep: deliberately unassigned, or confirmed before reps were credited (legacy, no source). */
+    private static function uncredited(string $table): \Closure
+    {
+        return fn ($q) => $q->where("$table.rep_source", 'unassigned')
+            ->orWhere(fn ($legacy) => $legacy->whereNull("$table.rep_source")->whereNull("$table.credited_rep_id"));
+    }
+
     /** Confirmed distributor-file lines of the month that were saved with no rep. */
     public static function unassigned(CarbonImmutable $period, ?array $distributorIds)
     {
         return DB::table('sale_lines as sl')->join('imports as f', 'f.id', '=', 'sl.import_id')
             ->where('f.status', ImportStatus::Confirmed->value)->whereNull('sl.invoice_id')
-            ->whereDate('sl.period', $period->startOfMonth())->where('sl.rep_source', 'unassigned')
+            ->whereDate('sl.period', $period->startOfMonth())->where(self::uncredited('sl'))
             ->when($distributorIds !== null, fn ($q) => $q->whereIn('sl.distributor_id', $distributorIds));
     }
 }

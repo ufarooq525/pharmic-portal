@@ -168,8 +168,7 @@ vendor/bin/pint                  # code style
 ## Live state (as of 29 Dec 2026)
 
 - **Data:** real use since the September 2026 go-live.
-- **Deployed:** `main` up to #75 (production build `9014a12`). All migrations have run on production.
-  Merged but not deployed yet: #77–#90.
+- **Deployed:** `main` up to #90 (production build `3a14ab5`, 31 December 2026). All migrations have run on production.
 - **Merged PRs:**
   - #3–#11: UI/UX audit fixes, Company settings, go-live changes, Reports redesign.
   - #12–#48: Lotvia UI and phases 1–6 (direct customers, per-pack preview, payroll and PF, payment
