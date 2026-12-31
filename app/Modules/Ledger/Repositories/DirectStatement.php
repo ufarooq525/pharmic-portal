@@ -30,7 +30,7 @@ class DirectStatement
     }
 
 
-    public function __construct(private readonly AccountDirectory $directory, private readonly AllocationRepository $allocations) {}
+    public function __construct(private readonly AccountDirectory $directory, private readonly AllocationRepository $allocations, private readonly RepCustomerLedger $repLedger) {}
 
     public function page(?array $allowed, StatementRange $range, array $filters, ?int $perPage): array
     {
@@ -93,10 +93,12 @@ class DirectStatement
         $collectors = DB::table('users')->whereIn('id', DB::table('payments')->where('distributor_id', $direct)
             ->whereNotNull('customer_id')->where('paid_on', '<', $next)->select('collected_by'))->orderBy('name')->pluck('name', 'id');
 
+        // A chosen rep: every customer they invoiced and what is still due on their invoices (adds up to their Due).
+        $dueByCustomer = $rep === null ? collect() : $this->repLedger->dueByCustomer($lines, $customers, $to, $rep);
         $shares = $this->outstanding($lines, $matched, $customers, $to);
         $share = $rep === null ? null : $shares->get((int) $rep, 0);
 
-        return compact('activity', 'totals', 'sales', 'cash', 'reps', 'collectors', 'selected', 'shares', 'share', 'rep', 'collector');
+        return compact('activity', 'totals', 'sales', 'cash', 'reps', 'collectors', 'selected', 'shares', 'share', 'rep', 'collector', 'dueByCustomer');
     }
 
     /** All direct invoice shares at the cutoff, in paisa, using the statement's allocation rules. */

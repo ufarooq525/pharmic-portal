@@ -1,6 +1,8 @@
 @php
     $month = ['period'=>$period->format('Y-m')];
-    $csv = $supplier ? route('suppliers.index', [$supplier,'from'=>$from,'to'=>$to,'export'=>1]) : '';
+    $csv = $all ? route('suppliers.all', ['from'=>$from,'to'=>$to,'export'=>1]) : ($supplier ? route('suppliers.index', [$supplier,'from'=>$from,'to'=>$to,'export'=>1]) : '');
+    // Column positions in the statement table: the All suppliers view adds Supplier first.
+    $shift = $all ? 1 : 0;
 @endphp
 <x-layouts.app title="Supplier ledger">
     <x-page-header title="Supplier ledger" sub="Stock received adds to what we owe. Payments reduce it. Brackets show an advance.">
@@ -8,7 +10,7 @@
         @can('stock.receive')
             <a class="btn" href="{{ route('inventory.index',$month+['supplier_account_id'=>$supplier?->id]) }}#receive" data-drawer="#receive">Receive stock</a>
         @endcan
-        @if($supplier)
+        @if($csv)
             <x-print-export :export="$csv" />
         @endif
     </x-page-header>
@@ -27,7 +29,7 @@
             </form>
         </details>
     @endcan
-    @if($supplier)
+    @if($suppliers->isNotEmpty())
         <section class="card gap-4" aria-labelledby="all-suppliers-h">
             <h2 id="all-suppliers-h" class="card-title">All suppliers · balance on {{ \Carbon\CarbonImmutable::parse($to)->format('j M Y') }}</h2>
             <div class="grid grid-cols-2 gap-3 max-[359px]:grid-cols-1 lg:grid-cols-3">
@@ -53,17 +55,18 @@
         </section>
         <section class="card gap-4">
             <nav class="tabs no-print" aria-label="Suppliers">
+                <a class="tab" @if($all) aria-current="page" @endif href="{{ route('suppliers.all',['from'=>$from,'to'=>$to]+$month) }}">All suppliers</a>
                 @foreach($suppliers as $item)
-                    <a class="tab" @if($supplier->is($item)) aria-current="page" @endif href="{{ route('suppliers.index',[$item,'from'=>$from,'to'=>$to]+$month) }}">{{ $item->name }}</a>
+                    <a class="tab" @if(! $all && $supplier->is($item)) aria-current="page" @endif href="{{ route('suppliers.index',[$item,'from'=>$from,'to'=>$to]+$month) }}">{{ $item->name }}</a>
                 @endforeach
             </nav>
             <div class="flex flex-wrap items-center justify-between gap-3">
-                <h2 class="card-title">{{ $supplier->name }} · Account statement</h2>
-                <form class="grid w-full grid-cols-2 items-end gap-2 no-print sm:flex sm:w-auto sm:flex-wrap" method="get" action="{{ route('suppliers.index',$supplier) }}">
+                <h2 class="card-title">{{ $all ? 'All suppliers' : $supplier->name }} · Account statement</h2>
+                <form class="grid w-full grid-cols-2 items-end gap-2 no-print sm:flex sm:w-auto sm:flex-wrap" method="get" action="{{ $all ? route('suppliers.all') : route('suppliers.index',$supplier) }}">
                     <label class="grid min-w-0 gap-1">From<input name="from" type="date" class="field" value="{{ $from }}" required></label>
                     <label class="grid min-w-0 gap-1">To<input name="to" type="date" class="field" value="{{ $to }}" required></label>
                     <button class="btn">Apply dates</button>
-                    <a class="btn" href="{{ route('suppliers.index',[$supplier]+$month) }}">Working month</a>
+                    <a class="btn" href="{{ $all ? route('suppliers.all',$month) : route('suppliers.index',[$supplier]+$month) }}">Working month</a>
                 </form>
             </div>
             <div class="grid grid-cols-2 gap-3 max-[359px]:grid-cols-1 lg:grid-cols-4">
@@ -72,7 +75,25 @@
                 <x-kpi label="Paid to supplier" :value="'Rs '.$credit" />
                 <x-kpi label="Closing balance" :value="'Rs '.$closing" />
             </div>
+            @if($all)
+                <div class="table-wrap">
+                    <table class="data" data-cards="1 5 2 3 4">
+                        <thead><tr><th scope="col">Supplier</th><th scope="col" class="r">Opening</th><th scope="col" class="r">Stock received</th><th scope="col" class="r">Paid to supplier</th><th scope="col" class="r">Closing balance</th></tr></thead>
+                        <tbody>
+                        @foreach($summary as $line)
+                            <tr>
+                                <td><a href="{{ route('suppliers.index',[$line['supplier'],'from'=>$from,'to'=>$to]+$month) }}">{{ $line['supplier']->name }}</a></td>
+                                <td class="r">{{ $line['opening'] }}</td><td class="r">{{ $line['debit'] }}</td><td class="r">{{ $line['credit'] }}</td><td class="r font-bold">{{ $line['closing'] }}</td>
+                            </tr>
+                        @endforeach
+                        </tbody>
+                        <tfoot><tr><td>Total</td><td class="r">{{ $opening }}</td><td class="r">{{ $debit }}</td><td class="r">{{ $credit }}</td><td class="r">{{ $closing }}</td></tr></tfoot>
+                    </table>
+                </div>
+                <h3 class="m-0 text-base font-bold">Deliveries and payments, all suppliers</h3>
+            @endif
             @can('ledger.record')
+                @unless($all)
                 <details class="fold no-print" @if(old('amount')) open @endif>
                     <summary class="font-bold cursor-pointer">Record supplier payment</summary>
                     <form class="mt-3 flex flex-wrap gap-3 items-end" method="post" action="{{ route('suppliers.pay',$supplier) }}">
@@ -83,14 +104,15 @@
                         <button class="btn btn-primary">Save payment</button>
                     </form>
                 </details>
+                @endunless
             @endcan
             @if($rows)
                 <div class="table-wrap">
-                    <table class="data" data-cards="2 8 1 3 4 5 6 7 9">
-                        <thead><tr>@foreach($headings as $key=>$heading)<th @class(['r'=>$key>=3 && $key<=7])>{{ $heading }}</th>@endforeach</tr></thead>
+                    <table class="data" data-cards="{{ $all ? '1 3 9 2 4 5 6 7 8 10' : '2 8 1 3 4 5 6 7 9' }}">
+                        <thead><tr>@foreach($headings as $key=>$heading)<th @class(['r'=>$key>=3+$shift && $key<=7+$shift])>{{ $heading }}</th>@endforeach</tr></thead>
                         <tbody>
                         @foreach($rows as $row)
-                            <tr>@foreach($row as $key=>$value)<td @class(['r'=>$key>=3 && $key<=7,'font-bold'=>$key===7])>{{ $value }}</td>@endforeach</tr>
+                            <tr>@foreach($row as $key=>$value)<td @class(['r'=>$key>=3+$shift && $key<=7+$shift,'font-bold'=>$key===7+$shift])>{{ $value }}</td>@endforeach</tr>
                         @endforeach
                         </tbody>
                     </table>

@@ -29,7 +29,7 @@ class PackPreviewRepository
         // A historical rep may no longer be on today's payroll. Keep their sales visible.
         foreach ($lines->whereNotNull('rep_id')->unique('rep_id') as $line) {
             if (! $current->has($line['rep_id'])) {
-                $current->put($line['rep_id'], ['rep' => (object) ['name' => $line['rep']], 'incentive' => 0, 'outside' => true]);
+                $current->put($line['rep_id'], ['rep' => (object) ['name' => $line['rep']], 'incentive' => 0, 'percent_incentive' => 0, 'outside' => true]);
             }
         }
         $eligible = $lines->whereNull('reason');
@@ -39,13 +39,16 @@ class PackPreviewRepository
             $sales = $groups->get($id, collect());
             $proposed = round($sales->sum('amount'), 2);
 
+            // "Current" is the incentive % part; the per-pack part is what this page shows. Payroll pays both added together.
+            $percent = $row['percent_incentive'] ?? $row['incentive'];
+
             return [
                 'id' => $id, 'name' => $row['rep']->name, 'outside' => $row['outside'] ?? false,
                 'direct' => $sales->where('source', 'Direct')->sum('units'),
                 'reported' => $sales->where('source', 'Distributor')->sum('units'),
                 'exfp' => round($sales->sum('exfp'), 2),
-                'current' => $row['incentive'], 'proposed' => $proposed,
-                'difference' => round($proposed - $row['incentive'], 2),
+                'current' => $percent, 'proposed' => $proposed,
+                'total' => round($percent + $proposed, 2),
             ];
         });
 

@@ -134,7 +134,7 @@ class ReportRepository
             'Invoiced incl. taxes' => [$table['totals']['gross'], fmt_num($rows[0]['docs']).' '.str('invoice')->plural($rows[0]['docs'])],
             'Payments and claims received' => [$paid, $paid === null ? 'not split by product or rep' : 'in these dates'],
             'Medical rep incentive' => [round($this->incentives->between($range->from, $range->to, $filters)->sum('incentive'), 2),
-                IncentiveBasis::packsFrom()?->lte($range->to) ? 'per pack from '.IncentiveBasis::packsFrom()->format('M Y') : 'on these invoices'],
+                IncentiveBasis::packsFrom()?->lte($range->to) ? 'incentive % on these invoices + per pack from '.IncentiveBasis::packsFrom()->format('M Y') : 'on these invoices'],
         ];
 
         return $table;
@@ -183,7 +183,7 @@ class ReportRepository
     private function incentive(ReportRange $range, array $filters): array
     {
         $byRep = $this->incentives->between($range->from, $range->to, $filters);
-        $keep = fn ($r) => array_intersect_key((array) $r, array_flip(['invoices', 'units', 'bonus', 'value_tp', 'sales', 'incentive']));
+        $keep = fn ($r) => array_intersect_key((array) $r, array_flip(['invoices', 'units', 'bonus', 'value_tp', 'sales', 'percent_incentive', 'pack_incentive', 'incentive']));
 
         $rows = MedicalRep::with('territory:id,name')->findMany($byRep->keys()->filter())->sortByDesc(fn ($m) => $byRep[$m->id]->incentive)
             ->map(fn ($m) => ['rep' => $m->name, 'territory' => $m->territory?->name] + $keep($byRep[$m->id]))->values();
@@ -194,13 +194,16 @@ class ReportRepository
         }
         $perPack = IncentiveBasis::packsFrom() !== null && IncentiveBasis::packsFrom()->lte($range->to);
 
+        // From the per-pack start month the incentive is the % plus the per-pack amount: show both parts.
         return ReportTable::make([
-            'rep' => ['Medical rep', 'text'], 'territory' => ['Territory', 'text'], 'invoices' => [$perPack ? 'Invoices and files' : 'Invoices', 'num'],
-            'units' => [$perPack ? 'Units' : 'Units invoiced', 'num'], 'bonus' => ['Bonus', 'num'], 'value_tp' => ['Sales at trade price', 'money'],
-            'sales' => [$perPack ? 'Sales (Ex-FP)' : 'Sales invoiced (Ex-FP)', 'money'], 'incentive' => ['Incentive', 'money'],
+            'rep' => ['Medical rep', 'text'], 'territory' => ['Territory', 'text'], 'invoices' => ['Invoices', 'num'],
+            'units' => ['Units invoiced', 'num'], 'bonus' => ['Bonus', 'num'], 'value_tp' => ['Sales at trade price', 'money'],
+            'sales' => ['Sales invoiced (Ex-FP)', 'money'],
+        ] + ($perPack ? ['percent_incentive' => ['Incentive %', 'money'], 'pack_incentive' => ['Per pack', 'money']] : []) + [
+            'incentive' => ['Incentive', 'money'],
         ], $rows, [
-            // A shared invoice or file contributes to several rows but is still one document.
-            'invoices' => fn () => $perPack ? null : $this->invoiceLines->between($range->from, $range->to, $filters)
+            // A shared invoice contributes to several rows but is still one document.
+            'invoices' => fn () => $this->invoiceLines->between($range->from, $range->to, $filters)
                 ->where('i.kind', InvoiceKind::Invoice->value)->distinct()->count('i.id'),
         ]);
     }

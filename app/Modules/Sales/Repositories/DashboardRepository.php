@@ -128,7 +128,7 @@ class DashboardRepository
 
         $totals = array_map('floatval', (array) $row);
         if (IncentiveBasis::perPack($period)) {
-            // Per pack sold to direct customers and on the distributors' files, not on invoices to distributors.
+            // The incentive % on these invoices plus the per-pack incentive (direct customers and distributors' files).
             $totals['incentive'] = (float) $this->incentives->total($period, $this->incentiveFilters())->incentive;
         }
 

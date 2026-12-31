@@ -6,7 +6,10 @@
     $isTransfer = ! $dummy && $invoice->isTransferOut();
     $isReturn = ! $dummy && $invoice->kind === \App\Modules\Billing\Enums\InvoiceKind::ReturnInvoice;
     $discounted = (float) $amounts->discount_amount != 0;
+    // Always print the Discount column (0.00 when none), as on the usual trade invoice. Transfers carry no price.
     $sharedDiscount = \App\Modules\Billing\Support\LineDiscount::shared($printedLines, (float) $invoice->discount_percent);
+    // The header names the rep. Name it on each line only when the lines are credited to different reps.
+    $repPerLine = ! $dummy && $printedLines->map(fn ($line) => $line->rep_source ? $line->creditedRep?->name : null)->filter()->unique()->count() > 1;
 @endphp
 <!doctype html>
 <html lang="en">
@@ -18,6 +21,7 @@
     <meta name="robots" content="noindex, nofollow, noarchive">
     @if($pdf ?? false)
         @include('pdf.style')
+        @include('billing::_pdf')
     @else
         @include('billing::_paper')
         <script src="{{ asset('document-share.js') }}" defer></script>
@@ -27,10 +31,10 @@
     @unless($pdf ?? false)
     <div class="toolbar" role="group" aria-label="Invoice actions"><button type="button" onclick="window.print()">Print</button> <x-pdf-actions :url="request()->fullUrl()" /></div>
     @endunless
-    <main class="paper {{ $printedLines->count() <= 6 && mb_strlen(($seller['warranty'] ?? '').($seller['footer'] ?? '')) < 1200 ? 'short' : '' }}">
+    <main class="paper invoice {{ $printedLines->count() <= 6 && mb_strlen(($seller['warranty'] ?? '').($seller['footer'] ?? '')) < 1200 ? 'short' : '' }}">
         <header class="brand">
-            <div>@if ($logo)<img src="{{ $logo }}" alt="{{ $seller['name'] }}">@else Archived logo unavailable @endif</div>
-            <div>
+            <div class="logo">@if ($logo)<img src="{{ $logo }}" alt="{{ $seller['name'] }}">@else Archived logo unavailable @endif</div>
+            <div class="name">
                 <h1>{{ $seller['name'] }}</h1>
                 <p>{{ $seller['address'] }}</p>
                 <p>{{ $seller['phone'] }}</p>
@@ -76,7 +80,7 @@
                     <th scope="col" class="item">{{ $dummy ? 'Dummy invoice · Product' : 'Product' }}</th>
                     <th scope="col">TP</th><th scope="col">Units</th><th scope="col">Bonus</th>
                     <th scope="col">Gross</th>
-                    @if ($discounted)<th scope="col">Discount @if ($sharedDiscount !== null)<small>{{ fmt_pct($sharedDiscount, 2) }}</small>@endif</th>@endif
+                    @unless ($isTransfer && ! $discounted)<th scope="col">Discount @if ($sharedDiscount !== null)<small>{{ fmt_pct($sharedDiscount, 2) }}</small>@endif</th>@endunless
                     @unless ($isTransfer)
                         <th scope="col">Sales tax</th><th scope="col">WHT</th>
                     @endunless
@@ -90,7 +94,7 @@
                             @if (filled($line->batch_number ?? null))<small>Batch {{ $line->batch_number }}</small>@endif
                             @if (!empty($line->expiry_date))<small>Expiry {{ \Carbon\CarbonImmutable::parse($line->expiry_date)->format('d-m-Y') }}</small>@endif
                             @if (! $line->units && $line->bonus)<small>Bonus item</small>@endif
-                            @if (! $dummy && $line->rep_source && $invoice->customer)<small>{{ $line->creditedRep?->name ?? 'No medical rep' }}</small>@endif
+                            @if ($repPerLine && $line->rep_source && $invoice->customer)<small>{{ $line->creditedRep?->name ?? 'No medical rep' }}</small>@endif
                         </td>
                         <td data-title="TP">{{ fmt_price($line->rate) }}</td>
                         <td data-title="Units">{{ fmt_num($line->units) }}</td>
@@ -98,10 +102,10 @@
                             @if ($line->bonus && $line->bonus_price)<small>@ {{ fmt_price($line->bonus_price) }}</small>@endif
                         </td>
                         <td data-title="Gross">{{ fmt_price($line->value + $line->discount_amount) }}</td>
-                        @if ($discounted)<td data-title="Discount">{{ fmt_price($line->discount_amount) }}@if ($sharedDiscount === null)<small>{{ fmt_pct($line->discount_percent ?? $invoice->discount_percent, 2) }}</small>@endif</td>@endif
+                        @unless ($isTransfer && ! $discounted)<td data-title="Discount">{{ fmt_price($line->discount_amount) }}@if ($sharedDiscount === null)<small>{{ fmt_pct($line->discount_percent ?? $invoice->discount_percent, 2) }}</small>@endif</td>@endunless
                         @unless ($isTransfer)
-                            <td data-title="Sales tax">{{ fmt_num($line->sales_tax, 2) }}<small>{{ fmt_pct($line->sales_tax_rate, 2) }}</small></td>
-                            <td data-title="WHT">{{ fmt_num($line->withholding_tax, 2) }}<small>{{ fmt_pct($line->withholding_tax_rate, 2) }}</small></td>
+                            <td data-title="Sales tax">{{ fmt_num($line->sales_tax, 2) }}@if ((float) $line->sales_tax_rate)<small>{{ fmt_pct($line->sales_tax_rate, 2) }}</small>@endif</td>
+                            <td data-title="WHT">{{ fmt_num($line->withholding_tax, 2) }}@if ((float) $line->withholding_tax_rate)<small>{{ fmt_pct($line->withholding_tax_rate, 2) }}</small>@endif</td>
                         @endunless
                         <td data-title="Amount"><b>{{ fmt_num($line->total, 2) }}</b></td>
                     </tr>

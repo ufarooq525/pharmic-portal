@@ -86,11 +86,12 @@ Resources/views, routes and Database/Migrations.
      price. A line with 0 units and only bonus is a "Bonus item".
    - Invoices are never deleted. Cancelling one issues a credit note that reverses it.
    - Numbering: `INV-YYMM-0001`, `RET-` (return), `CN-` (credit note), `TO-` (transfer out).
-4. **MR incentive.** Before the per-pack start month (`IncentiveBasis`, set on Payroll → Per-pack preview;
+4. **MR incentive.** Before the per-pack start month (`IncentiveBasis`, set on Rep payroll → Per-pack preview;
    **not set yet**): invoice Ex-FP value × the product's incentive % on the invoice date; returns and credit
-   notes take it back. From that month: per pack on direct invoices and distributor files, credited through
-   customer/product rep assignments, and invoices to distributors name no rep. Reports that span the
-   start month use each month's own basis.
+   notes take it back. From that month the incentive is that % **plus** per pack on direct invoices and
+   distributor files, credited through customer/product rep assignments. Invoices to distributors keep
+   their rep and earn the %. The payslip shows both parts. Reports that span the start month use each
+   month's own basis.
    - **Salesmen** are assigned per customer and product and earn their own dated per-pack rate (report only
      for now).
    - **Rep targets** (boxes + amount per product per month) are a report only.
@@ -100,10 +101,15 @@ Resources/views, routes and Database/Migrations.
    - Account keys: `d:{distributor id}` is a distributor's own invoices (customer_id null).
      `c:{customer id}` is a direct customer.
    - The statement mirrors the distributors' own ledger book: Dr/Cr running balance and a totals row.
+   - The accounts list, the invoice form ("Outstanding today") and the "Today" line show today's balance. A
+     statement for an earlier period shows the balance on its last day and says so ("Outstanding on 30 Nov").
 7. **Customers and MRs.** Each customer has an MR, with per-product overrides. Bulk assign (with undo) is
    available.
 9. **Salesman cash.** Cash payments a salesman collected stay in their hands until a daily cash challan is
    marked received by the office (`ledger.remove`). Bank and cheque payments never go on a challan.
+10. **Salesman pay.** Salesmen are users with the Salesman role. Their per-pack incentive (rule 4) is paid on
+   Rep payroll → Salesmen and recorded in `salesman_payments`: up to what is due, never in a closed month. The
+   amount earned is not frozen; a file confirmed later shows as due. No salary or PF for salesmen.
 8. **Month close** is permission-based and locks that month. Reopening needs a reason.
 
 ## Reports (`app/Modules/Sales`)
@@ -159,10 +165,11 @@ vendor/bin/pint                  # code style
 - It commits a build to the `production` branch, and Hostinger pulls that branch every 5 minutes.
 - `deploy/hostinger.sh` runs `migrate` on the server.
 
-## Live state (as of 26 Dec 2026)
+## Live state (as of 29 Dec 2026)
 
 - **Data:** real use since the September 2026 go-live.
-- **Deployed:** `main` up to #70 (production build `386dcb3`). All migrations have run on production.
+- **Deployed:** `main` up to #75 (production build `9014a12`). All migrations have run on production.
+  Merged but not deployed yet: #77–#90.
 - **Merged PRs:**
   - #3–#11: UI/UX audit fixes, Company settings, go-live changes, Reports redesign.
   - #12–#48: Lotvia UI and phases 1–6 (direct customers, per-pack preview, payroll and PF, payment
@@ -175,12 +182,53 @@ vendor/bin/pint                  # code style
   - #65: per-pack incentive in reports. #67: Sales overview counts by issue date.
   - #69: batch expiry shown in the date picker; per-pack wording on payroll and Rep performance.
   - #70: on By medical rep, packs with no rep earn nothing, so the total equals payroll.
+  - #71: Q16 marked not reproducible. #72: salesman payments (Rep payroll → Salesmen, `salesman_payments`).
+  - #73: statement balance names its date. #74: invoice form shows the account's balance today.
+  - #75: City / area filter on the Accounts ledger list.
+  - #77: AGENTS.md still-open list as setup steps (salesmen on live). #78: Customers → All customers tab
+    (direct + distributor together; with a medical rep chosen, all their sales customer by customer).
+  - #79: AGENTS.md live state for #77–#78. #80: Supplier ledger → All suppliers tab
+    (`/ledger/suppliers/all`): a line per supplier and every delivery and payment by date, each figure
+    from that supplier's own statement.
+  - #81: compact invoice PDF (blocks side by side; rep per line only when lines differ; 0% tax rates
+    hidden). A 12-line invoice fits one A4 page; `DocumentPdfTest` checks the page count.
+  - #82: live state for #79–#83. #83: invoices always print the Discount column (0.00 / 0% when none; not on
+    transfers out). A 12-line invoice with a discount still fits one page.
+  - #84: Rep performance → "Credit to current reps" (`CreditFileSalesToCurrentReps`, `POST /imports/credit-reps`,
+    `imports.confirm`, open months only). File lines confirmed before their customer had a rep (`rep_source =
+    'unassigned'`) go to the customer's current rep, product rep first; credited, `review` and legacy lines
+    stay. #85: this live state.
+  - #86: from the per-pack start month, incentive = invoice % + per pack (no longer per pack instead of the
+    %). Payslip: "Incentive % by invoice account" and "Per-pack incentive", each with a subtotal. Invoices to
+    distributors keep their rep. Per-pack preview shows Incentive %, Per pack and Total. #87: this live state.
+  - #88: the Direct customers download (PDF / Excel) has Current balance and Balance status, for users with
+    `ledger.view`, from the same ledger position as the page.
+  - #89: Medical rep ledger → "Due by customer": every direct customer the rep invoiced, due on the rep's
+    invoices (adds up to the rep's Due), unpaid invoices, oldest unpaid and days, last payment; in the PDF.
+    Each customer opens a ledger with that rep (`ledger.rep-customer`,
+    `/ledger/direct/reps/{rep}/customers/{customer}`, `RepCustomerLedger`): the rep's invoice shares, matched
+    receipts and credit notes with a running balance, a PDF, and the customer's balance split by rep plus what
+    stays on the account (opening, unmatched payments, claims). #90: this live state.
 - **Still open:**
-  - The owner chooses the per-pack start month (Payroll → Per-pack preview). Until then pay is unchanged.
-  - Salesman payroll from the salesman per-pack rate (report only today).
+  - Rep target eligibility for incentive (a rep earns incentive only on reaching the Rs target at Ex-FP):
+    raised in December 2026, questions not answered yet. Not started.
+  - Rep ledgers count only receipts matched to invoices: staff should match payments when recording them, or
+    the rep's due stays high and the money shows as unmatched on the account.
+  - Choose the month medical reps start being paid per pack on top of the % (Rep payroll → Per-pack
+    preview). Until then pay is the % only.
+  - The client enters the reps' base salaries and phone numbers.
+  - The client fills in the company details on Company settings.
+  - Set up salesmen on live: create them in Users & roles, assign them under Customers → Salesmen, and set
+    each product's salesman rate.
   - Q16 (403 errors from the hosting bot check): not reproducible as of 26 Dec 2026. Browsers, scripts, link
     previews, a cloud address and a 40-request burst all got through; only a fake Googlebot is refused (normal
     CDN check). If it returns: the app's own 403 says "You don't have permission…" (fix the role); a plain
     Hostinger page is the bot check (hPanel setting, owner only). Ask for the time, page and network.
-  - MR base salary and phone numbers still to be added.
-  - The client fills in the company details on Company settings.
+  - November 2026 file sales show File TP 0 for every rep: the files were confirmed before their new customers
+    had reps. After deploying #84: reopen November, give every November file customer a rep, press Credit to
+    current reps on Rep performance (November, Month), check File TP, close November again.
+  - Supplier ledger, Medicom supirior: is its Rs 100,000 opening money we owed them or an advance we paid?
+    Asked the client 28 Dec 2026. Receipts #4 (30 Nov) and #10 (26 Dec) are separate deliveries, not
+    duplicates. If owed: nothing to change (Rs 440,000 owed on 31 Dec). If advance: every Medicom balance
+    drops by Rs 200,000. A supplier's opening can't be edited in the app, so ask the owner whether to fix
+    the record once or add an edit control.

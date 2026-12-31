@@ -3,12 +3,14 @@
 use App\Modules\Ledger\Http\Controllers\Web\DirectStatementController;
 use App\Modules\Ledger\Http\Controllers\Web\LedgerPageController;
 use App\Modules\Ledger\Http\Controllers\Web\OpeningsController;
+use App\Modules\Ledger\Http\Controllers\Web\RepCustomerLedgerController;
 use App\Modules\Ledger\Http\Controllers\Web\SalesmanCashController;
 use App\Modules\Ledger\Http\Controllers\Web\SupplierController;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware(['auth', 'permission:ledger.view', 'all-distributors'])->prefix('ledger/suppliers')->name('suppliers.')->controller(SupplierController::class)->group(function () {
     Route::get('{supplier?}', 'index')->whereNumber('supplier')->name('index');
+    Route::get('all', 'all')->name('all');
     Route::post('/', 'store')->middleware('permission:stock.receive')->name('store');
     Route::post('{supplier}/payments', 'pay')->middleware('permission:ledger.record')->name('pay');
 });
@@ -28,6 +30,8 @@ Route::middleware(['auth', 'permission:ledger.view'])->prefix('ledger/cash')->na
 Route::middleware('auth')->prefix('ledger')->name('ledger.')->controller(LedgerPageController::class)->group(function () {
     Route::get('/', 'index')->middleware('permission:ledger.view')->name('index');
     Route::get('direct', DirectStatementController::class)->middleware('permission:ledger.view')->name('direct');
+    Route::get('direct/reps/{rep}/customers/{customer}', RepCustomerLedgerController::class)->whereNumber(['rep', 'customer'])
+        ->middleware('permission:ledger.view')->name('rep-customer');
     Route::get('balances/export', 'exportBalances')->middleware('permission:ledger.view')->name('balances.export');
     Route::get('statement/export', 'export')->middleware('permission:ledger.view')->name('export');
     Route::put('accounts/{key}', 'updateProfile')->where('key', '[dc]:[0-9]+')->middleware('permission:ledger.view')->name('profile');
