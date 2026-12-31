@@ -9,8 +9,10 @@ use App\Modules\Distribution\Models\Distributor;
 use App\Modules\Imports\Actions\ConfirmImport;
 use App\Modules\Imports\Enums\ImportStatus;
 use App\Modules\Imports\Models\Import;
+use App\Modules\Sales\Actions\CloseMonth;
 use App\Modules\Sales\Models\SaleLine;
 use App\Modules\Sales\Models\StockMovement;
+use Carbon\CarbonImmutable;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -147,6 +149,46 @@ class StockReportBonusTest extends TestCase
 
         $this->assertNull($import->fresh()->stock_report);
         $this->assertSame([], Storage::allFiles());
+    }
+
+    public function test_any_distributor_attaches_a_report_for_its_stock_even_after_confirming(): void
+    {
+        Storage::fake('local');
+        $import = $this->hamdanImport();
+        $upload = fn () => UploadedFile::fake()->create('ssr.pdf', 10, 'application/pdf');
+        $this->actingAs($this->owner());
+
+        // Bonus printed in the customer file: the report is for stock, offered on the confirmed file too.
+        Distributor::whereKey($import->distributor_id)->update(['bonus_source' => BonusSource::File]);
+        $import->update(['status' => ImportStatus::Confirmed]);
+        $this->get("/imports/{$import->id}")->assertOk()->assertSee('Sales &amp; Stock report · distributor stock', false)
+            ->assertSee('Upload the Sales &amp; Stock report for September 2026', false);
+        // The confirmed file is read (this blank PDF is then refused as not a report), not turned away.
+        $this->post("/imports/{$import->id}/stock-report", ['stock_report' => $upload()])
+            ->assertSessionHasErrors('stock_report');
+        $this->assertStringContainsString('could not be read', session('errors')->first('stock_report'));
+
+        // A report on file shows with its checks.
+        $import->update(['stock_report_name' => 'ssr.pdf', 'stock_report_path' => 'imports/ssr.pdf', 'stock_report' => $this->report(80, 24),
+            'stock_report_checks' => [['key' => 'ssr_period', 'ok' => true, 'message' => 'Sales & Stock report covers September 2026.']]]);
+        $this->get("/imports/{$import->id}")->assertSee('Replace the Sales &amp; Stock report', false)->assertSee('Sales &amp; Stock report covers September 2026.', false);
+
+        // Bonus shared out from the report: a confirmed file keeps its report until reverted.
+        Distributor::whereKey($import->distributor_id)->update(['bonus_source' => BonusSource::Allocated]);
+        $this->post("/imports/{$import->id}/stock-report", ['stock_report' => $upload()])
+            ->assertSessionHasErrors('stock_report');
+        $this->assertStringContainsString('Revert it first', session('errors')->first('stock_report'));
+    }
+
+    public function test_a_closed_month_offers_no_upload(): void
+    {
+        $import = $this->hamdanImport();
+        Distributor::whereKey($import->distributor_id)->update(['bonus_source' => BonusSource::File]);
+        $import->update(['status' => ImportStatus::Confirmed]);
+        $this->travelTo('2026-10-10 10:00:00');
+        CloseMonth::run(CarbonImmutable::parse('2026-09-01'), $this->owner());
+        $this->actingAs($this->owner())->get("/imports/{$import->id}")->assertOk()
+            ->assertSee('September 2026 is closed: reopen it on the Closing checklist to add the report.')->assertDontSee('name="stock_report"', false);
     }
 
     public function test_attaching_the_real_report_reads_it_and_checks_it(): void
