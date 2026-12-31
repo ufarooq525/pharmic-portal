@@ -193,8 +193,20 @@ class IncentiveRepository
             ->leftJoin('customers as c', 'c.id', '=', 'i.customer_id')
             ->groupBy('i.distributor_id', 'i.customer_id', 'd.name', 'd.city', 'c.name', 'c.area')
             ->orderByRaw('SUM(il.incentive) DESC')
-            ->selectRaw('COALESCE(c.name, d.name) AS name, COALESCE(c.area, d.city) AS area, '.self::SUMS)
-            ->get()->map(fn ($row) => (object) (['basis' => 'percent'] + (array) $row))->all();
+            ->selectRaw('i.distributor_id, i.customer_id, COALESCE(c.name, d.name) AS name, COALESCE(c.area, d.city) AS area, '.self::SUMS)
+            ->get();
+        // How each account's incentive is worked out: per product and rate, units × Ex-FP × incentive %.
+        $products = $this->lines($period, ['rep' => $repId])
+            ->groupBy('i.distributor_id', 'i.customer_id', 'il.product_name', 'il.incentive_rate')
+            ->orderBy('il.product_name')
+            ->selectRaw('i.distributor_id, i.customer_id, il.product_name AS name, il.incentive_rate AS rate, COALESCE(SUM(il.units), 0) AS units,
+                COALESCE(SUM(il.units * il.exfp_price), 0) AS sales, COALESCE(SUM(il.incentive), 0) AS incentive')
+            ->get()->groupBy(fn ($p) => $p->distributor_id.':'.($p->customer_id ?? ''));
+        $percent = $percent->map(fn ($row) => (object) (['basis' => 'percent'] + array_diff_key((array) $row, ['distributor_id' => 1, 'customer_id' => 1]) + [
+            'products' => $products->get($row->distributor_id.':'.($row->customer_id ?? ''), collect())
+                ->map(fn ($p) => ['name' => $p->name, 'units' => (float) $p->units, 'sales' => round((float) $p->sales, 2), 'rate' => (float) $p->rate, 'amount' => round((float) $p->incentive, 2)])
+                ->values()->all(),
+        ]))->all();
         $targets = $this->anyTargets() ? $this->targetRows($this->packLines($period, ['rep' => $repId]), $period) : [];
         if (! IncentiveBasis::perPack($period)) {
             return [...$percent, ...$targets];
@@ -207,7 +219,12 @@ class IncentiveRepository
                 'basis' => 'pack',
                 'name' => $lines->first()['source'] === 'Direct' ? $lines->first()['customer'] : $lines->first()['distributor'].' customers',
                 'area' => $lines->first()['source'] === 'Direct' ? 'Direct' : 'Customer-wise file',
-            ] + (array) self::sums($lines)))
+            ] + (array) self::sums($lines) + [
+                // Per product and rate: packs × incentive per pack (held lines earn nothing).
+                'products' => $lines->groupBy(fn ($l) => $l['product'].'|'.$l['rate'])->map(fn ($g) => [
+                    'name' => $g->first()['product'], 'units' => (float) $g->sum('units'), 'rate' => (float) $g->first()['rate'], 'amount' => round((float) $g->sum('amount'), 2),
+                ])->sortBy('name')->values()->all(),
+            ]))
             ->sortByDesc('incentive')->values()->all();
 
         return [...$percent, ...$packs, ...$targets];

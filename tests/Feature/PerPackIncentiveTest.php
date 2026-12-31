@@ -133,6 +133,33 @@ class PerPackIncentiveTest extends TestCase
         $this->assertEqualsWithDelta($withShipment, $this->incentive(), 0.001);
     }
 
+    public function test_the_payslip_and_preview_show_how_each_incentive_is_worked_out(): void
+    {
+        $this->invoice('c:'.$this->direct->id, 4);
+        $this->invoice('d:'.$this->distributor->id, 30);
+        $this->confirmFile(6);
+        $this->post('/payroll/pack-preview/start', ['starts' => '2026-11'])->assertSessionHasNoErrors();
+        $month = CarbonImmutable::parse('2026-11-01');
+
+        // Every account line carries its products, and they add up to the line.
+        $slip = collect(app(PayrollRepository::class)->breakdown($month, $this->rep->id));
+        foreach ($slip->whereIn('basis', ['percent', 'pack']) as $line) {
+            $this->assertNotEmpty($line->products);
+            $this->assertEqualsWithDelta($line->incentive, collect($line->products)->sum('amount'), 0.01);
+        }
+        $direct = $slip->where('basis', 'percent')->firstWhere('name', 'Direct store')->products[0];
+        $this->assertSame($this->gyn->name, $direct['name']);
+        $this->assertEquals(4, $direct['units']);
+        $this->assertGreaterThan(0, $direct['rate']);
+        $this->get('/payroll/'.$this->rep->id.'/payslip?period=2026-11')->assertOk()
+            ->assertSee('How it adds up')->assertSee('4 packs × Rs 25.00')->assertSee(fmt_num($direct['rate'], 2).'%');
+
+        // The preview's lines show the incentive % beside the per-pack amount, and filter by rep.
+        $this->get('/payroll/pack-preview?period=2026-11&rep='.$this->rep->id)->assertOk()
+            ->assertSee('id="details-rep"', false)->assertSee('Incentive % '.fmt_num($direct['rate'], 2).'%')->assertSee('No incentive % · customer file')
+            ->assertViewHas('details', fn ($d) => collect($d->items())->every(fn ($l) => (int) $l['rep_id'] === $this->rep->id));
+    }
+
     public function test_reports_and_dashboard_add_per_pack_from_the_start_month(): void
     {
         $this->invoice('c:'.$this->direct->id, 2, '2026-10-10');   // October: invoice % only
