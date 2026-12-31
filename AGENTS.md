@@ -94,7 +94,8 @@ Resources/views, routes and Database/Migrations.
    month's own basis.
    - **Salesmen** are assigned per customer and product and earn their own dated per-pack rate (report only
      for now).
-   - **Rep targets** (boxes + amount per product per month) are a report only.
+   - **Rep targets** (boxes + amount per product per month) are paid: incentive = % + per pack + target bonus
+     (once per product per month, on the per-pack lines; owner decision 31 Dec 2026, #94).
 5. **MR payroll** = base salary + incentive + allowance − deductions.
 6. **Ledger**, per account: opening balance + invoices (incl. both taxes) − returns − credit notes −
    payments − claims.
@@ -168,7 +169,7 @@ vendor/bin/pint                  # code style
 ## Live state (as of 29 Dec 2026)
 
 - **Data:** real use since the September 2026 go-live.
-- **Deployed:** `main` up to #92 (production build `402c4a3`, 31 December 2026). All migrations have run on production.
+- **Deployed:** `main` up to #96 (production build `176d83f`, 31 December 2026). All migrations have run on production.
 - **Merged PRs:**
   - #3–#11: UI/UX audit fixes, Company settings, go-live changes, Reports redesign.
   - #12–#48: Lotvia UI and phases 1–6 (direct customers, per-pack preview, payroll and PF, payment
@@ -209,6 +210,12 @@ vendor/bin/pint                  # code style
     `/ledger/direct/reps/{rep}/customers/{customer}`, `RepCustomerLedger`): the rep's invoice shares, matched
     receipts and credit notes with a running balance, a PDF, and the customer's balance split by rep plus what
     stays on the account (opening, unmatched payments, claims). #90: this live state.
+  - #94: payroll, payslip ("Product targets reached"), Home and reports add the product target bonus
+    (`RepTargets` via `IncentiveRepository`, `target_incentive`). Not split by account in reports.
+  - #95: table PDFs (`PdfDocument::table`) size columns to content, right-align numeric headings, show amounts
+    as 1,234.50 (codes, phones and counts as written).
+  - #96: Inventory → Correct starting stock: "Closing (count)" saves a physical count; the difference is a
+    `stock_movements` `adjustment` with note "Stock count" (month end, or today), refused in closed months.
 - **Still open:**
   - Rep target eligibility for incentive (a rep earns incentive only on reaching the Rs target at Ex-FP):
     raised in December 2026, questions not answered yet. Not started.
