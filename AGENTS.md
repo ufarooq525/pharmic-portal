@@ -169,7 +169,7 @@ vendor/bin/pint                  # code style
 ## Live state (as of 29 Dec 2026)
 
 - **Data:** real use since the September 2026 go-live.
-- **Deployed:** `main` up to #101 (production build `beecbac`, 31 December 2026). All migrations have run on production.
+- **Deployed:** `main` up to #104 (production build `c99e4f9`, 1 January 2027). All migrations have run on production.
 - **Merged PRs:**
   - #3–#11: UI/UX audit fixes, Company settings, go-live changes, Reports redesign.
   - #12–#48: Lotvia UI and phases 1–6 (direct customers, per-pack preview, payroll and PF, payment
@@ -227,6 +227,12 @@ vendor/bin/pint                  # code style
     the starting month, later an "Opening correction" on the previous month's last day (refused if that month
     is closed); "In correction" / "Out correction" on the count day (shown in their own column); Closing a
     "Stock count", applied last.
+  - #103: product grid files (`MatrixParser`): the first row on a new page that repeats the previous page's last
+    customer row (same figures) completes that customer's wrapped name instead of adding a customer (Hamdan,
+    Dec 2026: "ABUBAKAR M/S PURANA" / "SABZI MANDI").
+  - #104: file review: the Medical rep column is a dropdown (`customers.assign`, file not confirmed). A
+    register customer gets the rep at once (`AssignCustomerRep`). A new customer keeps it as `rep_id` in the
+    import's `customers` JSON, and `ConfirmImport` assigns it when creating the customer, before crediting lines.
 - **Still open:**
   - Rep target eligibility for incentive (a rep earns incentive only on reaching the Rs target at Ex-FP):
     raised in December 2026, questions not answered yet. Not started.
