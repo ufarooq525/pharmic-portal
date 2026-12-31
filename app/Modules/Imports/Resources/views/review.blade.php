@@ -330,7 +330,24 @@
                                 <span class="text-[13px] text-muted">{{ $c['code'] ? 'Code '.$c['code'].' · ' : '' }}{{ $c['area'] ?: 'No area' }}</span>
                             @endif
                         </td>
-                        <td class="text-[13px] {{ $c['reps'] ? '' : 'text-warn' }}">{{ $c['reps'] ?: 'Not assigned' }}</td>
+                        @if ($repChoices)
+                            {{-- Choose the rep right here; a new customer gets it when the file is confirmed --}}
+                            <td>
+                                <form method="post" action="{{ route('imports.customer.rep', [$import, $c['index']]) }}" data-ajax>
+                                    @csrf @method('put')
+                                    <label for="rep-{{ $c['index'] }}" class="sr-only">Medical rep for {{ $c['name'] }}</label>
+                                    <select id="rep-{{ $c['index'] }}" name="rep" data-autosubmit class="field min-h-9 w-auto max-w-44 py-1 text-[13px] {{ $c['rep_ids'] ? '' : 'border-warn text-warn' }}">
+                                        <option value="">Not assigned</option>
+                                        @foreach ($repChoices as $r)
+                                            <option value="{{ $r->id }}" @selected(($c['rep_ids'][0] ?? null) === $r->id)>{{ $r->name }} · {{ $r->territory->name }}</option>
+                                        @endforeach
+                                    </select>
+                                    @if ($c['rep_on_confirm'])<span class="mt-0.5 block text-[11px] text-muted">Given on confirming</span>@endif
+                                </form>
+                            </td>
+                        @else
+                            <td class="text-[13px] {{ $c['reps'] ? '' : 'text-warn' }}">{{ $c['reps'] ?: 'Not assigned' }}</td>
+                        @endif
                         <td class="r">{{ fmt_num($c['units']) }}</td>
                         <td class="r">{{ fmt_num($c['bonus']) }}@if ($c['bonus_estimated'])<span class="ml-1 text-[11px] font-bold text-muted" title="Share of the bonus on the Sales & Stock report: an estimate">est.</span>@endif</td>
                         @include('imports::_gross-net', ['row' => $c])
@@ -404,7 +421,7 @@
         </div>
         {{ $shown->links() }}
         @endif
-        <p class="text-[13px] text-muted">Click a customer to see its product lines next to the PDF{{ $canMap ? ' and correct them there; correct a name, code or area with the pencil or “Edit in table”' : '' }}. Bonus: {{ lcfirst($bonusSource->label()) }} (<a href="{{ route('distributors.index', ['distributor' => $import->distributor_id]) }}">change</a>). Taxes use each product’s rates for {{ $period->format('F Y') }}.</p>
+        <p class="text-[13px] text-muted">Click a customer to see its product lines next to the PDF{{ $canMap ? ' and correct them there; correct a name, code or area with the pencil or “Edit in table”' : '' }}.{{ $repChoices ? ' Choose each customer’s medical rep in its row: a customer already in the register gets it now, a new customer when the file is confirmed, and its lines are credited to that rep.' : '' }} Bonus: {{ lcfirst($bonusSource->label()) }} (<a href="{{ route('distributors.index', ['distributor' => $import->distributor_id]) }}">change</a>). Taxes use each product’s rates for {{ $period->format('F Y') }}.</p>
     </section>
 
     @if ($canMap && request()->filled('edit_customer') && ($editing = collect($customers)->firstWhere('index', request()->integer('edit_customer'))))

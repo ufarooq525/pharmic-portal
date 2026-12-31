@@ -16,8 +16,10 @@ use App\Modules\Imports\Actions\LinkProductName;
 use App\Modules\Imports\Actions\ReadImport;
 use App\Modules\Imports\Actions\RemoveImportLine;
 use App\Modules\Imports\Actions\RevertImport;
+use App\Modules\Imports\Actions\SetImportCustomerRep;
 use App\Modules\Imports\Enums\ImportStatus;
 use App\Modules\Imports\Http\Requests\AttachStockReportRequest;
+use App\Modules\Imports\Http\Requests\ImportCustomerRepRequest;
 use App\Modules\Imports\Http\Requests\ImportCustomerRequest;
 use App\Modules\Imports\Http\Requests\ImportLineRequest;
 use App\Modules\Imports\Http\Requests\LinkProductNameRequest;
@@ -114,7 +116,7 @@ class ImportPageController
         ], $review->salesRows($import, $data));
     }
 
-    public function show(Request $request, Import $import, ImportReviewRepository $review, ProductRepository $products): View
+    public function show(Request $request, Import $import, ImportReviewRepository $review, ProductRepository $products, MedicalRepRepository $reps): View
     {
         $this->guard($request, $import);
         $import->load('distributor');
@@ -139,6 +141,8 @@ class ImportPageController
             'shownLines' => Paginate::collection($lines, 50, 'lines_page', 'customers'),
             'products' => $products->active(['id', 'name']),
             'canMap' => $canMap,
+            // Medical reps to choose per customer in the table, while the file is open.
+            'repChoices' => $user->can('customers.assign') && ! $import->isConfirmed() ? $reps->withTerritory(activeOnly: true) : null,
             // The Sales & Stock report: before confirming, or after it when the bonus did not come from the report.
             'canAttachStock' => $user->can('imports.upload') && ! MonthLock::isClosed($import->period) && (! $import->isConfirmed() || ! $data['allocated']),
             'canConfirm' => $user->can('imports.confirm') && $import->status === ImportStatus::NeedsReview && $data['unmapped'] === [],
@@ -177,6 +181,18 @@ class ImportPageController
         }
 
         return back()->with('status', 'Customer corrected. Its lines moved with it.');
+    }
+
+    /** Sets a customer's medical rep from the review page. */
+    public function customerRep(ImportCustomerRepRequest $request, Import $import, int $index, SetImportCustomerRep $set): RedirectResponse
+    {
+        try {
+            $set->handle($import->load('distributor'), $index, $request->repId(), $request->user());
+        } catch (DomainException $e) {
+            return back()->withErrors(['rep' => $e->getMessage()]);
+        }
+
+        return back()->with('status', 'Medical rep saved.');
     }
 
     /** Corrects one line read from the PDF. */
@@ -345,7 +361,7 @@ class ImportPageController
             'page' => $page,
             'hasFile' => $hasFile,
             'bands' => $hasFile && $page ? count($this->pdf->bandsOf($import, $index, $page)) : 0,
-            'reps' => $customer['customer_id'] && $request->user()->can('customers.assign') ? $reps->withTerritory(activeOnly: true) : null,
+            'reps' => $request->user()->can('customers.assign') && ($customer['customer_id'] || ! $import->isConfirmed()) ? $reps->withTerritory(activeOnly: true) : null,
             // Correcting what was read: only before confirming, by those who may upload.
             'canEdit' => $canEdit,
             'products' => $canEdit ? $products->active(['id', 'name']) : collect(),

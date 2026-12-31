@@ -3,12 +3,16 @@
 namespace Tests\Feature;
 
 use App\Models\User;
+use App\Modules\Access\Models\Role;
 use App\Modules\Catalog\Models\Product;
+use App\Modules\Distribution\Models\Customer;
 use App\Modules\Distribution\Models\Distributor;
+use App\Modules\Distribution\Models\MedicalRep;
 use App\Modules\Imports\Actions\ConfirmImport;
 use App\Modules\Imports\Enums\ImportStatus;
 use App\Modules\Imports\Models\Import;
 use App\Modules\Sales\Models\SaleLine;
+use Carbon\CarbonImmutable;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -49,6 +53,45 @@ class ImportCorrectionTest extends TestCase
             'units' => 5, 'bonus' => null, 'value' => 2000]);
 
         return $import;
+    }
+
+    public function test_a_medical_rep_is_chosen_in_the_review_table_and_a_new_customer_gets_it_on_confirming(): void
+    {
+        $import = $this->import();
+        $import->update(['status' => ImportStatus::NeedsReview]);
+        $rep = MedicalRep::where('is_active', true)->orderBy('id')->firstOrFail();
+        $this->actingAs($this->owner());
+
+        $this->get("/imports/{$import->id}")->assertOk()->assertSee('name="rep"', false)->assertSee('Medical rep for DR . TAHIR SAB');
+
+        // New customer: kept with the file, shown in the table and the drawer.
+        $this->put("/imports/{$import->id}/customers/0/rep", ['rep' => $rep->id])->assertSessionHasNoErrors();
+        $this->assertSame($rep->id, $import->fresh()->customers[0]['rep_id']);
+        $this->get("/imports/{$import->id}")->assertSee('Given on confirming');
+        $this->get("/imports/{$import->id}/customers/0")->assertSee('it gets this rep when the file is confirmed');
+        $this->assertDatabaseHas('activity_logs', ['action' => 'Chose rep for new customer']);
+
+        // Confirming adds the customer with that rep, and its lines are credited to the rep.
+        app(ConfirmImport::class)->handle($import->fresh(), $this->owner());
+        $tahir = Customer::where('name', 'DR . TAHIR SAB')->firstOrFail();
+        $this->assertSame([$rep->id], $tahir->medicalReps()->pluck('medical_reps.id')->all());
+        $this->assertSame([$rep->id], SaleLine::where('customer_id', $tahir->id)->pluck('credited_rep_id')->unique()->values()->all());
+        $this->assertSame(0, Customer::where('name', 'ELUM PHARMACY')->firstOrFail()->medicalReps()->count());
+
+        // A customer already in the register gets the rep straight away (next month's file).
+        $next = Import::create(['period' => '2026-09-01', 'status' => ImportStatus::NeedsReview, 'original_name' => 'friends sep.pdf', 'file_path' => 'imports/2026-09/friends.pdf'] + $import->only([
+            'distributor_id', 'layout', 'distributor_in_file', 'customers', 'uploaded_by', 'file_units', 'file_value', 'parsed_units', 'parsed_value', 'checks']));
+        $this->put("/imports/{$next->id}/customers/1/rep", ['rep' => $rep->id])->assertSessionHasNoErrors();
+        $this->assertSame(1, Customer::where('name', 'ELUM PHARMACY')->firstOrFail()->medicalReps()->count());
+
+        // Without customers.assign there is no choice and the route refuses.
+        $role = Role::create(['name' => 'File checker']);
+        foreach (['imports.view', 'imports.upload'] as $permission) {
+            $role->permissionRows()->create(['permission' => $permission]);
+        }
+        $this->actingAs(User::factory()->withRole($role)->create());
+        $this->get("/imports/{$next->id}")->assertOk()->assertDontSee('name="rep"', false);
+        $this->put("/imports/{$next->id}/customers/1/rep", ['rep' => $rep->id])->assertForbidden();
     }
 
     public function test_correcting_a_misread_line_keeps_the_reading_and_unblocks_the_file(): void
@@ -98,7 +141,7 @@ class ImportCorrectionTest extends TestCase
 
         // A line added without a value counts at the month's trade price, not as nothing.
         $this->post("/imports/{$import->id}/customers/1/lines", ['product_id' => $gyn, 'units' => 2]);
-        $tp = (float) Product::find($gyn)->rateOn(\Carbon\CarbonImmutable::parse('2026-08-31'))->trade_price;
+        $tp = (float) Product::find($gyn)->rateOn(CarbonImmutable::parse('2026-08-31'))->trade_price;
         $this->assertEqualsWithDelta(12000 + 2 * $tp, (float) $import->fresh()->parsed_value, 0.01);
         $this->delete("/imports/{$import->id}/lines/{$import->rows()->latest('id')->value('id')}");
 
