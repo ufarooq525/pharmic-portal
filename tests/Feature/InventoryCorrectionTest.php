@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\User;
 use App\Modules\Catalog\Models\Product;
+use App\Modules\Sales\Actions\CloseMonth;
 use App\Modules\Sales\Enums\StockMovementType;
 use App\Modules\Sales\Models\StockMovement;
 use Carbon\CarbonImmutable;
@@ -32,7 +33,7 @@ class InventoryCorrectionTest extends TestCase
         $gyn = Product::where('code', 'GYN')->firstOrFail();
         $this->actingAs($this->owner());
 
-        $this->get('/inventory?edit=1&period=2026-10')->assertOk()->assertSee('Starting stock')->assertSee('form="product-'.$gyn->id.'"', false);
+        $this->get('/inventory?edit=1&period=2026-10')->assertOk()->assertSee('Change Opening, In, Out or Closing')->assertSee('form="product-'.$gyn->id.'"', false);
 
         $this->put("/inventory/products/{$gyn->id}?period=2026-10", ['name' => 'Gynofol 1000mcg Tab', 'code' => 'GYN1', 'opening' => 3300])->assertRedirect();
 
@@ -76,6 +77,43 @@ class InventoryCorrectionTest extends TestCase
 
         // Negative counts are refused.
         $this->put("/inventory/products/{$gyn->id}?period=2026-10", ['closing' => -1, 'closing_was' => $was])->assertSessionHasErrors('closing');
+    }
+
+    public function test_opening_in_and_out_are_corrected_from_the_row_and_closing_ends_at_the_count(): void
+    {
+        $this->travelTo('2026-11-20 10:00:00');
+        $gyn = Product::where('code', 'GYN')->firstOrFail();
+        $this->actingAs($this->owner());
+        $row = fn () => $this->get('/inventory?period=2026-11')->viewData('rows')->firstWhere('id', $gyn->id);
+        $was = $row();
+        $send = fn (array $was, array $changes) => $this->put("/inventory/products/{$gyn->id}?period=2026-11", $changes + [
+            'opening' => $was['opening'], 'opening_was' => $was['opening'], 'in' => $was['stock_in'], 'in_was' => $was['stock_in'],
+            'out' => $was['stock_out'], 'out_was' => $was['stock_out'], 'closing' => $was['closing'], 'closing_was' => $was['closing'],
+        ]);
+        $this->get('/inventory?edit=1&period=2026-11')->assertSee('name="in_was"', false)->assertSee('name="out_was"', false);
+
+        // Opening +10 corrects October's closing; In +5 and Out +3 on today's date. Closing follows: +12.
+        $send($was, ['opening' => $was['opening'] + 10, 'in' => $was['stock_in'] + 5, 'out' => $was['stock_out'] + 3])->assertSessionHasNoErrors();
+        $now = $row();
+        $this->assertEquals([$was['opening'] + 10, $was['stock_in'] + 5, $was['stock_out'] + 3, $was['closing'] + 12],
+            [$now['opening'], $now['stock_in'], $now['stock_out'], $now['closing']]);
+        $notes = StockMovement::where('type', StockMovementType::Adjustment)->orderBy('id')->get()->map(fn ($m) => [$m->note, $m->moved_on->toDateString(), (float) $m->units])->all();
+        $this->assertEquals([['Opening correction', '2026-10-31', 10.0], ['In correction', '2026-11-20', 5.0], ['Out correction', '2026-11-20', -3.0]], $notes);
+
+        // Lowering In reduces the In correction (not more Out); a count still ends exactly where entered.
+        $was = $row();
+        $send($was, ['in' => $was['stock_in'] - 2, 'closing' => 1000])->assertSessionHasNoErrors();
+        $now = $row();
+        $this->assertEquals(1000.0, $now['closing']);
+        $this->assertEquals(3.0, (float) StockMovement::where('note', 'In correction')->sole()->units);   // 5 - 2, still counted as In
+        $this->assertEquals(round(1000 - ($was['closing'] - 2), 2), (float) StockMovement::where('note', 'Stock count')->sole()->units);
+        $this->get('/inventory/'.$gyn->id.'/card?period=2026-11')->assertSee('In correction')->assertSee('Out correction');
+
+        // October closed: its closing (November's opening) can no longer be corrected.
+        $this->travelTo('2026-12-02 10:00:00');
+        CloseMonth::run(CarbonImmutable::parse('2026-10-01'), $this->owner());
+        $was = $row();
+        $send($was, ['opening' => $was['opening'] + 1])->assertSessionHasErrors('month');
     }
 
     public function test_each_product_shows_its_closing_stock_at_ex_fp_and_the_total_adds_up(): void

@@ -21,7 +21,7 @@
         <div class="flex flex-wrap items-center justify-between gap-3">
             <h2 id="inv-h" class="card-title card-title-icon"><span class="card-icon" style="--tone: var(--sky-c5)"><x-icon name="warehouse" /></span>Stock by product</h2>
             @if ($canReceive || $canEditRates)
-                <a href="{{ request()->fullUrlWithQuery(['edit' => $editRows ? null : 1]) }}" class="btn btn-sm">{{ $editRows ? 'Done' : 'Correct starting stock' }}</a>
+                <a href="{{ request()->fullUrlWithQuery(['edit' => $editRows ? null : 1]) }}" class="btn btn-sm">{{ $editRows ? 'Done' : 'Edit stock' }}</a>
             @endif
         </div>
         <nav class="tabs self-start" aria-label="Stock levels">
@@ -32,14 +32,19 @@
         @if ($editRows)
             <p class="m-0 text-[13px] text-muted">
                 Correct a row and press its Save.
-                @if ($canReceive) Starting stock is the stock you had when you began using the portal{{ ($first = $starting->min('moved_on')) ? ' ('.$first->format('j M Y').')' : '' }}; every month’s opening and closing is worked out from it. For stock that arrived later, use Receive stock. Closing takes a physical count: a different number is saved as a stock count adjustment on {{ $period->endOfMonth()->min(today())->format('j M Y') }} and shows on the stock card. @endif
+                @if ($canReceive)
+                    Change Opening, In, Out or Closing for {{ $period->format('F Y') }}: each change is saved as a correction for the difference and shows on the product’s stock card and in the activity log.
+                    Opening changes the starting stock{{ ($first = $starting->min('moved_on')) ? ' in '.$first->format('F Y') : '' }}, later it corrects {{ $period->subMonth()->format('F') }}’s closing.
+                    In and Out are dated {{ $period->endOfMonth()->min(today())->format('j M Y') }}. Closing is a physical count and is applied last, so the closing ends at the number you enter.
+                    For deliveries, use Receive stock.
+                @endif
             </p>
         @endif
         <div class="table-wrap">
             <table class="data" data-cards="1 5 9 10">
                 <thead>
                 <tr>
-                    <th scope="col">Product</th><th scope="col" class="r">{{ $editRows && $canReceive ? 'Starting stock' : 'Opening' }}</th>
+                    <th scope="col">Product</th><th scope="col" class="r">Opening</th>
                     <th scope="col" class="r" title="Stock received + return invoices">In</th><th scope="col" class="r" title="Invoiced units + bonus + Transfer out">Out</th>
                     <th scope="col" class="r">{{ $editRows && $canReceive ? 'Closing (count)' : 'Closing' }}</th><th scope="col" class="r">Value at cost</th><th scope="col" class="r" title="Closing stock × Ex-FP price">Value at Ex-FP</th><th scope="col" class="r">Lasts</th><th scope="col">Status</th>
                     <th scope="col" class="sticky-end"><span class="sr-only">Actions</span></th>
@@ -69,14 +74,22 @@
                         @endif
                         @if ($editRows && $canReceive)
                             <td class="r">
-                                <label for="{{ $f }}-opening" class="sr-only">Starting stock of {{ $r['name'] }}</label>
-                                <input id="{{ $f }}-opening" name="opening" form="{{ $f }}" type="number" step="0.01" min="0" value="{{ (float) ($starting[$r['id']]->units ?? 0) }}" required class="field num min-h-9 w-24 py-1 text-right text-[13px]">
+                                <label for="{{ $f }}-opening" class="sr-only">Opening stock of {{ $r['name'] }} in {{ $period->format('F Y') }}</label>
+                                <input id="{{ $f }}-opening" name="opening" form="{{ $f }}" type="number" step="0.01" min="0" value="{{ (float) $r['opening'] }}" required class="field num min-h-9 w-24 py-1 text-right text-[13px]">
+                                <input type="hidden" name="opening_was" form="{{ $f }}" value="{{ (float) $r['opening'] }}">
                             </td>
+                            @foreach (['in' => ['stock_in', 'Stock in'], 'out' => ['stock_out', 'Stock out']] as $field => [$key, $label])
+                                <td class="r">
+                                    <label for="{{ $f }}-{{ $field }}" class="sr-only">{{ $label }} of {{ $r['name'] }} in {{ $period->format('F Y') }}</label>
+                                    <input id="{{ $f }}-{{ $field }}" name="{{ $field }}" form="{{ $f }}" type="number" step="0.01" min="0" value="{{ (float) $r[$key] }}" required class="field num min-h-9 w-24 py-1 text-right text-[13px]">
+                                    <input type="hidden" name="{{ $field }}_was" form="{{ $f }}" value="{{ (float) $r[$key] }}">
+                                </td>
+                            @endforeach
                         @else
                             <td class="r">{{ fmt_num($r['opening']) }}</td>
+                            <td class="r" title="Received {{ fmt_num($r['purchases']) }} · returned {{ fmt_num($r['returned']) }}">{{ fmt_num($r['stock_in']) }}</td>
+                            <td class="r" title="Invoiced {{ fmt_num($r['sold']) }} + bonus {{ fmt_num($r['bonus']) }} · transferred out {{ fmt_num($r['transferred']) }}">{{ fmt_num($r['stock_out']) }}</td>
                         @endif
-                        <td class="r" title="Received {{ fmt_num($r['purchases']) }} · returned {{ fmt_num($r['returned']) }}">{{ fmt_num($r['stock_in']) }}</td>
-                        <td class="r" title="Invoiced {{ fmt_num($r['sold']) }} + bonus {{ fmt_num($r['bonus']) }} · transferred out {{ fmt_num($r['transferred']) }}">{{ fmt_num($r['stock_out']) }}</td>
                         @if ($editRows && $canReceive)
                             {{-- A counted closing different from this one records the difference as a stock count adjustment. --}}
                             <td class="r">
