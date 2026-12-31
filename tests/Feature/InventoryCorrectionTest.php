@@ -6,6 +6,7 @@ use App\Models\User;
 use App\Modules\Catalog\Models\Product;
 use App\Modules\Sales\Enums\StockMovementType;
 use App\Modules\Sales\Models\StockMovement;
+use Carbon\CarbonImmutable;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -44,6 +45,37 @@ class InventoryCorrectionTest extends TestCase
         // A code another product already has is refused.
         $other = Product::where('id', '!=', $gyn->id)->firstOrFail();
         $this->put("/inventory/products/{$gyn->id}", ['name' => 'X', 'code' => $other->code])->assertSessionHasErrors('code');
+    }
+
+    public function test_a_counted_closing_is_saved_as_a_stock_count_adjustment(): void
+    {
+        $this->travelTo('2026-10-20 10:00:00');
+        $gyn = Product::where('code', 'GYN')->firstOrFail();
+        $this->actingAs($this->owner());
+        $closing = fn () => $this->get('/inventory?period=2026-10')->viewData('rows')->firstWhere('id', $gyn->id)['closing'];
+        $was = $closing();
+        $this->get('/inventory?edit=1&period=2026-10')->assertOk()->assertSee('Closing (count)')->assertSee('name="closing"', false);
+
+        // Saving the row unchanged (or only its starting stock) records no count.
+        $this->put("/inventory/products/{$gyn->id}?period=2026-10", ['closing' => $was, 'closing_was' => $was])->assertSessionHasNoErrors();
+        $this->assertSame(0, StockMovement::where('type', StockMovementType::Adjustment)->count());
+
+        // Counted 7 fewer: an adjustment of -7 dated today (this month), shown as stock out and on the card.
+        $this->put("/inventory/products/{$gyn->id}?period=2026-10", ['closing' => $was - 7, 'closing_was' => $was])->assertSessionHasNoErrors();
+        $count = StockMovement::where('type', StockMovementType::Adjustment)->sole();
+        $this->assertEquals([-7.0, '2026-10-20', 'Stock count'], [(float) $count->units, $count->moved_on->toDateString(), $count->note]);
+        $this->assertEquals($was - 7, $closing());
+        $this->get('/inventory/'.$gyn->id.'/card?period=2026-10')->assertOk()->assertSee('Stock count');
+        $this->assertDatabaseHas('activity_logs', ['action' => 'Corrected product']);
+
+        // A second count the same day replaces the first; a count back to the worked-out figure removes it.
+        $this->put("/inventory/products/{$gyn->id}?period=2026-10", ['closing' => $was + 3, 'closing_was' => $was - 7])->assertSessionHasNoErrors();
+        $this->assertEquals(3.0, (float) StockMovement::where('type', StockMovementType::Adjustment)->sole()->units);
+        $this->put("/inventory/products/{$gyn->id}?period=2026-10", ['closing' => $was, 'closing_was' => $was + 3])->assertSessionHasNoErrors();
+        $this->assertSame(0, StockMovement::where('type', StockMovementType::Adjustment)->count());
+
+        // Negative counts are refused.
+        $this->put("/inventory/products/{$gyn->id}?period=2026-10", ['closing' => -1, 'closing_was' => $was])->assertSessionHasErrors('closing');
     }
 
     public function test_each_product_shows_its_closing_stock_at_ex_fp_and_the_total_adds_up(): void
@@ -87,7 +119,7 @@ class InventoryCorrectionTest extends TestCase
             'sales_tax_rate' => 0, 'withholding_tax_rate' => 0, 'incentive_rate' => 5, 'bonus_buy' => 10, 'bonus_free' => 2,
         ])->assertRedirect();
 
-        $this->assertSame(420.0, (float) $gyn->fresh()->rateOn(\Carbon\CarbonImmutable::parse('2026-09-30'))->trade_price);
-        $this->assertNotSame(420.0, (float) $gyn->fresh()->rateOn(\Carbon\CarbonImmutable::parse('2026-08-31'))->trade_price, 'August keeps its own rate.');
+        $this->assertSame(420.0, (float) $gyn->fresh()->rateOn(CarbonImmutable::parse('2026-09-30'))->trade_price);
+        $this->assertNotSame(420.0, (float) $gyn->fresh()->rateOn(CarbonImmutable::parse('2026-08-31'))->trade_price, 'August keeps its own rate.');
     }
 }
