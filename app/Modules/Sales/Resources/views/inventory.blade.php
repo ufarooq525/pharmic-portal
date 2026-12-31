@@ -32,7 +32,7 @@
         @if ($editRows)
             <p class="m-0 text-[13px] text-muted">
                 Correct a row and press its Save.
-                @if ($canReceive) Starting stock is the stock you had when you began using the portal{{ ($first = $starting->min('moved_on')) ? ' ('.$first->format('j M Y').')' : '' }}; every month’s opening and closing is worked out from it. For stock that arrived later, use Receive stock. @endif
+                @if ($canReceive) Starting stock is the stock you had when you began using the portal{{ ($first = $starting->min('moved_on')) ? ' ('.$first->format('j M Y').')' : '' }}; every month’s opening and closing is worked out from it. For stock that arrived later, use Receive stock. Closing takes a physical count: a different number is saved as a stock count adjustment on {{ $period->endOfMonth()->min(today())->format('j M Y') }} and shows on the stock card. @endif
             </p>
         @endif
         <div class="table-wrap">
@@ -41,7 +41,7 @@
                 <tr>
                     <th scope="col">Product</th><th scope="col" class="r">{{ $editRows && $canReceive ? 'Starting stock' : 'Opening' }}</th>
                     <th scope="col" class="r" title="Stock received + return invoices">In</th><th scope="col" class="r" title="Invoiced units + bonus + Transfer out">Out</th>
-                    <th scope="col" class="r">Closing</th><th scope="col" class="r">Value at cost</th><th scope="col" class="r" title="Closing stock × Ex-FP price">Value at Ex-FP</th><th scope="col" class="r">Lasts</th><th scope="col">Status</th>
+                    <th scope="col" class="r">{{ $editRows && $canReceive ? 'Closing (count)' : 'Closing' }}</th><th scope="col" class="r">Value at cost</th><th scope="col" class="r" title="Closing stock × Ex-FP price">Value at Ex-FP</th><th scope="col" class="r">Lasts</th><th scope="col">Status</th>
                     <th scope="col" class="sticky-end"><span class="sr-only">Actions</span></th>
                 </tr>
                 </thead>
@@ -77,7 +77,16 @@
                         @endif
                         <td class="r" title="Received {{ fmt_num($r['purchases']) }} · returned {{ fmt_num($r['returned']) }}">{{ fmt_num($r['stock_in']) }}</td>
                         <td class="r" title="Invoiced {{ fmt_num($r['sold']) }} + bonus {{ fmt_num($r['bonus']) }} · transferred out {{ fmt_num($r['transferred']) }}">{{ fmt_num($r['stock_out']) }}</td>
-                        <td class="r font-extrabold">{{ fmt_num($r['closing']) }}</td>
+                        @if ($editRows && $canReceive)
+                            {{-- A counted closing different from this one records the difference as a stock count adjustment. --}}
+                            <td class="r">
+                                <label for="{{ $f }}-closing" class="sr-only">Counted closing stock of {{ $r['name'] }}</label>
+                                <input id="{{ $f }}-closing" name="closing" form="{{ $f }}" type="number" step="0.01" min="0" value="{{ (float) $r['closing'] }}" required class="field num min-h-9 w-24 py-1 text-right text-[13px] font-extrabold">
+                                <input type="hidden" name="closing_was" form="{{ $f }}" value="{{ (float) $r['closing'] }}">
+                            </td>
+                        @else
+                            <td class="r font-extrabold">{{ fmt_num($r['closing']) }}</td>
+                        @endif
                         <td class="r">{{ fmt_num($r['value_cost']) }}</td>
                         <td class="r">{{ fmt_num($r['value_exfp']) }}</td>
                         <td class="r">{{ $r['cover'] !== null ? fmt_num($r['cover'], 1).' mo' : '–' }}</td>

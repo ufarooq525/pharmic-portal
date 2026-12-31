@@ -12,12 +12,18 @@ use Illuminate\Support\Collection;
  *
  * Boxes counted are the rep's credited lines that also earn the pack incentive (PackPreviewRepository::lines
  * with no hold reason): direct invoices plus confirmed distributor customer-wise files, less matched returns,
- * without bonus boxes. Report only: payroll does not use this yet.
+ * without bonus boxes. Payroll adds the earned amount to the incentive (IncentiveRepository).
  */
 class RepTargets
 {
+    /** Products with their dated rates: load once and pass to for() when it runs for several reps. */
+    public function products(): Collection
+    {
+        return Product::with('rates')->orderBy('name')->get();
+    }
+
     /** @param Collection<int, array> $lines one rep's credited lines in the dates */
-    public function for(Collection $lines, CarbonImmutable $from, CarbonImmutable $to): array
+    public function for(Collection $lines, CarbonImmutable $from, CarbonImmutable $to, ?Collection $products = null): array
     {
         $sold = $lines->whereNull('reason')->groupBy(fn ($r) => $r['month'].'|'.$r['product_id'])->map(fn ($rows) => (float) $rows->sum('units'));
         $months = collect();
@@ -25,7 +31,7 @@ class RepTargets
             $months->push($m);
         }
 
-        $rows = Product::with('rates')->orderBy('name')->get()->map(function (Product $product) use ($sold, $months, $to) {
+        $rows = ($products ?? $this->products())->map(function (Product $product) use ($sold, $months, $to) {
             $row = ['name' => $product->name, 'target_packs' => null, 'target_amount' => null, 'packs' => 0.0, 'months' => 0, 'reached' => 0, 'earned' => 0.0];
             foreach ($months as $month) {
                 $rate = $product->rateOn($month->endOfMonth()->min($to));
