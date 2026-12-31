@@ -141,14 +141,36 @@
                 <div>
                     <b>{{ $heading }} · {{ $month }}</b>
                     @foreach ($parts[$basis] as $b)
-                        <article class="flex flex-wrap justify-between gap-1 border-t border-line py-1">
-                            @if ($basis === 'target')
-                                <span>{{ $b->name }} · {{ fmt_num($b->units) }} packs sold · {{ $b->area }}</span>
-                            @else
-                                <span>{{ $b->name }} · {{ $b->area }} · {{ fmt_num($b->units) }} {{ $basis === 'pack' ? 'packs' : 'units' }} · {{ fmt_rs($b->sales,2) }} Ex-FP</span>
-                            @endif
-                            <b>{{ fmt_rs($b->incentive,2) }}</b>
-                        </article>
+                        @php($products = collect($b->products ?? []))
+                        @if ($products->isEmpty())
+                            {{-- Targets, and slips saved before product details were kept. --}}
+                            <article class="flex flex-wrap justify-between gap-1 border-t border-line py-1">
+                                @if ($basis === 'target')
+                                    <span>{{ $b->name }} · {{ fmt_num($b->units) }} packs sold · {{ $b->area }}</span>
+                                @else
+                                    <span>{{ $b->name }} · {{ $b->area }} · {{ fmt_num($b->units) }} {{ $basis === 'pack' ? 'packs' : 'units' }} · {{ fmt_rs($b->sales,2) }} Ex-FP</span>
+                                @endif
+                                <b>{{ fmt_rs($b->incentive,2) }}</b>
+                            </article>
+                        @else
+                            {{-- Opens to show how the amount is worked out, product by product. --}}
+                            <details class="border-t border-line py-1">
+                                <summary class="flex cursor-pointer flex-wrap justify-between gap-1">
+                                    <span>{{ $b->name }} · {{ $b->area }} · {{ fmt_num($b->units) }} {{ $basis === 'pack' ? 'packs' : 'units' }} · {{ fmt_rs($b->sales,2) }} Ex-FP <span class="text-accent no-print">· How it adds up</span></span>
+                                    <b>{{ fmt_rs($b->incentive,2) }}</b>
+                                </summary>
+                                @foreach ($products as $p)
+                                    <p class="m-0 flex flex-wrap justify-between gap-1 py-0.5 pl-4 text-[12px] text-muted">
+                                        @if ($basis === 'pack')
+                                            <span>{{ data_get($p, 'name') }} · {{ fmt_num(data_get($p, 'units')) }} packs × {{ fmt_rs(data_get($p, 'rate'), 2) }}</span>
+                                        @else
+                                            <span>{{ data_get($p, 'name') }} · {{ fmt_num(data_get($p, 'units')) }} units · {{ fmt_rs(data_get($p, 'sales'), 2) }} Ex-FP × {{ fmt_num(data_get($p, 'rate'), 2) }}%</span>
+                                        @endif
+                                        <span class="num">{{ fmt_rs(data_get($p, 'amount'), 2) }}</span>
+                                    </p>
+                                @endforeach
+                            </details>
+                        @endif
                     @endforeach
                     @if ($parts->count() > 1)
                         <article class="flex justify-between gap-1 border-t border-line py-1 font-bold"><span>{{ ['pack' => 'Per-pack', 'target' => 'Target bonus'][$basis] ?? 'Incentive %' }} total</span><span>{{ fmt_rs($parts[$basis]->sum('incentive'),2) }}</span></article>
