@@ -69,8 +69,9 @@ class PayrollRepository
             'profile' => self::profile($rep),
             'sales' => round((float) ($sales?->sales ?? 0), 2),
             'base' => $base, 'incentive' => $inc, 'allowance' => $a?->allowance ?? 0.0,
-            // The incentive's two parts: the invoice incentive % and, from the per-pack start month, the per-pack amount.
+            // The incentive's parts: the invoice incentive %, from the per-pack start month the per-pack amount, and product target bonuses.
             'percent_incentive' => round((float) ($sales?->percent_incentive ?? $inc), 2), 'pack_incentive' => round((float) ($sales?->pack_incentive ?? 0), 2),
+            'target_incentive' => round((float) ($sales?->target_incentive ?? 0), 2),
             'expenses' => $a?->expenses, 'mobile' => $a?->mobile, 'miscellaneous' => $a?->miscellaneous,
             'package' => $package, 'deductions' => $a?->deductions ?? 0.0,
             'recovery' => $a?->recovery, 'employee_pf' => $a?->employee_pf, 'company_pf' => $a?->company_pf,

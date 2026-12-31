@@ -7,6 +7,7 @@ use App\Modules\Payroll\Support\IncentiveBasis;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Medical rep incentive for payroll and Home: the incentive % plus, from the per-pack start month, the per-pack
@@ -20,18 +21,79 @@ use Illuminate\Support\Collection;
  * on confirmed distributor customer-wise files, credited through customer and product rep assignments
  * (PackPreviewRepository::lines). Lines held for review, or with no rep, earn nothing until resolved.
  *
- * Units, sales and invoice counts are the invoices' (the % basis); the per-pack part adds only its amount.
+ * Product target bonus (every month, RepTargets): a rep who sells a product's monthly target packs earns its target
+ * amount once for that month, counted on the same packs as the per-pack incentive.
+ *
+ * Units, sales and invoice counts are the invoices' (the % basis); the per-pack and target parts add only their amount.
  */
 class IncentiveRepository
 {
-    public function __construct(private readonly InvoiceLineRepository $invoiceLines, private readonly PackPreviewRepository $packs) {}
+    public function __construct(
+        private readonly InvoiceLineRepository $invoiceLines,
+        private readonly PackPreviewRepository $packs,
+        private readonly RepTargets $targets,
+    ) {}
+
+    /** @var array<string, Collection> pack lines already read, by month and filters */
+    private array $packLines = [];
+
+    private ?bool $anyTargets = null;
+
+    /** The request the remembered figures belong to: a new request (or a test's next one) reads them again. */
+    private ?object $readFor = null;
+
+    private function remember(): void
+    {
+        if ($this->readFor !== app('request')) {
+            [$this->readFor, $this->packLines, $this->anyTargets] = [app('request'), [], null];
+        }
+    }
+
+    /** Whether any product rate sets a monthly target: if none, no pack lines are read for targets. */
+    private function anyTargets(): bool
+    {
+        $this->remember();
+
+        return $this->anyTargets ??= DB::table('product_rates')->whereNotNull('target_packs')->whereNotNull('target_amount')->exists();
+    }
+
+    /**
+     * Target bonus earned per rep from these credited lines, keyed by rep id (reps who earned nothing are left out).
+     *
+     * @return Collection<int, float>
+     */
+    private function targetsByRep(Collection $lines, CarbonImmutable $from, CarbonImmutable $to): Collection
+    {
+        if (! $this->anyTargets()) {
+            return collect();
+        }
+
+        $products = $this->targets->products();
+
+        return $lines->whereNotNull('rep_id')->groupBy(fn ($l) => (int) $l['rep_id'])
+            ->map(fn ($repLines) => (float) $this->targets->for($repLines, $from, $to, $products)['earned'])
+            ->filter(fn ($earned) => $earned > 0);
+    }
+
+    /** Target rows per product reached by one rep in the month, for the payslip. */
+    private function targetRows(Collection $lines, CarbonImmutable $period): array
+    {
+        return $this->targets->for($lines, $period->startOfMonth(), $period->endOfMonth())['rows']
+            ->filter(fn ($r) => $r['earned'] > 0)
+            ->map(fn ($r) => (object) ['basis' => 'target', 'name' => $r['name'], 'area' => 'Target '.fmt_num($r['target_packs']).' packs',
+                'invoices' => 0, 'units' => $r['packs'], 'sales' => 0.0, 'incentive' => round($r['earned'], 2)])
+            ->values()->all();
+    }
 
     /** The month's per-pack lines, with the same filters as the invoice queries. */
     private function packLines(CarbonImmutable $period, array $filters): Collection
     {
         $month = $period->startOfMonth();
+        // One page asks for the same month several times (per rep, totals, no rep): read the lines once.
+        $this->remember();
+        $key = $month->format('Y-m').'|'.serialize($filters);
 
-        return $this->packs->lines($month, $month->endOfMonth(), $filters['scope'] ?? null, $filters['rep'] ?? null)
+        return $this->packLines[$key] ??= $this->packs->lines($month, $month->endOfMonth(), $filters['scope'] ?? null, $filters['rep'] ?? null)
             ->when($filters['rep'] ?? null, fn ($lines, $id) => $lines->where('rep_id', $id))
             ->when($filters['distributor'] ?? null, fn ($lines, $id) => $lines->filter(fn ($l) => (int) $l['distributor_id'] === (int) $id))
             ->when($filters['product'] ?? null, fn ($lines, $id) => $lines->filter(fn ($l) => (int) $l['product_id'] === (int) $id));
@@ -67,29 +129,32 @@ class IncentiveRepository
     {
         $percent = $this->lines($period, $filters)->whereRaw(InvoiceLineRepository::REP.' IS NOT NULL')
             ->groupByRaw(InvoiceLineRepository::REP)->selectRaw(InvoiceLineRepository::REP.' AS medical_rep_id, '.self::SUMS)->get()->keyBy('medical_rep_id');
+        $lines = IncentiveBasis::perPack($period) || $this->anyTargets() ? $this->packLines($period, $filters) : collect();
         $packs = IncentiveBasis::perPack($period)
-            ? $this->packLines($period, $filters)->whereNotNull('rep_id')->groupBy('rep_id')->map(fn ($lines) => self::sums($lines))
+            ? $lines->whereNotNull('rep_id')->groupBy('rep_id')->map(fn ($lines) => self::sums($lines))
             : collect();
+        $targets = $this->targetsByRep($lines, $period->startOfMonth(), $period->endOfMonth());
 
-        return $percent->keys()->merge($packs->keys())->unique()->mapWithKeys(fn ($id) => [(int) $id => self::combine(
-            $percent->get($id), $packs->get($id), ['medical_rep_id' => (int) $id]
+        return $percent->keys()->merge($packs->keys())->merge($targets->keys())->unique()->mapWithKeys(fn ($id) => [(int) $id => self::combine(
+            $percent->get($id), $packs->get($id), ['medical_rep_id' => (int) $id], $targets->get((int) $id, 0.0)
         )]);
     }
 
     /**
-     * The invoices' figures with the incentive split into its two parts and added up.
+     * The invoices' figures with the incentive split into its three parts and added up.
      *
-     * @return object{invoices: int, units: float, sales: float, percent_incentive: float, pack_incentive: float, packs: float, incentive: float}
+     * @return object{invoices: int, units: float, sales: float, percent_incentive: float, pack_incentive: float, target_incentive: float, packs: float, incentive: float}
      */
-    private static function combine(?object $percent, ?object $packs, array $extra = []): object
+    private static function combine(?object $percent, ?object $packs, array $extra = [], float $target = 0.0): object
     {
         $byPercent = round((float) ($percent?->incentive ?? 0), 2);
         $byPack = round((float) ($packs?->incentive ?? 0), 2);
+        $target = round($target, 2);
 
         return (object) ($extra + [
             'invoices' => (int) ($percent?->invoices ?? 0), 'units' => (float) ($percent?->units ?? 0), 'sales' => round((float) ($percent?->sales ?? 0), 2),
-            'percent_incentive' => $byPercent, 'pack_incentive' => $byPack, 'packs' => (float) ($packs?->units ?? 0),
-            'incentive' => round($byPercent + $byPack, 2),
+            'percent_incentive' => $byPercent, 'pack_incentive' => $byPack, 'target_incentive' => $target, 'packs' => (float) ($packs?->units ?? 0),
+            'incentive' => round($byPercent + $byPack + $target, 2),
         ]);
     }
 
@@ -107,9 +172,12 @@ class IncentiveRepository
     /** Everything invoiced in the month, with or without a rep. */
     public function total(CarbonImmutable $period, array $filters = []): object
     {
+        $lines = IncentiveBasis::perPack($period) || $this->anyTargets() ? $this->packLines($period, $filters) : collect();
+
         return self::combine(
             $this->lines($period, $filters)->selectRaw(self::SUMS)->first(),
-            IncentiveBasis::perPack($period) ? self::sums($this->packLines($period, $filters)) : null,
+            IncentiveBasis::perPack($period) ? self::sums($lines) : null,
+            target: $this->targetsByRep($lines, $period->startOfMonth(), $period->endOfMonth())->sum(),
         );
     }
 
@@ -127,8 +195,9 @@ class IncentiveRepository
             ->orderByRaw('SUM(il.incentive) DESC')
             ->selectRaw('COALESCE(c.name, d.name) AS name, COALESCE(c.area, d.city) AS area, '.self::SUMS)
             ->get()->map(fn ($row) => (object) (['basis' => 'percent'] + (array) $row))->all();
+        $targets = $this->anyTargets() ? $this->targetRows($this->packLines($period, ['rep' => $repId]), $period) : [];
         if (! IncentiveBasis::perPack($period)) {
-            return $percent;
+            return [...$percent, ...$targets];
         }
 
         // Direct customers by name; distributor files by distributor.
@@ -141,7 +210,7 @@ class IncentiveRepository
             ] + (array) self::sums($lines)))
             ->sortByDesc('incentive')->values()->all();
 
-        return [...$percent, ...$packs];
+        return [...$percent, ...$packs, ...$targets];
     }
 
     /**
@@ -156,7 +225,7 @@ class IncentiveRepository
     public function between(CarbonImmutable $from, CarbonImmutable $to, array $filters = []): Collection
     {
         $packsFrom = IncentiveBasis::packsFrom();
-        $blank = ['invoices' => 0.0, 'units' => 0.0, 'bonus' => 0.0, 'value_tp' => 0.0, 'sales' => 0.0, 'percent_incentive' => 0.0, 'pack_incentive' => 0.0];
+        $blank = ['invoices' => 0.0, 'units' => 0.0, 'bonus' => 0.0, 'value_tp' => 0.0, 'sales' => 0.0, 'percent_incentive' => 0.0, 'pack_incentive' => 0.0, 'target_incentive' => 0.0];
         $rows = $this->invoiceLines->between($from, $to, $filters)
             ->groupByRaw(InvoiceLineRepository::REP)
             ->selectRaw(InvoiceLineRepository::REP." AS rep_id, COUNT(DISTINCT CASE WHEN i.kind = 'invoice' THEN i.id END) AS invoices,
@@ -179,7 +248,19 @@ class IncentiveRepository
                 });
         }
 
-        $rows = $rows->map(fn ($r) => $r + ['incentive' => round($r['percent_incentive'] + $r['pack_incentive'], 2)]);
+        // Target bonus per whole product and month; not split by account, so left out when one account is chosen.
+        if (empty($filters['account']) && $this->anyTargets()) {
+            $lines = $this->packs->lines($from->startOfMonth(), $to, $filters['scope'] ?? null, $filters['rep'] ?? null)
+                ->when($filters['rep'] ?? null, fn ($lines, $rep) => $lines->where('rep_id', $rep))
+                ->when($filters['product'] ?? null, fn ($lines, $product) => $lines->filter(fn ($l) => (int) $l['product_id'] === (int) $product));
+            $this->targetsByRep($lines, $from, $to)->each(function (float $earned, int $rep) use ($rows, $blank) {
+                $row = $rows->get($rep, $blank);
+                $row['target_incentive'] += $earned;
+                $rows->put($rep, $row);
+            });
+        }
+
+        $rows = $rows->map(fn ($r) => $r + ['incentive' => round($r['percent_incentive'] + $r['pack_incentive'] + $r['target_incentive'], 2)]);
 
         return $rows->map(fn ($r) => (object) $r);
     }
