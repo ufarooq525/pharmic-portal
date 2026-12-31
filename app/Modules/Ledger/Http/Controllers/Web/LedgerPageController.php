@@ -50,7 +50,11 @@ class LedgerPageController
             // Choosing a rep opens their ledger: the direct statement for that rep, with their sales.
             $reps = $directId ? $medicalReps->active()->pluck('name', 'id') : collect();
 
-            return view('ledger::accounts', compact('directId', 'period', 'accounts', 'summary', 'canRecord', 'reps', 'areas'));
+            // Rep and salesman columns, except on the Distributors tab.
+            $people = $request->query('type') === 'distributor' ? null
+                : $directory->people($accounts->getCollection()->pluck('client_id')->filter()->map(fn ($id) => (int) $id)->values()->all());
+
+            return view('ledger::accounts', compact('directId', 'period', 'accounts', 'summary', 'canRecord', 'reps', 'areas', 'people'));
         }
         [$range, $preset] = $this->choice($request, $current);
         $entry = $request->validated('entry');

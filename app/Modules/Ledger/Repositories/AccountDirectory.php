@@ -2,12 +2,56 @@
 
 namespace App\Modules\Ledger\Repositories;
 
+use App\Modules\Distribution\Repositories\ProductRepRepository;
+use App\Modules\Distribution\Repositories\ProductSalesmanRepository;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
 
 class AccountDirectory
 {
+    public function __construct(private readonly ProductSalesmanRepository $salesmen) {}
+
+    /**
+     * Who looks after each direct customer today: the customer's medical rep, then any other rep set for some of its
+     * products, and the salesmen assigned to its products. Keyed by customer id; names joined for the table.
+     *
+     * @return array<int, array{reps: list<string>, salesmen: list<string>}>
+     */
+    public function people(array $customerIds): array
+    {
+        if (! $customerIds) {
+            return [];
+        }
+        $today = CarbonImmutable::today();
+        $people = array_fill_keys($customerIds, ['reps' => [], 'salesmen' => []]);
+        DB::table('customer_medical_rep as c')->join('medical_reps as mr', 'mr.id', '=', 'c.medical_rep_id')
+            ->whereIn('c.customer_id', $customerIds)->orderBy('mr.name')->get(['c.customer_id', 'mr.name'])
+            ->each(function ($r) use (&$people) {
+                $people[$r->customer_id]['reps'][] = $r->name;
+            });
+        ProductRepRepository::links($today)->whereIn('p.customer_id', $customerIds)
+            ->join('medical_reps as mr', 'mr.id', '=', 'p.medical_rep_id')->select(['p.customer_id', 'mr.name'])->distinct()->orderBy('mr.name')->get()
+            ->each(function ($r) use (&$people) {
+                if (! in_array($r->name, $people[$r->customer_id]['reps'], true)) {
+                    $people[$r->customer_id]['reps'][] = $r->name.' (some products)';
+                }
+            });
+        $salesmen = [];
+        foreach ($this->salesmen->timelines($customerIds, $today) as $key => $timeline) {
+            if ($user = ProductSalesmanRepository::on($timeline, $today->toDateString())) {
+                $salesmen[(int) strtok($key, ':')][$user] = true;
+            }
+        }
+        $names = DB::table('users')->whereIn('id', collect($salesmen)->flatMap(fn ($ids) => array_keys($ids))->unique()->all())->pluck('name', 'id');
+        foreach ($salesmen as $customer => $ids) {
+            $people[$customer]['salesmen'] = collect(array_keys($ids))->map(fn ($id) => $names[$id] ?? null)->filter()->sort()->values()->all();
+        }
+
+        return $people;
+    }
+
     public function visibleDirectId(?array $allowed): ?int
     {
         return DB::table('distributors')->where('is_direct', true)->when($allowed !== null, fn ($q) => $q->whereIn('id', $allowed))->value('id');
