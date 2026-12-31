@@ -27,9 +27,9 @@
         <span class="{{ $c['reps'] ? '' : 'font-semibold text-warn' }}">Medical rep: {{ $c['reps'] ?: 'not assigned' }}</span>
     </div>
 
-    {{-- The same rep control as the Customers page; a customer joins the register when its first file is confirmed. --}}
-    @if ($reps && $c['customer_id'])
-        <form method="post" action="{{ route('customers.reps', $c['customer_id']) }}" class="flex flex-wrap items-center gap-1.5">
+    {{-- The same rep control as the Customers page; a new customer joins the register, with this rep, when the file is confirmed. --}}
+    @if ($reps)
+        <form method="post" action="{{ $c['customer_id'] ? route('customers.reps', $c['customer_id']) : route('imports.customer.rep', [$import, $c['index']]) }}" class="flex flex-wrap items-center gap-1.5">
             @csrf @method('put')
             <label for="drawer-rep" class="sr-only">Medical rep for {{ $c['name'] }}</label>
             <select id="drawer-rep" name="rep" class="field min-h-9 w-auto max-w-48 py-1 text-[13px] {{ ! $c['rep_ids'] ? 'border-warn' : '' }}">
@@ -39,9 +39,8 @@
                 @endforeach
             </select>
             <button class="btn btn-sm">Save</button>
+            @unless ($c['customer_id'])<span class="text-[13px] text-muted">New customer: it gets this rep when the file is confirmed.</span>@endunless
         </form>
-    @elseif (! $c['customer_id'] && ! $c['reps'])
-        <p class="m-0 text-[13px] text-muted">A medical rep can be assigned once this file is confirmed: the customer is added to the register then (here or on the Customers page).</p>
     @endif
 
     @if ($canEdit)
