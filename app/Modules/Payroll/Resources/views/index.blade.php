@@ -137,9 +137,9 @@
         </div>
         {{ $page->links() }}
         @if (\App\Modules\Payroll\Support\IncentiveBasis::perPack($period))
-            <p class="m-0 text-[13px] text-muted">Incentive this month = the invoice incentive % at Ex-FP <b>plus</b> the per-pack incentive on each rep’s packs on direct invoices and distributor customer files, less returns and credit notes. See the per-pack tab for the pack lines.</p>
+            <p class="m-0 text-[13px] text-muted">Incentive this month = the invoice incentive % at Ex-FP <b>plus</b> the per-pack incentive on each rep’s packs on direct invoices and distributor customer files, less returns and credit notes, plus any product target bonus reached. See the per-pack tab for the pack lines.</p>
         @else
-            <p class="m-0 text-[13px] text-muted">Incentives use this month’s invoice percentages at Ex-FP, less returns and credit notes. Distributor files and per-pack estimates stay in the preview.</p>
+            <p class="m-0 text-[13px] text-muted">Incentives use this month’s invoice percentages at Ex-FP, less returns and credit notes, plus any product target bonus reached (packs on direct invoices and distributor customer files). Per-pack estimates stay in the preview.</p>
         @endif
     </section>
     @if ($canEdit)

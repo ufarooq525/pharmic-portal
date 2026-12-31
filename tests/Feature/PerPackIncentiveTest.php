@@ -117,7 +117,7 @@ class PerPackIncentiveTest extends TestCase
             ->assertSeeInOrder(['Incentive % by invoice account', 'Per-pack incentive', 'Per-pack total']);
         $this->get('/payroll/pack-preview?period=2026-11')->assertOk()->assertSee('From November 2026')->assertSee('Payroll adds these per-pack amounts to the incentive %.');
         $this->get('/payroll?period=2026-11')->assertOk()->assertSee('plus</b> the per-pack incentive', false);
-        $this->get('/payroll?period=2026-10')->assertOk()->assertSee('Distributor files and per-pack estimates stay in the preview.');
+        $this->get('/payroll?period=2026-10')->assertOk()->assertSee('Per-pack estimates stay in the preview.');
         $this->get('/reports/performance?period=2026-11&range=month')->assertOk()->assertSee('Payroll adds these per-pack amounts to the incentive %.');
 
         // An invoice to a distributor keeps its rep and earns the % as before.

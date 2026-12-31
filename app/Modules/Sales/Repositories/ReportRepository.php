@@ -133,8 +133,9 @@ class ReportRepository
             'Invoiced at trade price' => [$table['totals']['value_tp'], fmt_num($table['totals']['units']).' units + '.fmt_num($table['totals']['bonus']).' bonus, incl. shipments to distributors'],
             'Invoiced incl. taxes' => [$table['totals']['gross'], fmt_num($rows[0]['docs']).' '.str('invoice')->plural($rows[0]['docs'])],
             'Payments and claims received' => [$paid, $paid === null ? 'not split by product or rep' : 'in these dates'],
-            'Medical rep incentive' => [round($this->incentives->between($range->from, $range->to, $filters)->sum('incentive'), 2),
-                IncentiveBasis::packsFrom()?->lte($range->to) ? 'incentive % on these invoices + per pack from '.IncentiveBasis::packsFrom()->format('M Y') : 'on these invoices'],
+            'Medical rep incentive' => [round(($incentive = $this->incentives->between($range->from, $range->to, $filters))->sum('incentive'), 2),
+                (IncentiveBasis::packsFrom()?->lte($range->to) ? 'incentive % on these invoices + per pack from '.IncentiveBasis::packsFrom()->format('M Y') : 'on these invoices')
+                    .($incentive->sum('target_incentive') > 0 ? ' + target bonus' : '')],
         ];
 
         return $table;
@@ -183,7 +184,7 @@ class ReportRepository
     private function incentive(ReportRange $range, array $filters): array
     {
         $byRep = $this->incentives->between($range->from, $range->to, $filters);
-        $keep = fn ($r) => array_intersect_key((array) $r, array_flip(['invoices', 'units', 'bonus', 'value_tp', 'sales', 'percent_incentive', 'pack_incentive', 'incentive']));
+        $keep = fn ($r) => array_intersect_key((array) $r, array_flip(['invoices', 'units', 'bonus', 'value_tp', 'sales', 'percent_incentive', 'pack_incentive', 'target_incentive', 'incentive']));
 
         $rows = MedicalRep::with('territory:id,name')->findMany($byRep->keys()->filter())->sortByDesc(fn ($m) => $byRep[$m->id]->incentive)
             ->map(fn ($m) => ['rep' => $m->name, 'territory' => $m->territory?->name] + $keep($byRep[$m->id]))->values();
@@ -193,15 +194,18 @@ class ReportRepository
             $rows->push(['rep' => 'No medical rep chosen', 'territory' => '–'] + $keep($none));
         }
         $perPack = IncentiveBasis::packsFrom() !== null && IncentiveBasis::packsFrom()->lte($range->to);
+        $target = $byRep->sum('target_incentive') > 0;
 
-        // From the per-pack start month the incentive is the % plus the per-pack amount: show both parts.
+        // When the incentive has more than one part (per pack, target bonus), show each part before the total.
+        $parts = ($perPack || $target ? ['percent_incentive' => ['Incentive %', 'money']] : [])
+            + ($perPack ? ['pack_incentive' => ['Per pack', 'money']] : [])
+            + ($target ? ['target_incentive' => ['Target bonus', 'money']] : []);
+
         return ReportTable::make([
             'rep' => ['Medical rep', 'text'], 'territory' => ['Territory', 'text'], 'invoices' => ['Invoices', 'num'],
             'units' => ['Units invoiced', 'num'], 'bonus' => ['Bonus', 'num'], 'value_tp' => ['Sales at trade price', 'money'],
             'sales' => ['Sales invoiced (Ex-FP)', 'money'],
-        ] + ($perPack ? ['percent_incentive' => ['Incentive %', 'money'], 'pack_incentive' => ['Per pack', 'money']] : []) + [
-            'incentive' => ['Incentive', 'money'],
-        ], $rows, [
+        ] + $parts + ['incentive' => ['Incentive', 'money']], $rows, [
             // A shared invoice contributes to several rows but is still one document.
             'invoices' => fn () => $this->invoiceLines->between($range->from, $range->to, $filters)
                 ->where('i.kind', InvoiceKind::Invoice->value)->distinct()->count('i.id'),

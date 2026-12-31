@@ -12,12 +12,15 @@ use App\Modules\Distribution\Models\MedicalRep;
 use App\Modules\Imports\Actions\ConfirmImport;
 use App\Modules\Imports\Enums\ImportStatus;
 use App\Modules\Imports\Models\Import;
+use App\Modules\Payroll\Repositories\IncentiveRepository;
+use App\Modules\Payroll\Repositories\PayrollRepository;
 use App\Modules\Sales\Support\MonthLock;
+use Carbon\CarbonImmutable;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
-/** Monthly product targets for medical reps: set on the product's rates, shown on Rep performance. */
+/** Monthly product targets for medical reps: set on the product's rates, shown on Rep performance and paid in payroll. */
 class RepTargetsTest extends TestCase
 {
     use RefreshDatabase;
@@ -124,6 +127,36 @@ class RepTargetsTest extends TestCase
         // One box short of the target earns nothing.
         $this->setTarget($this->gyn, 8, 500, '2026-11-02');
         $this->assertEquals(0, $this->targets()['earned']);
+    }
+
+    public function test_payroll_and_the_payslip_pay_a_reached_target_on_top_of_the_incentive(): void
+    {
+        $this->setTarget($this->gyn, 5, 500);
+        $this->setTarget($this->pro, 10, 800);
+        $this->post('/invoices', ['account' => 'c:'.$this->direct->id, 'issued_on' => '2026-11-10', 'kind' => 'invoice', 'medical_rep' => $this->rep->id, 'action' => 'issue',
+            'lines' => [['product_id' => $this->gyn->id, 'units' => 4, 'bonus' => 3]]])->assertSessionHasNoErrors();
+        $this->confirmFile(3);
+        $month = CarbonImmutable::parse('2026-11-01');
+
+        // Payroll: incentive = invoice % + target bonus (no per-pack start month set).
+        $row = app(PayrollRepository::class)->month($month, $this->rep->id)[0];
+        $this->assertEquals(500, $row['target_incentive']);
+        $this->assertEquals(0, $row['pack_incentive']);
+        $this->assertEqualsWithDelta($row['percent_incentive'] + 500, $row['incentive'], 0.001);
+
+        // Payslip: one line for the product reached, none for the one missed.
+        $slip = collect(app(PayrollRepository::class)->breakdown($month, $this->rep->id))->where('basis', 'target')->values();
+        $this->assertEquals([[$this->gyn->name, 7.0, 500.0]], $slip->map(fn ($b) => [$b->name, (float) $b->units, $b->incentive])->all());
+        $this->get('/payroll/'.$this->rep->id.'/payslip?period=2026-11')->assertOk()
+            ->assertSeeInOrder(['Incentive % by invoice account', 'Product targets reached', '7 packs sold · Target 5 packs']);
+
+        // Home and reports add the same bonus, so their totals equal payroll.
+        $this->assertEqualsWithDelta($row['incentive'], app(IncentiveRepository::class)->between($month, $month->endOfMonth(), ['rep' => $this->rep->id])->sum('incentive'), 0.001);
+        $this->assertEqualsWithDelta(500, app(IncentiveRepository::class)->total($month)->target_incentive, 0.001);
+
+        // One pack short: nothing.
+        $this->setTarget($this->gyn, 8, 500, '2026-11-02');
+        $this->assertEquals(0, app(PayrollRepository::class)->month($month, $this->rep->id)[0]['target_incentive']);
     }
 
     public function test_targets_need_the_pay_figures_and_a_single_rep(): void
