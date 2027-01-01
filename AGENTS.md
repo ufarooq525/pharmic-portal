@@ -169,7 +169,7 @@ vendor/bin/pint                  # code style
 ## Live state (as of 29 Dec 2026)
 
 - **Data:** real use since the September 2026 go-live.
-- **Deployed:** `main` up to #104 (production build `c99e4f9`, 1 January 2027). All migrations have run on production.
+- **Deployed:** `main` up to #107 (production build `51e9047`, 1 January 2027). All migrations have run on production.
 - **Merged PRs:**
   - #3–#11: UI/UX audit fixes, Company settings, go-live changes, Reports redesign.
   - #12–#48: Lotvia UI and phases 1–6 (direct customers, per-pack preview, payroll and PF, payment
@@ -233,6 +233,11 @@ vendor/bin/pint                  # code style
   - #104: file review: the Medical rep column is a dropdown (`customers.assign`, file not confirmed). A
     register customer gets the rep at once (`AssignCustomerRep`). A new customer keeps it as `rep_id` in the
     import's `customers` JSON, and `ConfirmImport` assigns it when creating the customer, before crediting lines.
+  - #106: background saves (`data-ajax`, drawer) show the server's JSON `message` for a refused save (e.g. 423
+    from `MonthClosedException`) instead of "Something went wrong". Inventory → Edit stock: Opening is read-only
+    when last month is closed (outside the product's starting month), with a note to count in Closing or reopen.
+  - #107: Inventory → Edit stock has a folded "How to correct stock" note (In/Out/Closing, why Opening is grey;
+    for `months.close` users, reopen last month via its Closing checklist link, fix Opening, close again).
 - **Still open:**
   - Rep target eligibility for incentive (a rep earns incentive only on reaching the Rs target at Ex-FP):
     raised in December 2026, questions not answered yet. Not started.
