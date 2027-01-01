@@ -55,6 +55,48 @@ class RepCustomerLedgerTest extends TestCase
         return $this->get('/ledger/direct/reps/'.$this->rep->id.'/customers/'.$customer->id.'?period=2026-11'.$query)->assertOk();
     }
 
+    public function test_rep_tabs_keep_the_filters_and_outstanding_only_keeps_the_same_due(): void
+    {
+        $open = SaveDirectCustomer::run(['name' => 'North Clinic'], $this->rep->id);
+        $paid = SaveDirectCustomer::run(['name' => 'North Pharmacy'], $this->rep->id);
+        $this->issue($open, $this->rep, '2026-11-05', 3);
+        $bill = $this->issue($paid, $this->rep, '2026-11-06', 2);
+        $this->post('/ledger/payments', ['account' => 'c:'.$paid->id, 'amount' => $bill->total,
+            'method' => 'cash', 'paid_on' => '2026-11-12'])->assertSessionHasNoErrors();
+
+        $dates = ['period' => '2026-11', 'from' => '2026-11-01', 'to' => '2026-11-24'];
+        $scope = $dates + ['search' => 'North', 'rep' => $this->rep->id];
+        $all = $this->get(route('ledger.direct', $scope))->assertOk()->assertSee('North Pharmacy')
+            ->assertSee('Settled')->assertDontSee('Account activity')->assertSee('Show outstanding only');
+        $this->get(route('ledger.direct', $scope + ['outstanding' => 1]))->assertOk()
+            ->assertSee('North Clinic')->assertDontSee('North Pharmacy')->assertSee('Show all invoiced customers')
+            ->assertSee(route('ledger.direct', $scope + ['view' => 'activity', 'outstanding' => 1]))
+            ->assertSee(route('ledger.rep-customer', [$this->rep->id, $open->id] + $dates + ['search' => 'North', 'outstanding' => 1]))
+            ->assertViewHas('share', $all->viewData('share'));
+        $this->ledger($open, '&from=2026-11-01&to=2026-11-24&search=North&outstanding=1')
+            ->assertSee(route('ledger.direct', $dates + ['rep' => $this->rep->id, 'view' => 'customers', 'search' => 'North', 'outstanding' => 1]));
+        $this->get(route('ledger.direct', $scope + ['view' => 'activity']))->assertOk()
+            ->assertSee('Account activity')->assertSee('Rep ledger')->assertDontSee('Due by customer');
+        $this->get(route('ledger.direct', $scope + ['collector' => 0]))->assertOk()
+            ->assertSee('Only receipts for the selected collector')->assertDontSee('Due by customer');
+        $this->get(route('ledger.direct', $dates + ['rep' => 0, 'view' => 'sales']))->assertOk()
+            ->assertSee('Unassigned')->assertSee('Due by customer')->assertDontSee('Distributor sales');
+    }
+
+    public function test_unmatched_money_is_dated_and_the_link_returns_to_the_same_customer_activity(): void
+    {
+        $customer = SaveDirectCustomer::run(['name' => 'South Clinic'], $this->rep->id);
+        $this->issue($customer, $this->rep, '2026-11-05', 3);
+        $this->post('/ledger/payments', ['account' => 'c:'.$customer->id, 'amount' => 108.25,
+            'method' => 'cash', 'paid_on' => '2026-11-12', 'allocation' => 'account'])->assertSessionHasNoErrors();
+        $dates = ['period' => '2026-11', 'from' => '2026-11-01', 'to' => '2026-11-19'];
+        $this->ledger($customer, '&from=2026-11-01&to=2026-11-19&activity=1&single=1&collector=0&page=2')
+            ->assertSee('Rs 108.25 unmatched on 19 Nov 2026')->assertSee('Full customer balance')
+            ->assertSee(route('ledger.index', $dates + ['account' => 'c:'.$customer->id]))
+            ->assertSee(route('ledger.direct', $dates + ['rep' => $this->rep->id, 'view' => 'activity', 'collector' => 0, 'page' => 2, 'customer' => $customer->id]));
+        $this->ledger($customer, '&from=2026-11-01&to=2026-11-10')->assertDontSee('unmatched on');
+    }
+
     public function test_due_by_customer_adds_up_to_the_reps_due_and_each_ledger_explains_the_balance(): void
     {
         $store = SaveDirectCustomer::run(['name' => 'Cedar Store', 'area' => 'Mardan'], $this->rep->id);

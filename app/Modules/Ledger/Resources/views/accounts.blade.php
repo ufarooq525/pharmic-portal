@@ -32,7 +32,7 @@
         <form method="get" action="{{ route('ledger.direct') }}" class="flex flex-wrap items-end gap-2 no-print" aria-label="Medical rep ledger">
             <input type="hidden" name="period" value="{{ $period->format('Y-m') }}">
             <label class="label min-w-0" for="rep-ledger">Medical rep ledger
-                <select id="rep-ledger" name="rep" class="field mt-1" data-native required>
+                <select id="rep-ledger" name="rep" class="field mt-1" data-search required>
                     <option value="">Choose a medical rep</option>
                     @foreach ($reps as $id => $name)<option value="{{ $id }}">{{ $name }}</option>@endforeach
                 </select>
