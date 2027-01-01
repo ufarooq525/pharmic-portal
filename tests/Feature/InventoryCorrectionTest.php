@@ -3,10 +3,13 @@
 namespace Tests\Feature;
 
 use App\Models\User;
+use App\Modules\Access\Models\ActivityLog;
+use App\Modules\Access\Models\Role;
 use App\Modules\Catalog\Models\Product;
 use App\Modules\Sales\Actions\CloseMonth;
 use App\Modules\Sales\Enums\StockMovementType;
 use App\Modules\Sales\Models\StockMovement;
+use App\Modules\Sales\Support\MonthLock;
 use Carbon\CarbonImmutable;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -120,21 +123,62 @@ class InventoryCorrectionTest extends TestCase
     {
         $this->travelTo('2026-12-20 10:00:00');
         $gyn = Product::where('code', 'GYN')->firstOrFail();
-        $this->actingAs($this->owner());
         CloseMonth::run(CarbonImmutable::parse('2026-11-01'), $this->owner());
+        // Staff who edit stock (not the Owner): the closed month stays locked for them.
+        $role = Role::create(['name' => 'Stock keeper']);
+        foreach (['stock.view', 'stock.receive', 'months.close'] as $permission) {
+            $role->permissionRows()->create(['permission' => $permission]);
+        }
+        $this->actingAs(User::factory()->withRole($role)->create());
 
         $this->get('/inventory?edit=1&period=2026-12')->assertOk()
             ->assertSee('November 2026 is closed, so Opening can’t change here', false)
-            ->assertSee('readonly title="November 2026 is closed', false)
+            ->assertSee('readonly title="November 2026 is closed', false)->assertDontSee('name="closed_reason"', false)
             ->assertSee('How to correct stock')->assertSee('Closing checklist for November 2026')->assertSee('period=2026-11', false);
 
         $was = $this->get('/inventory?period=2026-12')->viewData('rows')->firstWhere('id', $gyn->id);
         $this->putJson("/inventory/products/{$gyn->id}?period=2026-12", ['opening' => $was['opening'] + 5, 'opening_was' => $was['opening']])
             ->assertStatus(423)->assertJsonPath('message', fn ($m) => str_contains($m, 'November 2026') && str_contains($m, 'Closing'));
 
+        // A reason does not unlock it for staff.
+        $this->putJson("/inventory/products/{$gyn->id}?period=2026-12", ['opening' => $was['opening'] + 5, 'opening_was' => $was['opening'], 'closed_reason' => 'Miscounted'])->assertStatus(423);
+
         // A count in Closing still works.
         $this->put("/inventory/products/{$gyn->id}?period=2026-12", ['closing' => $was['closing'] + 5, 'closing_was' => $was['closing']])->assertSessionHasNoErrors();
         $this->assertEquals($was['closing'] + 5, $this->get('/inventory?period=2026-12')->viewData('rows')->firstWhere('id', $gyn->id)['closing']);
+    }
+
+    public function test_the_owner_changes_a_closed_month_with_a_reason_and_it_is_logged(): void
+    {
+        $this->travelTo('2026-12-20 10:00:00');
+        $gyn = Product::where('code', 'GYN')->firstOrFail();
+        $this->actingAs($this->owner());
+        CloseMonth::run(CarbonImmutable::parse('2026-11-01'), $this->owner());
+        $row = fn (string $month) => $this->get("/inventory?period={$month}")->viewData('rows')->firstWhere('id', $gyn->id);
+
+        $this->get('/inventory?edit=1&period=2026-12')->assertOk()->assertSee('name="closed_reason"', false)
+            ->assertSee('As the Owner you can still change it here')->assertDontSee('readonly title="November 2026 is closed', false);
+
+        // Without a reason: refused, and the message asks for one.
+        $was = $row('2026-12');
+        $this->putJson("/inventory/products/{$gyn->id}?period=2026-12", ['opening' => $was['opening'] + 5, 'opening_was' => $was['opening']])
+            ->assertStatus(423)->assertJsonPath('message', fn ($m) => str_contains($m, 'give a reason'));
+
+        // With a reason: November stays closed, its closing and December's opening move, and it is logged in detail.
+        $this->put("/inventory/products/{$gyn->id}?period=2026-12", ['opening' => $was['opening'] + 5, 'opening_was' => $was['opening'], 'closed_reason' => 'Miscounted in November'])
+            ->assertSessionHasNoErrors();
+        $this->assertTrue(MonthLock::isClosed('2026-11-01'));
+        $this->assertEquals($was['opening'] + 5, $row('2026-12')['opening']);
+        $this->assertDatabaseHas('stock_movements', ['product_id' => $gyn->id, 'note' => 'Opening correction · after closing: Miscounted in November', 'units' => 5]);
+        $log = ActivityLog::where('action', 'Changed closed month stock')->sole();
+        $this->assertStringContainsString('opening '.fmt_num($was['opening']).' → '.fmt_num($was['opening'] + 5), $log->detail);
+        $this->assertStringContainsString('November 2026 closed; reason: Miscounted in November', $log->detail);
+
+        // In the closed month itself: In goes to the In column, with its reason on the stock card.
+        $nov = $row('2026-11');
+        $this->put("/inventory/products/{$gyn->id}?period=2026-11", ['in' => $nov['stock_in'] + 3, 'in_was' => $nov['stock_in'], 'closed_reason' => 'Late delivery note'])->assertSessionHasNoErrors();
+        $this->assertEquals($nov['stock_in'] + 3, $row('2026-11')['stock_in']);
+        $this->get("/inventory/{$gyn->id}/card?period=2026-11")->assertSee('In correction · after closing: Late delivery note');
     }
 
     public function test_each_product_shows_its_closing_stock_at_ex_fp_and_the_total_adds_up(): void
