@@ -11,6 +11,8 @@ const P = 'period=2026-11';
 const pages = [
     ['dashboard', `/dashboard?${P}`],
     ['sales-overview', `/sales?${P}`],
+    ['sales-direct', `/sales?view=direct&${P}`],
+    ['sales-analysis', `/sales/analysis?${P}`],
     ['invoices', `/invoices?${P}`],
     ['invoice-print', `/invoices/1/print`],
     ['inventory', `/inventory?${P}`],

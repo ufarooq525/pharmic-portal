@@ -14,12 +14,10 @@
         default => $value,
     };
     $numeric = fn ($kind) => in_array($kind, ['num', 'money', 'pct', 'diff'], true);
-    // A row can say why its figures are missing (e.g. "No file"): shown in grey in those cells.
-    $missing = fn ($row, $key, $kind) => ($row['_missing'] ?? null) && $numeric($kind) && ($row[$key] ?? null) === null ? $row['_missing'] : null;
 @endphp
         @if ($rows->isNotEmpty())
             <div class="table-wrap">
-                <table @class(['data', 'sm:[&_th]:px-1.5 sm:[&_td]:px-1.5' => $pairedDates]) data-cards="1 2 last">
+                <table @class(['data', 'sm:[&_th]:px-1.5 sm:[&_td]:px-1.5' => $pairedDates]) data-cards="{{ $cardColumns ?? '1 2 last' }}">
                     <thead>
                     <tr>
                         @foreach ($columns as [$label, $kind])
@@ -36,8 +34,10 @@
                                         {{ $row['date'] }}
                                         <span class="block text-[12px] font-normal text-muted">Created<br class="hidden sm:block"> {{ $row['created'] }}</span>
                                     </td>
-                                @elseif ($note = $missing($row, $key, $kind))
-                                    <td class="r text-[13px] text-muted">{{ $note }}</td>
+                                @elseif ($loop->first && isset($row['_missing']))
+                                    <td class="font-semibold">{{ $row[$key] }}<small class="block text-muted">{{ $row['_missing'] }}</small></td>
+                                @elseif (isset($row['_missing']) && $numeric($kind) && ! isset($row[$key]))
+                                    <td class="r text-muted">—</td>
                                 @else
                                     <td @class(['r' => $numeric($kind), 'font-semibold' => $loop->first, 'text-bad' => $kind === 'diff' && ($row[$key] ?? 0) < 0])>{{ $format($row[$key] ?? null, $kind) }}</td>
                                 @endif

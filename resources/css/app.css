@@ -1,5 +1,6 @@
 @import '@fontsource-variable/manrope';
 @import './ledger.css';
+@import './sales-overview.css';
 @import '@fontsource/roboto-mono/400.css';
 @import '@fontsource/roboto-mono/500.css';
 @import 'tailwindcss';
