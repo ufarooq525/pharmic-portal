@@ -679,7 +679,9 @@ document.addEventListener('click', async (event) => {
     // A row's own view or edit button opens under the row, inside the table (not from inside a panel).
     const row = link.closest('table tbody tr');
     if (row && !link.hasAttribute('data-force-drawer') && !matchMedia('(max-width: 639px)').matches && !link.closest('.row-panel, #drawer')) { toggleRowPanel(link, row); return; }
-    drawerReturnFocus = link;
+    // A popover closes when an action is picked. Its trigger stays reachable by keyboard.
+    const menu = link.closest('.row-menu[popover]');
+    drawerReturnFocus = menu ? document.querySelector(`[popovertarget="${CSS.escape(menu.id)}"]`) : link;
     const selector = link.dataset.drawer;
     const href = link.getAttribute('href') || '';
 
@@ -1416,7 +1418,7 @@ document.addEventListener('change', (event) => {
         const isCustom = event.target.value === 'custom';
         custom.hidden = !isCustom;
         custom.querySelectorAll('input').forEach((input) => { input.disabled = !isCustom; });
-        if (isCustom) { custom.querySelector('input')?.focus(); return; }
+        if (isCustom) { custom.querySelector('input:not([type=hidden])')?.focus(); return; }
     } else if (!custom?.contains(event.target)) {
         return;
     }
@@ -1456,9 +1458,10 @@ document.addEventListener('input', (event) => {
     const out = box?.querySelector('[data-after]');
     if (!out) return;
     const amount = parseFloat(input.value);
-    if (!amount) { out.textContent = ''; return; }
+    if (!amount || !input.validity.valid) { out.textContent = ''; return; }
     const after = parseFloat(box.dataset.balance) - amount;
-    out.textContent = `After this: Rs ${Math.abs(after).toLocaleString('en-US', { maximumFractionDigits: 2 })} ${after < 0 ? 'Cr (paid in advance)' : 'Dr'}`;
+    const balance = Math.abs(after).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    out.textContent = after === 0 ? 'After saving · Settled' : `After saving · Rs ${balance} ${after < 0 ? 'paid in advance' : 'outstanding'}`;
 });
 
 
