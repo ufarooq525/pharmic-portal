@@ -73,6 +73,28 @@ class AccountsLedgerTest extends TestCase
         $this->get('/ledger?area=Swat&account='.$key)->assertOk()->assertSee('area=Swat', false);
     }
 
+    public function test_directory_distinguishes_search_results_from_today_and_the_month_end_export(): void
+    {
+        foreach (['Noor Clinic', 'City Clinic'] as $name) {
+            $this->post('/customers/direct', ['name' => $name, 'area' => 'Swat'])->assertSessionHasNoErrors();
+            Customer::whereName($name)->update(['opening_balance' => 400]);
+        }
+        $page = $this->get('/ledger?period=2026-11&type=customer&area=Swat&search=Noor&balance=outstanding')
+            ->assertOk()->assertSee('Balances today · 16 Dec 2026')->assertSee('Balances on 30 Nov 2026')
+            ->assertSee('Direct customers · Search and other filters do not apply.')
+            ->assertSee('href="'.e(route('ledger.balances.export', ['period' => '2026-11', 'type' => 'customer'])).'"', false)
+            ->assertSee('Totals above cover direct customers in Swat.')
+            ->assertSee('Open ledger for Noor Clinic')->assertDontSee('Open ledger for City Clinic')
+            ->assertSee('aria-expanded="true" aria-controls="book-options"', false)
+            ->assertSee('data-cards="1 2 3 last"', false);
+        $this->assertEquals(800, $page->viewData('summary')->due);
+        $this->assertSame(1, $page->viewData('accounts')->total());
+
+        $this->get('/ledger?type=distributor&area=NoMatches')->assertOk()
+            ->assertSee('Clear filters')->assertSee('Show all accounts')
+            ->assertSee('data-cards="1 2 3 last"', false)->assertDontSee('Direct sales statement');
+    }
+
     public function test_scoped_profile_changes_never_create_another_account_or_modify_its_balance(): void
     {
         $this->post('/customers/direct', ['name' => 'Direct Clinic', 'area' => 'Swat'])->assertSessionHasNoErrors();
@@ -90,7 +112,8 @@ class AccountsLedgerTest extends TestCase
         $this->put('/ledger/accounts/d:'.$d->id, ['categories' => 'Retailer', 'active' => 1])->assertSessionHasNoErrors();
         $this->assertSame(['Retailer'], $d->fresh()->ledger_categories);
         $this->actingAs(User::factory()->role('salesman')->create(['distributor_ids' => [$d->id]]));
-        $this->get('/ledger')->assertOk()->assertDontSee('Direct Clinic')->assertViewHas('summary', fn ($s) => $s->accounts === 1 && (int) $s->advance === 0);
+        $this->get('/ledger')->assertOk()->assertDontSee('Direct Clinic')->assertDontSee('Supplier ledger')
+            ->assertViewHas('summary', fn ($s) => $s->accounts === 1 && (int) $s->advance === 0);
         $this->get('/ledger?account='.$key)->assertNotFound();
         $this->get('/ledger/statement/export?account='.$key)->assertNotFound();
         $this->put('/ledger/accounts/'.$key, ['active' => 1])->assertNotFound();
