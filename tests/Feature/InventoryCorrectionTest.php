@@ -116,6 +116,26 @@ class InventoryCorrectionTest extends TestCase
         $send($was, ['opening' => $was['opening'] + 1])->assertSessionHasErrors('month');
     }
 
+    public function test_with_last_month_closed_the_opening_is_locked_and_a_save_explains_why(): void
+    {
+        $this->travelTo('2026-12-20 10:00:00');
+        $gyn = Product::where('code', 'GYN')->firstOrFail();
+        $this->actingAs($this->owner());
+        CloseMonth::run(CarbonImmutable::parse('2026-11-01'), $this->owner());
+
+        $this->get('/inventory?edit=1&period=2026-12')->assertOk()
+            ->assertSee('November 2026 is closed, so Opening can’t change here', false)
+            ->assertSee('readonly title="November 2026 is closed', false);
+
+        $was = $this->get('/inventory?period=2026-12')->viewData('rows')->firstWhere('id', $gyn->id);
+        $this->putJson("/inventory/products/{$gyn->id}?period=2026-12", ['opening' => $was['opening'] + 5, 'opening_was' => $was['opening']])
+            ->assertStatus(423)->assertJsonPath('message', fn ($m) => str_contains($m, 'November 2026') && str_contains($m, 'Closing'));
+
+        // A count in Closing still works.
+        $this->put("/inventory/products/{$gyn->id}?period=2026-12", ['closing' => $was['closing'] + 5, 'closing_was' => $was['closing']])->assertSessionHasNoErrors();
+        $this->assertEquals($was['closing'] + 5, $this->get('/inventory?period=2026-12')->viewData('rows')->firstWhere('id', $gyn->id)['closing']);
+    }
+
     public function test_each_product_shows_its_closing_stock_at_ex_fp_and_the_total_adds_up(): void
     {
         $this->actingAs($this->owner());
