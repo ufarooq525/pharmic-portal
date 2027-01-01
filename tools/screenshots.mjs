@@ -15,6 +15,7 @@ const pages = [
     ['inventory', `/inventory?${P}`],
     ['products', `/inventory/products?${P}`],
     ['ledger', `/ledger?account=d:2&${P}`],
+    ['ledger-payments', `/ledger?account=d:2&${P}&entry=payment&from=2026-11-01&to=2026-11-30`],
     ['reports-sales', `/reports/sales?${P}`],
     ['reports-summary', `/reports/summary?${P}&range=year`],
     ['reports-customers', `/reports/accounts?${P}&range=year`],

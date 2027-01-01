@@ -89,7 +89,7 @@ class AllocationRepository
         return $receipts->mapWithKeys(function ($receipt) use ($applied) {
             $matches = $applied->get($receipt->id, collect());
 
-            return [$receipt->id => ['date' => $receipt->paid_on->toDateString(), 'matches' => $matches,
+            return [$receipt->id => ['date' => $receipt->paid_on->toDateString(), 'reference' => $receipt->reference, 'matches' => $matches,
                 'free' => PaymentSplit::paisa($receipt->amount) - (int) $matches->sum('paid')]];
         });
     }

@@ -7,6 +7,7 @@
 @import './profit.css';
 @import './performance.css';
 @import './business.css';
+@import './statement.css';
 
 @source '../views';
 @source '../../app/Modules';

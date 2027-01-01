@@ -47,9 +47,9 @@
         </div>
         <div class="flex flex-col gap-1.5 sm:col-span-full">
             <label for="p-note" class="label">Narration</label>
-            <input id="p-note" name="note" maxlength="255" value="{{ old('note') }}" class="field" placeholder="e.g. Payment against Nov-26 sale · Discount claim for Oct-26">
+            <input id="p-note" name="note" maxlength="255" value="{{ old('note') }}" class="field" placeholder="e.g. November invoice settlement">
         </div>
         @include('ledger::_allocation', ['existing'=>false])
-        <div class="sm:col-span-full"><button class="btn btn-primary">Record</button></div>
+        <div class="sm:col-span-full"><button class="btn btn-primary" data-record-receipt>Record payment</button></div>
     </form>
 </section>
