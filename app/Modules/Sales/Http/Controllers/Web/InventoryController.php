@@ -25,6 +25,13 @@ class InventoryController
     public function index(Request $request, InventoryRepository $inventory, ProductRepository $products, DistributorRepository $distributors, DistributorStockRepository $distributorStock, StockBatches $batches): View
     {
         $period = Period::fromRequest($request);
+        if ($request->boolean('batches')) {
+            return view('sales::batches', [
+                'period' => $period,
+                'products' => $products->all(['id', 'name', 'code'], orderBy: 'name'),
+                'batches' => $batches->inStock(),
+            ]);
+        }
         $canReceive = $request->user()->can('stock.receive');
         $canEditRates = $request->user()->can('products.rates');
 

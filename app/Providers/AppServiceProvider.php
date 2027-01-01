@@ -48,27 +48,15 @@ class AppServiceProvider extends ServiceProvider
             $request = request();
             $period = Period::fromRequest($request);
             $working = $request->routeIs('payroll.*') ? Period::remembered($request) : $period;
-            $query = ['period' => $working->format('Y-m')];
             $user = $request->user();
+            $pending = null;
+            if ($user?->can('imports.view')) {
+                $confirmed = Import::whereDate('period', $working)->where('status', ImportStatus::Confirmed)->distinct()->count('distributor_id');
+                $pending = max(0, Distributor::sendsFiles()->count() - $confirmed) ?: null;
+            }
 
-            $confirmed = Import::whereDate('period', $working)->where('status', ImportStatus::Confirmed)->distinct()->count('distributor_id');
-            $badges = [
-                'pending' => max(0, Distributor::sendsFiles()->count() - $confirmed) ?: null,
-            ];
-
-            // Only the pages this person may open: [route, label, active patterns, badge].
-            $groups = array_map(
-                fn ($items) => array_map(fn ($i) => [$i[0], $i[1], $i[2], $i[3] ? $badges[$i[3]] : null], $items),
-                $user ? Navigation::for($user) : [],
-            );
-
-            $view->with('working', $working)->with('period', $period)->with('navGroups', array_map(fn ($items) => array_map(fn ($i) => [
-                'route' => $i[0],
-                'url' => route($i[0], $i[0] === 'payroll.index' ? [] : $query),
-                'label' => $i[1],
-                'active' => $request->routeIs(...$i[2]),
-                'badge' => $i[3],
-            ], $items), $groups));
+            $view->with('working', $working)->with('period', $period)
+                ->with('navGroups', $user ? Navigation::sidebar($user, $request, $working->format('Y-m'), $pending) : []);
         });
     }
 }

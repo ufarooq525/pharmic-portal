@@ -6,6 +6,7 @@
 
 import './searchable-select.js';
 import './find.js';
+import { setSidebar, setupPages } from './sidebar.js';
 import { setupBusiness } from './business.js';
 import './product-reps.js';
 import './price-fields.js';
@@ -365,37 +366,6 @@ function setupUpload(form) {
 
 document.querySelectorAll('form[data-upload]').forEach(setupUpload);
 
-/* Sidebar on phones and tablets */
-const sidebar = document.getElementById('sidebar');
-function setSidebar(open) {
-    if (!sidebar) return;
-    sidebar.toggleAttribute('data-open', open);
-    document.querySelectorAll('[data-sidebar-open]').forEach(b => b.setAttribute('aria-expanded', String(open)));
-}
-document.addEventListener('click', (event) => {
-    if (event.target.closest('[data-sidebar-open]')) setSidebar(true);
-    else if (event.target.closest('[data-sidebar-close]')) setSidebar(false);
-});
-
-/* Collapse the sidebar to icons on wide screens; remembered on this device. */
-function syncCollapseButton() {
-    const collapsed = document.documentElement.classList.contains('sb-collapsed');
-    const button = document.querySelector('[data-sidebar-collapse]');
-    if (!button) return;
-    button.setAttribute('aria-pressed', String(collapsed));
-    button.title = collapsed ? 'Expand menu' : 'Collapse menu';
-    button.setAttribute('aria-label', button.title);
-}
-document.addEventListener('click', (event) => {
-    const toggle = event.target.closest('[data-sidebar-collapse]');
-    if (!toggle) return;
-    event.preventDefault();
-    const collapsed = document.documentElement.classList.toggle('sb-collapsed');
-    try { localStorage.setItem('pharmic-sidebar', collapsed ? 'collapsed' : 'open'); } catch (e) {}
-    syncCollapseButton();
-});
-syncCollapseButton();
-
 /*
  * Toasts: stack at the bottom, slide in, and leave on their own (errors stay longer).
  * Hovering or focusing one pauses its timer; the × closes it. The stack is a polite live region,
@@ -561,6 +531,7 @@ async function closeDrawer({ force = false } = {}) {
 
     // The link that opened the drawer may have been replaced by a refresh; fall back to the page heading.
     let target = drawerReturnFocus?.isConnected ? drawerReturnFocus : document.querySelector('#main h1');
+    if (target?.closest('#sidebar[inert]')) target = document.querySelector('[data-sidebar-open]');
     if (target && !drawerReturnFocus?.isConnected) target.setAttribute('tabindex', '-1');
     target?.focus({ preventScroll: true });
 }
@@ -628,7 +599,12 @@ function swapPage(doc, url, afterApply, animate = true) {
     const apply = () => {
         document.getElementById('main').replaceWith(main);
         const nav = doc.querySelector('#sidebar nav');
-        if (nav) document.querySelector('#sidebar nav')?.replaceWith(nav);
+        const previous = document.querySelector('#sidebar nav');
+        if (nav && previous) {
+            const scrollTop = previous.querySelector('[data-menu-scroll]')?.scrollTop;
+            previous.replaceWith(nav);
+            setupPages(nav, scrollTop);
+        }
         // Keep working month and shortcuts in sync after background navigation.
         doc.querySelectorAll('[data-swap]').forEach((el) => document.querySelector(`[data-swap="${el.dataset.swap}"]`)?.replaceWith(el));
         document.title = doc.title;
