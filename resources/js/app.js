@@ -817,7 +817,15 @@ async function backgroundSubmit(form, inDrawer = false) {
             form.querySelector('[aria-invalid]')?.focus();
             return;
         }
-        if (!response.ok) return fail(response.status === 419 ? 'Your session expired. Reload the page and try again.' : 'Something went wrong (' + response.status + '). Nothing was saved.');
+        if (!response.ok) {
+            if (response.status === 419) return fail('Your session expired. Reload the page and try again.');
+            // A refusal the server explains (a closed month is 423 Locked): show its reason.
+            let reason = null;
+            if (response.headers.get('content-type')?.includes('json')) {
+                try { reason = JSON.parse(doc.body.textContent || '{}').message; } catch { reason = null; }
+            }
+            return fail(reason && response.status < 500 ? reason + ' Nothing was saved.' : 'Something went wrong (' + response.status + '). Nothing was saved.');
+        }
 
         // A business-rule error comes back as the page with an error box and no success message.
         const problem = doc.querySelector('#main [role=alert]');

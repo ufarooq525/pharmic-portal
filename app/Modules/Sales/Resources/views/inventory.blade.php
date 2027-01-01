@@ -37,6 +37,7 @@
                     Opening changes the starting stock{{ ($first = $starting->min('moved_on')) ? ' in '.$first->format('F Y') : '' }}, later it corrects {{ $period->subMonth()->format('F') }}’s closing.
                     In and Out are dated {{ $period->endOfMonth()->min(today())->format('j M Y') }}. Closing is a physical count and is applied last, so the closing ends at the number you enter.
                     For deliveries, use Receive stock.
+                    @if ($previousClosed)<span id="opening-locked" class="font-semibold">{{ $period->subMonth()->format('F Y') }} is closed, so Opening can’t change here: enter a physical count in Closing, or reopen {{ $period->subMonth()->format('F') }} on the Closing checklist.</span>@endif
                 @endif
             </p>
         @endif
@@ -74,8 +75,12 @@
                         @endif
                         @if ($editRows && $canReceive)
                             <td class="r">
+                                {{-- Outside its starting month the opening is last month's closing: locked once that month is closed. --}}
+                                @php($openingLocked = $previousClosed && isset($starting[$r['id']]) && ! $starting[$r['id']]->moved_on->isSameMonth($period))
                                 <label for="{{ $f }}-opening" class="sr-only">Opening stock of {{ $r['name'] }} in {{ $period->format('F Y') }}</label>
-                                <input id="{{ $f }}-opening" name="opening" form="{{ $f }}" type="number" step="0.01" min="0" value="{{ (float) $r['opening'] }}" required class="field num min-h-9 w-24 py-1 text-right text-[13px]">
+                                <input id="{{ $f }}-opening" name="opening" form="{{ $f }}" type="number" step="0.01" min="0" value="{{ (float) $r['opening'] }}" required
+                                    @if ($openingLocked) readonly title="{{ $period->subMonth()->format('F Y') }} is closed, so its closing (this opening) can’t change. Enter a count in Closing instead." aria-describedby="opening-locked" @endif
+                                    class="field num min-h-9 w-24 py-1 text-right text-[13px] {{ $openingLocked ? 'opacity-60' : '' }}">
                                 <input type="hidden" name="opening_was" form="{{ $f }}" value="{{ (float) $r['opening'] }}">
                             </td>
                             @foreach (['in' => ['stock_in', 'Stock in'], 'out' => ['stock_out', 'Stock out']] as $field => [$key, $label])

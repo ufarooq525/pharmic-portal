@@ -14,6 +14,7 @@ use App\Modules\Sales\Repositories\DistributorStockRepository;
 use App\Modules\Sales\Repositories\InventoryRepository;
 use App\Modules\Sales\Repositories\StockBatches;
 use App\Modules\Sales\Repositories\StockReceiptRepository;
+use App\Modules\Sales\Support\MonthLock;
 use App\Support\Period;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -42,6 +43,7 @@ class InventoryController
             // Name and code (rates permission) and starting stock (stock permission) editable in the rows.
             'editRows' => ($canReceive || $canEditRates) && $request->boolean('edit'),
             // keyBy keeps the last of each product: newest first, so that is its first opening entry (the one Save changes).
+            'previousClosed' => MonthLock::isClosed(Period::fromRequest($request)->subMonth()),
             'starting' => StockMovement::where('type', StockMovementType::Opening)->orderByDesc('id')->get(['product_id', 'units', 'moved_on'])->keyBy('product_id'),
         ]);
     }
