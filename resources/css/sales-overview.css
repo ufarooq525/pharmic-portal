@@ -1,0 +1,69 @@
+/* The monthly total combines two channels. Shipments have a separate, secondary row. */
+.sales-tools { display:grid; grid-template-columns:1fr auto; align-items:center; gap:12px; min-width:0; }
+.sales-tools .tabs { justify-self:start; }
+.sales-tools .list-filters, .sales-active { grid-column:1/-1; }
+.js .sales-tools .register-filter-toggle { display:flex; justify-content:space-between; }
+.js .sales-tools .register-filter-toggle[aria-expanded=false] + .list-filters { display:none; }
+.sales-tools .register-filter-toggle[aria-expanded=true] span { transform:rotate(180deg); }
+.sales-active { display:none; }
+.js .sales-tools .register-filter-toggle[aria-expanded=false] ~ .sales-active {
+    display:flex; align-items:center; justify-content:space-between; gap:8px;
+    font-size:13px; color:var(--sky-muted); overflow-wrap:anywhere;
+}
+.sales-active a { flex-shrink:0; }
+.sales-jumps { display:flex; align-items:center; flex-wrap:wrap; gap:4px 16px; }
+.sales-jumps a, .sales-active a { font-size:14px; font-weight:700; color:var(--sky-accent-text); }
+.sales-charts h2 { scroll-margin-top:100px; }
+.sales-charts figure { justify-content:center; }
+.sales-charts .card-head .card-title { flex-basis:170px; }
+.sales-charts .card-head > div { flex-shrink:1; }
+/* Beside a long distributor ranking, use the space under the trend for products. */
+@media screen and (min-width:64rem) {
+    .sales-charts:has([aria-labelledby=dist-h] li:nth-child(5)) {
+        & [aria-labelledby=dist-h] { grid-row:span 2; }
+        & [aria-labelledby=prod-h] { grid-column:span 6; }
+        & [aria-labelledby=prod-h] ul { grid-template-columns:minmax(0,1fr); }
+    }
+}
+.sales-tools .list-filters form { grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr)); }
+.sales-summary {
+    display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:1px;
+    background:var(--sky-line); border:1px solid var(--sky-line); border-radius:18px; overflow:hidden;
+}
+.sales-summary > div {
+    display:flex; flex-direction:column; gap:4px; background:var(--sky-surface);
+    padding:16px 20px; font-size:14px; font-weight:700; overflow-wrap:anywhere;
+}
+.sales-summary strong { font-size:clamp(19px,1.9vw,30px); font-weight:800; letter-spacing:-.025em; }
+.sales-summary :is(strong,b) { font-variant-numeric:tabular-nums; }
+.sales-summary small { font-size:13px; color:var(--sky-muted); font-weight:500; }
+.sales-summary .sales-total { background:var(--sky-accent); color:white; }
+.sales-summary .sales-total small { color:inherit; }
+.sales-summary .sales-shipped {
+    grid-column:1/-1; flex-direction:row; align-items:center; flex-wrap:wrap;
+    padding-block:11px; gap:4px 10px; background:var(--sky-sunk);
+}
+.sales-shipped b { margin-left:auto; order:1; }
+@media screen and (min-width:1152px) {
+    .sales-comparison .data :is(th,td) { padding:10px 8px; }
+    .sales-comparison .data th { white-space:normal; vertical-align:bottom; }
+    .sales-comparison .data td:first-child { white-space:normal; min-width:140px; }
+}
+@media (max-width:639px) {
+    .sales-tools { grid-template-columns:1fr; gap:8px; }
+    .sales-tools .tabs { width:100%; display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); }
+    .sales-tools .tab { padding:6px 3px; font-size:13px; justify-content:center; text-align:center; }
+    .sales-tools .list-filters form { grid-template-columns:1fr; gap:4px; }
+    .sales-summary { grid-template-columns:1fr; }
+    .sales-summary > div { padding:10px 12px; gap:2px; }
+    .sales-summary > div:not(.sales-shipped) { display:grid; grid-template-columns:1fr auto; align-items:center; gap:2px 8px; }
+    .sales-summary small { grid-column:1/-1; font-size:12px; }
+    .sales-summary strong { font-size:16px; }
+    .sales-summary .sales-total strong { font-size:20px; }
+    .sales-summary .sales-shipped { gap:2px 6px; }
+    .sales-shipped small { order:2; flex-basis:100%; }
+    .sales-comparison.card { padding:12px; gap:8px; }
+}
+@media print {
+    .sales-summary .sales-total { background:white; color:black; }
+}

@@ -4,6 +4,7 @@ namespace App\Modules\Sales\Repositories;
 
 use App\Modules\Billing\Repositories\InvoiceLineRepository;
 use App\Modules\Distribution\Models\Distributor;
+use App\Modules\Imports\Enums\ImportStatus;
 use App\Modules\Sales\Support\DistributorDiscount;
 use App\Modules\Sales\Support\ReportTable;
 use Carbon\CarbonImmutable;
@@ -75,19 +76,22 @@ class SalesOverviewRepository
         $rows = Distributor::query()->sendsFiles()->orderBy('name')
             ->when($filters['scope'] ?? null, fn ($q, $ids) => $q->whereIn('id', $ids))
             ->when($filters['distributor'] ?? null, fn ($q, $id) => $q->whereKey($id))
-            ->get(['id', 'name', 'city'])
+            // Check the whole month independently of the product and rep filters.
+            ->select(['id', 'name', 'city'])
+            ->withExists(['imports as confirmed_file' => fn ($q) => $q
+                ->whereDate('period', $period)->where('status', ImportStatus::Confirmed)])
+            ->get()
             ->map(function (Distributor $d) use ($invoiced, $sold) {
                 $in = $invoiced->get($d->id);
                 $out = $sold->get($d->id);
 
-                // No confirmed file yet: "No file", not 0 (0 would read as "sold nothing").
                 return [
                     'distributor' => $d->name, 'city' => $d->city,
                     'invoiced_units' => (float) ($in->units ?? 0), 'invoiced_value' => (float) ($in->value ?? 0),
                     'sold_units' => $out ? (float) $out->units : null, 'sold_value' => $out ? (float) $out->value : null,
                     'customers' => $out ? (int) $out->customers : null,
                     'difference' => $out ? (float) ($in->units ?? 0) - (float) $out->units : null,
-                    '_missing' => $out ? null : 'No file',
+                    '_missing' => $out ? null : ($d->confirmed_file ? 'Confirmed file · No matching sales' : 'No confirmed file'),
                 ];
             });
 

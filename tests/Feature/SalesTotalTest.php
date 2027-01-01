@@ -76,6 +76,34 @@ class SalesTotalTest extends TestCase
             ->assertSeeInOrder(['Sales total', 'Rs 1,346.35', 'Direct customers + distributor customers less 10%', 'Invoiced at trade price', 'Rs 3,400.00', 'incl. shipments to distributors'])
             ->assertSeeInOrder(['Net TP by channel', 'Direct customers', '400.00', 'Distributor customers', '946.35', 'Shipped to distributors (not in sales total)', '3,000.00']);
         $this->get('/sales?period=2026-11')->assertOk()
-            ->assertSeeInOrder(['Sales total', 'Rs 1,346', 'Direct customers', 'Rs 400', 'Distributor customers', 'Rs 946', 'Shipped to distributors', 'Rs 3,000', 'not in sales']);
+            ->assertSeeInOrder(['Sales total', 'Rs 1,346.35', 'Direct customers', 'Rs 400.00', 'Distributor customers', 'Rs 946.35', 'Shipped to distributors', 'Rs 3,000.00', 'Excluded from the sales total'])
+            ->assertDontSee('Company invoice breakdown')->assertViewMissing('analytics');
+    }
+
+    public function test_sales_analysis_is_separate_and_keeps_the_working_month_and_filters(): void
+    {
+        $this->seed(DatabaseSeeder::class);
+        $this->actingAs(User::firstOrFail());
+        $filters = ['period' => '2026-10', 'distributor' => Distributor::sendsFiles()->firstOrFail()->id,
+            'product' => Product::firstOrFail()->id, 'rep' => MedicalRep::firstOrFail()->id];
+        $this->get(route('workspace.sales', $filters))->assertOk()
+            ->assertSee(route('sales.analysis', $filters))
+            ->assertSee(route('sales.export', ['view' => 'distributors'] + $filters))
+            ->assertSee('data-cards="1 3 5"', false);
+        $direct = ['view' => 'direct'] + array_diff_key($filters, ['distributor' => true]);
+        $this->get(route('sales.analysis', $filters))->assertOk()
+            ->assertSee('Six-month invoice trend')->assertSee('Stock watch')
+            ->assertSee(route('sales.index', $direct))
+            ->assertSee(route('sales.index', ['view' => 'distributors'] + $filters))
+            ->assertViewHas('analytics')->assertViewMissing('headline')->assertViewMissing('rows');
+        $this->get(route('sales.index', $direct))->assertOk()
+            ->assertSee(route('sales.export', $direct))
+            ->assertDontSee('Company invoice breakdown')->assertDontSee('id="f-distributor"', false);
+        $this->actingAs(User::factory()->role('accountant')->create(['distributor_ids' => [$filters['distributor']]]));
+        $this->get('/sales/analysis?period=2026-10')->assertOk()
+            ->assertViewHas('distributors', fn ($list) => $list->modelKeys() === [$filters['distributor']])
+            ->assertViewHas('filters', fn ($values) => $values['scope'] === [$filters['distributor']]);
+        $this->actingAs(User::factory()->role('salesman')->create());
+        $this->get('/sales/analysis')->assertForbidden();
     }
 }

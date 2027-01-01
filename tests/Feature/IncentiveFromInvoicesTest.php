@@ -206,6 +206,15 @@ class IncentiveFromInvoicesTest extends TestCase
         $this->assertSame(['distributors', 'direct'], array_keys(SalesOverviewRepository::VIEWS));   // R4a: no customers tab
 
         $this->get('/sales?period=2026-10')->assertOk()->assertSee('Irfan Enterprises')->assertSee('They sold on (units)');
+        $other = Product::where('code', '!=', 'GYN')->firstOrFail();
+        $this->get('/sales?period=2026-10&product='.$other->id)->assertOk()
+            ->assertSee('Confirmed file · No matching sales')->assertSee('No confirmed file')
+            ->assertViewHas('rows', function ($rows) {
+                $irfan = $rows->getCollection()->firstWhere('distributor', 'Irfan Enterprises');
+
+                return $irfan['_missing'] === 'Confirmed file · No matching sales'
+                    && $irfan['sold_value'] === null && $irfan['difference'] === null;
+            });
         $this->get('/customers?period=2026-10')->assertOk()->assertSee($customer->name);
         $this->get('/sales/export?period=2026-10&view=distributors')->assertOk()->assertHeader('Content-Type', 'text/csv; charset=UTF-8');
     }

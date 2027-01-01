@@ -180,7 +180,7 @@ class PerPackIncentiveTest extends TestCase
             ->assertViewHas('totals', fn ($t) => abs($t['incentive'] - ($november + 250)) < 0.01 && $t['units'] == 37);
         $this->assertEqualsWithDelta($november + 250, $this->incentive(), 0.001);
         $this->get('/reports/summary?period=2026-11&range=month')->assertOk()->assertSeeInOrder(['Medical rep incentive', 'incentive % on these invoices + per pack from Nov 2026']);
-        $this->get('/sales?period=2026-11')->assertOk()
+        $this->get('/sales/analysis?period=2026-11')->assertOk()
             ->assertSeeInOrder(['Rep incentive', 'Incentive % + per pack'])
             ->assertSee('Medical reps · Company invoices');
 

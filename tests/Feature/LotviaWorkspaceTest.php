@@ -43,7 +43,10 @@ class LotviaWorkspaceTest extends TestCase
         $this->get('/work-board?period=2026-10')->assertOk()->assertSee('Collections')
             ->assertSee('Open statement')->assertSee($inv->number);
         $this->get('/work-board?period=2026-09')->assertOk()->assertDontSee($inv->number);
-        $this->get('/sales-overview?period=2026-10')->assertOk()->assertSee('Sales over six months')->assertDontSee('Recent invoices');
+        $this->get('/sales-overview?period=2026-10')->assertOk()->assertSee('Sales analysis')
+            ->assertDontSee('Six-month invoice trend')->assertDontSee('Recent invoices');
+        $this->get('/sales/analysis?period=2026-10')->assertOk()->assertSee('Six-month invoice trend')
+            ->assertSee('Irfan Enterprises')->assertDontSee('Recent invoices');
         $this->get('/month-end?period=2026-10')->assertOk()->assertSee('Close October')->assertSee('Month-end checklist');
     }
 

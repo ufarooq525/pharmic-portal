@@ -20,19 +20,24 @@ class SalesOverviewController
 
     public function index(SalesOverviewRequest $request, DashboardRepository $dashboard, DistributorRepository $distributors, ProductRepository $products, MedicalRepRepository $reps): View
     {
-        $view = $this->view($request->query('view'));
         $period = $request->period();
-        $data = $this->overview->build($view, $period, $request->filters());
-        $data['rows'] = Paginate::collection($data['rows'], 50);
+        $filters = $request->filters();
+        if ($request->routeIs('sales.analysis')) {
+            $view = 'analysis';
+            $data = ['analytics' => $dashboard->for($period, $filters['scope'], $filters)];
+        } else {
+            $view = $this->view($request->query('view'));
+            $data = $this->overview->build($view, $period, $filters);
+            $data['rows'] = Paginate::collection($data['rows'], 50);
+            $data['headline'] = $this->overview->totals($period, $filters);
+        }
 
         return view('sales::overview', $data + [
             'view' => $view,
             'views' => SalesOverviewRepository::VIEWS,
             'period' => $period,
-            'filters' => $request->filters(),
-            'analytics' => $dashboard->for($period, $request->user()->visibleDistributorIds(), $request->filters()),
-            'headline' => $this->overview->totals($period, $request->filters()),
-            'distributors' => $distributors->visible($request->user()->visibleDistributorIds(), ['id', 'name']),
+            'filters' => $filters,
+            'distributors' => $distributors->visible($filters['scope'], ['id', 'name']),
             'products' => $products->all(['id', 'name'], orderBy: 'name'),
             'reps' => $reps->all(['id', 'name'], orderBy: 'name'),
         ]);

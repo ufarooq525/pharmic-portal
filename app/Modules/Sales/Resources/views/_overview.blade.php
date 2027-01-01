@@ -11,18 +11,30 @@
     $noSalesHint = 'Only issued company documents count here.';
     $upload = $user->can('invoices.issue') ? ['Create invoice', route('invoices.index', ['new' => 1])] : [null, null];
     $noSalesMonth = ! $byDistributor && ! $byProduct && ! $byRep['rows'];
+    $repMax = max([1, ...array_column($byRep['rows'], 'value')]);
 @endphp
-<h2 class="card-title">Company invoice breakdown</h2>
+<div class="flex flex-wrap items-center justify-between gap-2">
+    <h2 class="card-title">Company invoice breakdown</h2>
+    <nav class="sales-jumps no-print" aria-label="Jump to analysis">
+        <a href="#trend-h">Trend</a>
+        @unless ($noSalesMonth)
+            <a href="#prod-h">Products</a>
+        @endunless
+        <a href="#cust-h">Customers</a>
+        <a href="#rep-h">Reps</a>
+        <a href="#stock-h">Stock</a>
+    </nav>
+</div>
 {{-- KPI tiles --}}
 <div class="grid grid-cols-2 gap-3.5 md:grid-cols-6 xl:grid-cols-5">
     <x-kpi class="md:col-span-2 xl:col-span-1" icon="box" tone="c1" label="Units sold" :value="fmt_num($t['units'])" :delta="$deltas['units']" :note="'+ '.fmt_num($t['bonus_units']).' bonus units'" />
-    <x-kpi class="md:col-span-2 xl:col-span-1" icon="trend" tone="c2" label="Sales value" :value="fmt_rs($t['value_exfp'])" :delta="$deltas['value_exfp']" note="At ex-factory prices" />
-    <x-kpi class="md:col-span-2 xl:col-span-1" icon="profit" tone="c6" label="Gross profit" :value="fmt_rs($t['gross_profit'])" :delta="$deltas['gross_profit']" :note="fmt_pct($margin).' of sales'" />
+    <x-kpi class="md:col-span-2 xl:col-span-1" icon="trend" tone="c2" label="Invoice value" :value="fmt_rs($t['value_exfp'])" :delta="$deltas['value_exfp']" note="At ex-factory prices" />
+    <x-kpi class="md:col-span-2 xl:col-span-1" icon="profit" tone="c6" label="Gross profit" :value="fmt_rs($t['gross_profit'])" :delta="$deltas['gross_profit']" :note="fmt_pct($margin).' of net trade price'" />
     <x-kpi class="md:col-span-3 xl:col-span-1" icon="receipt" tone="c3" label="Sales tax" :value="fmt_rs($t['sales_tax'])" :note="'Withholding tax '.fmt_num($t['withholding_tax'])" />
     <x-kpi class="col-span-2 md:col-span-3 xl:col-span-1" icon="people" tone="c4" label="Rep incentive" :value="fmt_rs($t['incentive'])" :delta="$deltas['incentive']" :note="\App\Modules\Payroll\Support\IncentiveBasis::perPack($period) ? 'Incentive % + per pack' : 'Based on sales'" />
 </div>
 
-<div class="dash-grid">
+<div class="dash-grid sales-charts">
     @if ($noSalesMonth)
         <section class="card span-6" aria-labelledby="nosales-h">
             <x-card-head id="nosales-h" title="Sales this month" icon="trend" tone="c1" />
@@ -31,7 +43,7 @@
     @else
     {{-- Sales by distributor --}}
         <section class="card span-6" aria-labelledby="dist-h">
-            <x-card-head id="dist-h" title="Sales by distributor" icon="truck" tone="c1">At ex-factory prices</x-card-head>
+            <x-card-head id="dist-h" title="Invoiced by distributor" icon="truck" tone="c1">At ex-factory prices</x-card-head>
             @if ($byDistributor)
                 <ul class="m-0 flex list-none flex-col gap-3.5 p-0">
                     @foreach ($byDistributor as $i => $d)
@@ -53,14 +65,14 @@
     @endif
 
         <section class="card span-6" aria-labelledby="trend-h">
-            <x-card-head id="trend-h" title="Sales over six months" icon="chart" tone="c2">Company invoices at trade price</x-card-head>
+            <x-card-head id="trend-h" title="Six-month invoice trend" icon="chart" tone="c2">Company invoices at trade price</x-card-head>
             @include('sales::_trend')
         </section>
 
     @unless ($noSalesMonth)
     {{-- Units by product --}}
     <section class="card span-12" aria-labelledby="prod-h">
-        <x-card-head id="prod-h" title="Units by product" icon="pill" tone="c3">Sold units, excluding bonus</x-card-head>
+        <x-card-head id="prod-h" title="Units by product" icon="pill" tone="c3">Invoiced units excluding bonus · Ex-factory value</x-card-head>
         @if ($byProduct)
             <ul class="m-0 grid grid-cols-1 list-none gap-x-8 gap-y-3.5 p-0 lg:grid-cols-2">
                 @foreach ($byProduct as $i => $item)
@@ -105,7 +117,6 @@
     <section class="card span-6" aria-labelledby="rep-h">
         <x-card-head id="rep-h" title="Medical reps · Company invoices" icon="award" tone="c4" />
         @if ($byRep['rows'])
-            @php($repMax = max(1, ...array_column($byRep['rows'], 'value')))
             <ul class="m-0 flex list-none flex-col gap-3 p-0">
                 @foreach ($byRep['rows'] as $i => $r)
                     <li class="flex items-center gap-3">
@@ -130,26 +141,25 @@
     <section class="card span-12" aria-labelledby="stock-h">
         <x-card-head id="stock-h" title="Stock watch" icon="warehouse" tone="c5">
             @can('stock.view')
-            <a href="{{ route('inventory.index', $q) }}" class="inline-flex items-center gap-1 font-bold text-accent-text no-underline hover:underline">Inventory <x-icon name="arrow" :size="14" /></a>
+            <a href="{{ route('inventory.index', $month) }}" class="inline-flex items-center gap-1 font-bold text-accent-text no-underline hover:underline">Inventory <x-icon name="arrow" :size="14" /></a>
             @endcan
         </x-card-head>
         @if ($stock)
             <ul class="m-0 grid grid-cols-1 list-none gap-x-8 gap-y-3.5 p-0 lg:grid-cols-2">
                 @foreach (array_slice($stock, 0, 6) as $s)
-                    @php([$lvl, $tone] = $levels[$s['level']])
                     <li class="flex items-center gap-3">
                         <span class="flex min-w-0 flex-1 flex-col gap-1">
                             <span class="flex items-baseline justify-between gap-2"><b class="truncate">{{ $s['name'] }}</b><span class="num whitespace-nowrap text-[13px] text-muted">{{ fmt_num($s['closing']) }} units</span></span>
-                            <span class="bar-track h-2" aria-hidden="true"><span class="block h-full rounded-[7px] bg-{{ $tone }}" style="width: {{ $s['cover'] === null ? 100 : max(3, min(100, round($s['cover'] / 6 * 100))) }}%"></span></span>
+                            <span class="bar-track h-2" aria-hidden="true"><span class="block h-full rounded-[7px] bg-{{ $levels[$s['level']][1] }}" style="width: {{ $s['cover'] === null ? 100 : max(3, min(100, round($s['cover'] / 6 * 100))) }}%"></span></span>
                         </span>
                         <span class="w-14 flex-none text-right text-[12px] text-muted max-sm:hidden">{{ $s['cover'] !== null ? fmt_num($s['cover'], 1).' mo' : '–' }}</span>
-                        <x-chip :tone="$tone">{{ $lvl }}</x-chip>
+                        <x-chip :tone="$levels[$s['level']][1]">{{ $levels[$s['level']][0] }}</x-chip>
                     </li>
                 @endforeach
             </ul>
-            <p class="m-0 text-[12px] text-muted">The six products with the least stock left. The bar shows months of cover, full at six months.</p>
+            <p class="m-0 text-[12px] text-muted">Company stock across all products, independent of sales filters. Bars show up to six months of cover.</p>
         @else
-            <x-empty-state icon="warehouse" title="No stock recorded yet" :action="$user->can('stock.view') ? 'Inventory' : null" :href="route('inventory.index', $q)">Post a stock receipt to start tracking cover.</x-empty-state>
+            <x-empty-state icon="warehouse" title="No stock recorded yet" :action="$user->can('stock.view') ? 'Inventory' : null" :href="route('inventory.index', $month)">Post a stock receipt to start tracking cover.</x-empty-state>
         @endif
     </section>
 </div>
