@@ -12,6 +12,11 @@ export function setupInvoice(root) {
     const form = root.querySelector('#invoice-form');
     if (!form || !window.fetch || !window.AbortController) return;
     form.querySelector('[data-preview-action]').hidden = true;
+    // Closing the editor keeps this page's unsaved fields available to resume.
+    const editor = form.closest('.invoice-editor');
+    editor?.addEventListener('toggle', () => {
+        if (!editor.open) editor.classList.add('has-draft');
+    });
     if (!form.querySelector('[data-invoice-review]')) priceInvoice(form);
 }
 
