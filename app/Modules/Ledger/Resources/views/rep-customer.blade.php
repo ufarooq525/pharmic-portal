@@ -3,33 +3,82 @@
     $dates = ['from' => $range->from->toDateString(), 'to' => $range->to->toDateString()];
     $format = fn (int $paisa) => fmt_rs(abs($paisa) / 100, 2).($paisa < 0 ? ' Cr' : ' Dr');
     $rs = fn (int $paisa) => fmt_rs(abs($paisa) / 100, 2);
+    $returnFilters = array_filter(request()->only(['search','collector','per_page','single','outstanding','activity','page']), fn ($v) => is_scalar($v) && filled($v));
+    $fromActivity = request()->boolean('activity');
+    $back = $month + $dates + ['rep' => $rep, 'view' => $fromActivity ? 'activity' : 'customers'] + $returnFilters;
+    if (request()->boolean('single')) {
+        $back['customer'] = $customer->id;
+    }
+    unset($back['single'], $back['activity']);
+    $accountUrl = route('ledger.index', $month + $dates + ['account' => 'c:'.$customer->id]);
 @endphp
 <x-layouts.app :title="$repName.' · '.$customer->name">
     <x-page-header :title="$customer->billingLabel()" :sub="'Medical rep ledger · '.$repName.' · '.$range->label()">
-        <a class="btn" href="{{ route('ledger.direct', $month + $dates + ['rep' => $rep]) }}">All {{ $repName }}’s customers</a>
-        <a class="btn" href="{{ route('ledger.index', $month + $dates + ['account' => 'c:'.$customer->id]) }}">Customer statement</a>
-        <x-pdf-actions :url="request()->fullUrlWithQuery($dates)" />
+        <a class="btn" href="{{ route('ledger.direct', $back) }}">← {{ $fromActivity ? 'Rep activity' : 'Rep customers' }}</a>
+        <a class="btn" href="{{ $accountUrl }}">Customer statement</a>
+        @include('ledger::_rep-pdf', [
+            'pdfUrl' => route('ledger.rep-customer', [$rep, $customer] + $month + $dates),
+            'pdfNote' => 'Includes this rep’s entries and the closing balance for the whole account.',
+        ])
     </x-page-header>
 
-    <form method="get" action="{{ route('ledger.rep-customer', [$rep, $customer]) }}" class="card direct-filters">
-        <input type="hidden" name="period" value="{{ $month['period'] }}">
+    <button type="button" class="btn register-filter-toggle" aria-controls="register-filters" aria-expanded="false">Change dates <span aria-hidden="true">▾</span></button>
+    <form id="register-filters" method="get" action="{{ route('ledger.rep-customer', [$rep, $customer]) }}" class="card rep-filters rep-dates" aria-label="Customer ledger dates">
+        @foreach ($month + $returnFilters as $key => $value)
+            <input type="hidden" name="{{ $key }}" value="{{ $value }}">
+        @endforeach
         @foreach ($dates as $key => $date)
             <div class="min-w-0">
                 <label for="rep-ledger-{{ $key }}" class="label">{{ ucfirst($key) }}</label>
                 <input id="rep-ledger-{{ $key }}" type="date" name="{{ $key }}" value="{{ $date }}" class="field mt-1" required>
             </div>
         @endforeach
-        <div class="col-span-full flex flex-wrap items-center gap-2">
+        <div class="rep-apply">
             <button class="btn btn-primary">Show ledger</button>
+            <a href="{{ route('ledger.rep-customer', [$rep, $customer] + $month + $returnFilters) }}">{{ $period->format('M Y') }}</a>
         </div>
     </form>
 
-    <div class="direct-stats grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <x-kpi label="Opening balance" :value="$format($statement['opening'])" :note="'On '.$range->from->format('d M Y')" />
-        <x-kpi :label="'Sold by '.$repName" :value="$rs($statement['debit'])" note="This rep’s share of invoices" />
-        <x-kpi label="Received" :value="$rs($statement['credit'])" note="Receipts matched to this rep, and credit notes" />
-        <x-kpi label="Still due to collect" :value="$format($statement['closing'])" :note="'Through '.$range->to->format('d M Y')" />
+    <div class="rep-ledger-summary rep-customer-summary">
+        <div class="rep-focus"><span>Due on this rep’s invoices</span><strong>{{ $format($statement['closing']) }}</strong><small>Through {{ $range->to->format('j M Y') }}</small></div>
+        <div><span>Opening balance</span><strong>{{ $format($statement['opening']) }}</strong><small>On {{ $range->from->format('j M Y') }}</small></div>
+        <div><span>Invoiced</span><strong>{{ $rs($statement['debit']) }}</strong><small>This rep’s share with tax</small></div>
+        <div><span>Credits</span><strong>{{ $rs($statement['credit']) }}</strong><small>Matched receipts and credit notes</small></div>
     </div>
+
+    <details class="rep-ledger-breakdown rounded-2xl border border-line bg-surface px-4">
+        <summary class="cursor-pointer py-4 font-bold">Full customer balance · {{ $format($reconcile['balance']) }} · {{ $range->to->format('j M Y') }}</summary>
+        <p class="mt-0 text-sm text-muted">This includes every rep and any amounts held on the customer’s account.</p>
+        <div class="table-wrap mb-4">
+            <table class="data">
+                <tbody>
+                    @foreach ($reconcile['reps'] as $id => $due)
+                        <tr @class(['font-bold' => (int) $id === $rep])>
+                            <td>
+                                @if ((int) $id === $rep)
+                                    {{ $repName }} · This ledger
+                                @else
+                                    <a href="{{ route('ledger.rep-customer', [$id, $customer] + $month + $dates) }}">{{ $reps[$id] ?? 'Unassigned' }}</a>
+                                @endif
+                            </td>
+                            <td class="r">{{ $format($due) }}</td>
+                        </tr>
+                    @endforeach
+                    @if ($reconcile['opening'] !== 0)<tr><td>Opening balance from before the portal</td><td class="r">{{ $format($reconcile['opening']) }}</td></tr>@endif
+                    @if ($reconcile['unmatched'] !== 0)<tr><td>Payments not matched to invoices</td><td class="r">{{ $format(-$reconcile['unmatched']) }}</td></tr>@endif
+                    @if ($reconcile['other'] !== 0)<tr><td>Claims, unlinked returns and other entries</td><td class="r">{{ $format($reconcile['other']) }}</td></tr>@endif
+                </tbody>
+                <tfoot><tr><td>Customer account balance</td><td class="r">{{ $format($reconcile['balance']) }}</td></tr></tfoot>
+            </table>
+        </div>
+    </details>
+    @if ($reconcile['unmatched'] > 0)
+        <p class="m-0 rounded-xl bg-soft px-4 py-3 text-sm text-softfg">
+            <b>{{ $rs($reconcile['unmatched']) }} unmatched on {{ $range->to->format('j M Y') }}.</b>
+            These receipts already reduced the account balance. They reduce a rep’s due only when matched to that rep’s invoices.
+            <a class="font-bold" href="{{ $accountUrl }}">Review customer statement</a>
+        </p>
+    @endif
 
     <section class="card" aria-labelledby="rep-ledger-h">
         <div class="flex flex-wrap items-center justify-between gap-2">
@@ -69,27 +118,6 @@
             </div>
         @else
             <x-empty>No sales by {{ $repName }} to this customer through {{ $range->to->format('d M Y') }}.</x-empty>
-        @endif
-    </section>
-
-    <section class="card gap-3" aria-labelledby="rep-reconcile-h">
-        <h2 id="rep-reconcile-h" class="card-title">Customer balance on {{ $range->to->format('d M Y') }}</h2>
-        <div class="table-wrap">
-            <table class="data">
-                <tbody>
-                    @foreach ($reconcile['reps'] as $id => $due)
-                        <tr @class(['font-bold' => (int) $id === $rep])><td>Due on {{ $id === 0 ? 'Unassigned' : ($reps[$id] ?? 'Unassigned') }}’s invoices</td><td class="r">{{ $format($due) }}</td></tr>
-                    @endforeach
-                    @if ($reconcile['opening'] !== 0)<tr><td>Opening balance from before the portal</td><td class="r">{{ $format($reconcile['opening']) }}</td></tr>@endif
-                    @if ($reconcile['unmatched'] !== 0)<tr><td>Payments not matched to invoices</td><td class="r">{{ $format(-$reconcile['unmatched']) }}</td></tr>@endif
-                    @if ($reconcile['other'] !== 0)<tr><td>Claims, unlinked returns and other entries</td><td class="r">{{ $format($reconcile['other']) }}</td></tr>@endif
-                </tbody>
-                <tfoot><tr><td>Customer account balance</td><td class="r">{{ $format($reconcile['balance']) }}</td></tr></tfoot>
-            </table>
-        </div>
-        @if ($reconcile['outside'] !== 0)
-            <p class="m-0 text-[13px] text-muted">{{ $rs($reconcile['outside']) }} of the account balance is on no rep’s ledger: opening balances, claims, unlinked returns and unmatched payments stay on the customer’s account.
-                @if ($reconcile['unmatched'] > 0) Matching the unmatched payments to invoices moves them onto the reps’ ledgers. @endif</p>
         @endif
     </section>
 </x-layouts.app>

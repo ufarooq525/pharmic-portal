@@ -91,7 +91,9 @@ class RepLedgerTest extends TestCase
         $this->assertEqualsWithDelta(100, $sales['collected'], 0.001);
         $this->assertSame([['Test store', 'Irfan Enterprises', 94.63]], $sales['customers']->map(fn ($c) => [$c['customer'], $c['distributor'], $c['net']])->all());
         $this->assertEqualsWithDelta($invoice->total - 100, $page->viewData('share') / 100, 0.01);
-        $page->assertSee('Distributor sales')->assertSee('Total sales')->assertSee('Test store');
+        $page->assertSee('Due by customer')->assertSee('Total sales')->assertDontSee('Test store');
+        $this->get('/ledger/direct?period=2026-11&rep='.$this->rep->id.'&view=sales')->assertOk()
+            ->assertSee('Distributor sales')->assertSee('Total sales')->assertSee('Test store')->assertDontSee('Due by customer');
 
         // The same figures as Rep performance for the month.
         $totals = $this->get('/reports/performance?period=2026-11&rep='.$this->rep->id)->assertOk()->viewData('totals');
