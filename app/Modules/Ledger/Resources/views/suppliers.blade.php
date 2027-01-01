@@ -44,7 +44,7 @@
                 </label>
                 <label class="grid min-w-0 gap-1">From<input name="from" type="date" class="field" value="{{ $from }}" required></label>
                 <label class="grid min-w-0 gap-1">To<input name="to" type="date" class="field" value="{{ $to }}" required></label>
-                <button class="btn btn-primary">Apply</button>
+                <button class="btn btn-primary">Apply dates</button>
                 <a class="btn" href="{{ $all ? route('suppliers.all',$month) : route('suppliers.index',[$supplier]+$month) }}">Working month</a>
             </div>
         </form>
