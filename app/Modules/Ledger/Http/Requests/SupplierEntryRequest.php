@@ -18,7 +18,7 @@ class SupplierEntryRequest extends FormRequest
                 'opening_balance' => ['nullable', ...array_slice($money, 1)],
                 'direction' => ['nullable', 'in:due,advance'],
             ],
-            'suppliers.pay' => ['paid_on' => $date, 'amount' => [...$money, 'gt:0'], 'reference' => ['nullable', 'string', 'max:100']],
+            'suppliers.pay', 'suppliers.payments.update' => ['paid_on' => $date, 'amount' => [...$money, 'gt:0'], 'reference' => ['nullable', 'string', 'max:100']],
             'suppliers.link' => ['supplier_account_id' => ['required', 'integer', 'exists:supplier_accounts,id']],
             default => ['from' => ['nullable', 'date_format:Y-m-d'], 'to' => ['nullable', 'date_format:Y-m-d', ...($this->filled('from') ? ['after_or_equal:from'] : [])]],
         };
