@@ -29,6 +29,19 @@ class SupplierLedgerTest extends TestCase
         $this->actingAs(User::whereHas('role', fn ($q) => $q->where('is_owner', true))->firstOrFail());
     }
 
+    public function test_statement_picker_keeps_dates_and_opens_the_selected_account_path(): void
+    {
+        $supplier = SupplierAccount::create(['name' => 'North factory']);
+        $dates = ['period' => '2026-10', 'from' => '2026-09-05', 'to' => '2026-10-15'];
+        $this->get('/ledger/suppliers/all')->assertOk()->assertSee('name="statement" data-search', false)
+            ->assertDontSee('Record supplier payment');
+        $this->get(route('suppliers.index', ['statement' => $supplier->id] + $dates))
+            ->assertRedirect(route('suppliers.index', [$supplier] + $dates));
+        $this->get(route('suppliers.index', ['statement' => 'all'] + $dates))
+            ->assertRedirect(route('suppliers.all', $dates));
+        $this->get('/ledger/suppliers?statement=invalid')->assertNotFound();
+    }
+
     private function receipt(?float $cost = 138): array
     {
         return ['received_on' => '2026-09-23', 'reference' => '18601', 'lines' => [

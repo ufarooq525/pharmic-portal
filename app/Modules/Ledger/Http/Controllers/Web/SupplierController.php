@@ -22,9 +22,22 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class SupplierController
 {
-    public function index(SupplierEntryRequest $request, SupplierLedger $ledger, LedgerRepository $accounts, ?SupplierAccount $supplier = null): View|StreamedResponse
+    public function index(SupplierEntryRequest $request, SupplierLedger $ledger, LedgerRepository $accounts, ?SupplierAccount $supplier = null): View|StreamedResponse|RedirectResponse
     {
         [$period, $from, $to] = $this->dates($request);
+        // Keep the selected account in the path, including after a refresh.
+        if (! $supplier && $request->filled('statement')) {
+            $dates = ['period' => $period->format('Y-m'), 'from' => $from, 'to' => $to];
+            if ($request->query('statement') === 'all') {
+                return to_route('suppliers.all', $dates);
+            }
+
+            $id = $request->query('statement');
+            abort_unless(is_string($id) && ctype_digit($id), 404);
+
+            return to_route('suppliers.index', [$id] + $dates);
+        }
+
         $suppliers = SupplierAccount::orderBy('name')->get();
         $supplier ??= $suppliers->first();
         $data = $supplier ? $ledger->statement($supplier, $from, $to) : [];
