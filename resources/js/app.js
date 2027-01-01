@@ -637,6 +637,7 @@ function swapPage(doc, url, afterApply, animate = true) {
         setupCards(main);
         setupBusiness(main);
         applyStatementDetails(main);
+        restoreLedgerColumns(main);
         if (savedMark) {
             main.querySelector(`[data-saved-mark="${CSS.escape(savedMark)}"]`)?.insertAdjacentHTML('beforeend', '<span class="saved-tick" role="status">✓ Saved</span>');
             savedMark = null;
@@ -1523,6 +1524,18 @@ document.addEventListener('change', (event) => {
     box.closest('[data-stmt]')?.classList.toggle('stmt-compact', !box.checked);
 });
 applyStatementDetails();
+
+// Keep the directory layout when search, pagination or Back replaces the page.
+function restoreLedgerColumns(root = document) {
+    const box = root.querySelector('.book-more input');
+    if (!box) return;
+    const key = 'pharmic-ledger-columns';
+    try { box.checked = localStorage.getItem(key) === 'expanded'; } catch { /* storage unavailable */ }
+    box.addEventListener('change', () => {
+        try { localStorage.setItem(key, box.checked ? 'expanded' : 'compact'); } catch { /* optional preference */ }
+    });
+}
+restoreLedgerColumns();
 
 // Company settings: show the chosen logo before saving.
 document.addEventListener('change', (event) => {
