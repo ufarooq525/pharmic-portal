@@ -4,7 +4,7 @@
     $batches = $batches ?? [];
 @endphp
 <details class="invoice-editor" id="new-invoice" @if ($creating) open @endif>
-    <summary class="invoice-summary btn btn-sm" @if ($correcting || $dummy) hidden @endif><span>Hide form</span><span>Show form</span></summary>
+    <summary class="invoice-summary btn btn-sm" @if ($correcting || $dummy) hidden @endif><span>Back to history</span><span>Resume form</span></summary>
     <form method="post" action="{{ $dummy ? route('invoices.dummy.store') : ($isTransfer ? route('invoices.transfer-out') : route('invoices.store')) }}" data-transfer-url="{{ route('invoices.transfer-out.preview') }}" id="invoice-form" data-price-url="{{ route($dummy ? 'invoices.dummy.preview' : 'invoices.preview') }}" data-batches="{{ json_encode((object) $batches) }}">
         @csrf
         <section class="card bill-fields">
@@ -34,6 +34,13 @@
                     </label>
                 @endforeach
             </fieldset>
+            @unless ($correcting)
+                <p class="bill-kind-help m-0 text-sm text-muted" aria-live="polite">
+                    @foreach ($kinds as $k)
+                        <span data-help="{{ $k->value }}">{{ $kindHelp[$k->value] }}</span>
+                    @endforeach
+                </p>
+            @endunless
             @endif
 
             <div class="grid gap-4 sm:grid-cols-2">
@@ -68,7 +75,7 @@
                 @unless ($dummy)
                 <div class="flex min-w-0 flex-col gap-1.5" data-account-only @if ($isTransfer) hidden @endif>
                     <label for="inv-rep" class="label">Medical rep</label>
-                    <select id="inv-rep" name="medical_rep" required class="field" data-invoice-rep @disabled($isTransfer)>
+                    <select id="inv-rep" name="medical_rep" required class="field" data-invoice-rep data-search @disabled($isTransfer)>
                         <option value="">Choose a rep…</option>
                         @foreach ($reps as $r)
                             <option value="{{ $r->id }}" @selected((string) $chosenRep === (string) $r->id)>{{ $r->name }}</option>
@@ -80,7 +87,7 @@
                 </div>
                 @endunless
                 <div class="flex flex-col gap-1.5">
-                    <label for="inv-date" class="label">Date</label>
+                    <label for="inv-date" class="label">Document date</label>
                     @if ($correcting)
                         <input name="issued_on" type="hidden" value="{{ $correcting->issued_on->toDateString() }}">
                         <input id="inv-date" class="field" readonly value="{{ $correcting->issued_on->format('d-m-Y') }}">
@@ -130,7 +137,7 @@
             </div>
 
             <div class="flex flex-col gap-1.5">
-                <label for="inv-note" class="label"><span data-account-only @if ($isTransfer) hidden @endif>Note on the invoice (optional)</span><span data-transfer-only @unless ($isTransfer) hidden @endunless>Comment: why it is transferred out</span></label>
+                <label for="inv-note" class="label"><span data-account-only @if ($isTransfer) hidden @endif>Note on the invoice (optional)</span><span data-transfer-only @unless ($isTransfer) hidden @endunless>Transfer reason (required)</span></label>
                 <input id="inv-note" name="note" maxlength="255" value="{{ old('note', $correcting?->note) }}" class="field" @required($isTransfer) data-transfer-required placeholder="{{ $isTransfer ? 'e.g. Expired batch 2410' : '' }}" data-transfer-placeholder="e.g. Expired batch 2410">
             </div>
 
@@ -175,7 +182,7 @@
                 @if ($preview)
                     @include('billing::_summary', ['preview' => $preview])
                 @else
-                    <p class="text-sm text-muted">Choose an account, a product and the quantity to see the total.</p>
+                    <p class="text-sm text-muted">{{ $isTransfer ? 'Enter the reason, product and quantity to see the total.' : 'Choose an account, a product and the quantity to see the total.' }}</p>
                 @endif
             </div>
             <button type="submit" name="action" value="preview" class="btn btn-primary" data-preview-action>Check figures</button>

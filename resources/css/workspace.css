@@ -251,7 +251,18 @@
 .bill-name { flex:1; min-width:0; overflow-wrap:anywhere; }
 .bill-row strong { font:500 14px 'Roboto Mono',monospace; letter-spacing:-.045em; white-space:nowrap; }
 .bill-paper { padding:24px; scroll-margin-top:80px; overflow-wrap:anywhere; }
-.bill-enhanced .bill-paper:not([data-selected]), .bill-enhanced .invoice-editor:not([open]), .back-to-list { display:none; }
+.bill-enhanced .bill-paper:not([data-selected]), .bill-enhanced .invoice-editor:not([open], .has-draft), .back-to-list { display:none; }
+/* Switching back and forth keeps all unsaved fields in the same form. */
+.bill-enhanced #new-invoice[open] ~ :is(.billing-summary, #issued) { display:none; }
+.bill-lookup:has(#bill-search) { grid-template-columns:auto minmax(0,1fr); }
+.bill-kind-help span { display:none; }
+.bill-fields:has([value="invoice"]:checked) [data-help="invoice"],
+.bill-fields:has([value="return"]:checked) [data-help="return"],
+.bill-fields:has([value="transfer_out"]:checked) [data-help="transfer_out"] { display:inline; }
+.bill-kind-help { margin-top:-8px; }
+.invoice-editor .invoice-items th:nth-child(5) { width:17%; }
+.invoice-editor .invoice-items > :is(thead,tbody) > tr > :is(th,td) { padding-inline:6px; }
+.invoice-editor .invoice-items [data-batch] label { position:static; width:auto; height:auto; margin:0; clip:auto; clip-path:none; overflow:visible; }
 /* A single editable bill, with totals kept in view on longer orders. */
 #new-invoice { scroll-margin-top:80px; container-type:inline-size; position:relative; }
 #invoice-form { display:grid; grid-template-columns:minmax(0,1fr) minmax(310px,30%); gap:18px; align-items:start; }
@@ -294,7 +305,14 @@
     .bill-customer { grid-template-columns:minmax(0,1fr); }
     .bill-fields, .bill-total { padding:14px; gap:14px; }
     .bill-kind { padding:8px 10px; }
-    .invoice-editor[open] .invoice-summary { top:16px; right:14px; }
+    .invoice-editor[open] .invoice-summary { position:static; margin-bottom:10px; }
+    .bill-types { width:100%; flex-wrap:wrap; }
+    .bill-kind { flex:1 1 auto; min-height:42px; }
+}
+@media (max-width:700px) {
+    .invoice-items [data-row] { grid-template-columns:repeat(2,minmax(0,1fr)); }
+    .invoice-items [data-row] > td:last-child { grid-column:1 / -1; }
+    .invoice-editor .invoice-items > tbody > tr > td { padding-inline:0; }
 }
 @container (max-width:360px) {
     .bill-kind svg, .invoice-editor[open] .invoice-summary::before { display:none; }
