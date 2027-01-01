@@ -37,7 +37,9 @@
                     Opening changes the starting stock{{ ($first = $starting->min('moved_on')) ? ' in '.$first->format('F Y') : '' }}, later it corrects {{ $period->subMonth()->format('F') }}’s closing.
                     In and Out are dated {{ $period->endOfMonth()->min(today())->format('j M Y') }}. Closing is a physical count and is applied last, so the closing ends at the number you enter.
                     For deliveries, use Receive stock.
-                    @if ($previousClosed)<span id="opening-locked" class="font-semibold">{{ $period->subMonth()->format('F Y') }} is closed, so Opening can’t change here: enter a physical count in Closing, or reopen {{ $period->subMonth()->format('F') }} on the Closing checklist.</span>@endif
+                    @if ($ownerEditsClosed && ($previousClosed || $periodClosed))
+                        <span class="font-semibold">{{ ($periodClosed ? $period : $period->subMonth())->format('F Y') }} is closed. As the Owner you can still change it here: type a reason next to Save. The change, its reason and the old and new figures go in the activity log and on the stock card.</span>
+                    @elseif ($previousClosed)<span id="opening-locked" class="font-semibold">{{ $period->subMonth()->format('F Y') }} is closed, so Opening can’t change here: enter a physical count in Closing, or reopen {{ $period->subMonth()->format('F') }} on the Closing checklist.</span>@endif
                 @endif
             </p>
             @if ($canReceive)
@@ -48,6 +50,9 @@
                         <li><b class="text-ink">This month’s stock:</b> change In, Out or Closing (count) and press the row’s Save. Every change shows on the product’s stock card (eye icon), so nothing is lost.</li>
                         <li><b class="text-ink">Counted the stock?</b> Type the real number in Closing (count) and Save: the closing ends at that number.</li>
                         <li><b class="text-ink">Opening is grey?</b> This month’s opening is last month’s closing, and a closed month is locked. Usually a count in Closing is enough.</li>
+                        @if ($ownerEditsClosed)
+                            <li><b class="text-ink">A closed month?</b> As the Owner you can change it without reopening: type a reason next to Save. The old and new figures and the reason go in the activity log and on the stock card.</li>
+                        @endif
                         @can('months.close')
                             <li><b class="text-ink">Last month’s closing really wrong?</b> Open the <a href="{{ route('workspace.close', ['period' => $prev->format('Y-m')]) }}">Closing checklist for {{ $prev->format('F Y') }}</a> and press Reopen. Come back to Inventory for {{ $period->format('F Y') }}, fix Opening and Save. Then close {{ $prev->format('F') }} again straight away: while it is open, its figures and payroll can change.</li>
                         @endcan
@@ -91,7 +96,7 @@
                         @if ($editRows && $canReceive)
                             <td class="r">
                                 {{-- Outside its starting month the opening is last month's closing: locked once that month is closed. --}}
-                                @php($openingLocked = $previousClosed && isset($starting[$r['id']]) && ! $starting[$r['id']]->moved_on->isSameMonth($period))
+                                @php($openingLocked = ! $ownerEditsClosed && $previousClosed && isset($starting[$r['id']]) && ! $starting[$r['id']]->moved_on->isSameMonth($period))
                                 <label for="{{ $f }}-opening" class="sr-only">Opening stock of {{ $r['name'] }} in {{ $period->format('F Y') }}</label>
                                 <input id="{{ $f }}-opening" name="opening" form="{{ $f }}" type="number" step="0.01" min="0" value="{{ (float) $r['opening'] }}" required
                                     @if ($openingLocked) readonly title="{{ $period->subMonth()->format('F Y') }} is closed, so its closing (this opening) can’t change. Enter a count in Closing instead." aria-describedby="opening-locked" @endif
@@ -129,6 +134,11 @@
                             @if ($editRows)
                                 <form id="{{ $f }}" method="post" action="{{ route('inventory.products.update', [$r['id']] + $q) }}" data-ajax class="inline">
                                     @csrf @method('put')
+                                    @if ($canReceive && $ownerEditsClosed && ($previousClosed || $periodClosed))
+                                        {{-- Changing a closed month without reopening it: the Owner says why (required by the server when it applies). --}}
+                                        <label for="{{ $f }}-reason" class="sr-only">Reason for changing a closed month, {{ $r['name'] }}</label>
+                                        <input id="{{ $f }}-reason" name="closed_reason" type="text" maxlength="200" placeholder="Reason" title="Reason for changing a closed month (required)" class="field min-h-9 w-28 py-1 text-[13px]">
+                                    @endif
                                     <button class="btn btn-sm" aria-label="Save {{ $r['name'] }}">Save</button>
                                 </form>
                             @endif
