@@ -41,31 +41,6 @@
 <a href="#main" class="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-surface focus:px-4 focus:py-2">Skip to content</a>
 
 @php
-    // Sidebar icons, by route name (24px stroke icons).
-    $navIcons = [
-        'workspace.board' => '<path d="M9 6h12M9 12h12M9 18h12M2 5l2 2 3-4M2 11l2 2 3-4M2 17l2 2 3-4"/>',
-        'sales.index' => '<path d="m2 18 7-7 4 4 9-10M15 5h7v7"/>',
-        'workspace.close' => '<rect x="4" y="10" width="16" height="11" rx="3"/><path d="M7 10V7a5 5 0 0 1 10 0v3m-5 5v2"/>',
-        'dashboard' => '<rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/>',
-        'sales.index' => '<path d="M3 3v18h18"/><path d="m7 15 4-4 3 3 5-6"/>',
-        'imports.index' => '<path d="M12 15V3"/><path d="m7 8 5-5 5 5"/><path d="M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/>',
-        'imports.review' => '<path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h5"/><path d="M14 3v5h5"/><path d="M19 8v3"/><circle cx="16.5" cy="16.5" r="3"/><path d="m21 21-2.4-2.4"/>',
-        'customers.index' => '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.4 3.4-5.5 6.5-5.5s5.7 2.1 6.5 5.5"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18.5 14.8c1.6.8 2.7 2.6 3 5.2"/>',
-        'inventory.index' => '<path d="M21 8 12 3 3 8v8l9 5 9-5V8Z"/><path d="m3 8 9 5 9-5"/><path d="M12 13v8"/>',
-        'reports.show' => '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
-        'invoices.index' => '<path d="M6 3h12v18l-3-2-3 2-3-2-3 2V3Z"/><path d="M9 8h6M9 12h6M9 16h3"/>',
-        'ledger.index' => '<path d="M4 4h12a4 4 0 0 1 4 4v12H8a4 4 0 0 1-4-4V4Z"/><path d="M8 9h8M8 13h8M8 17h5"/>',
-        'payroll.index' => '<path d="M3 7a2 2 0 0 1 2-2h13v4"/><path d="M3 7v11a2 2 0 0 0 2 2h15V9H5a2 2 0 0 1-2-2Z"/><circle cx="16" cy="14.5" r="1.2"/>',
-        'distributors.index' => '<path d="M3 6h11v10H3z"/><path d="M14 9h4l3 3v4h-7"/><circle cx="7" cy="17.5" r="1.8"/><circle cx="17" cy="17.5" r="1.8"/>',
-        'aliases.index' => '<path d="M3 6h11v10H3z"/><path d="M14 9h4l3 3v4h-7"/><circle cx="7" cy="17.5" r="1.8"/><circle cx="17" cy="17.5" r="1.8"/>',
-        'reps.index' => '<circle cx="12" cy="7.5" r="3.5"/><path d="M5 20c.9-3.6 3.6-5.5 7-5.5s6.1 1.9 7 5.5"/><path d="M12 14.5v3"/>',
-        'products.index' => '<path d="M21 8 12 3 3 8v8l9 5 9-5V8Z"/><path d="m3 8 9 5 9-5"/><path d="M12 13v8"/>',  // Inventory, for people who see products but not stock
-        'openings.index' => '<path d="M4 20h16"/><path d="M6 16V9M10 16V5M14 16v-5M18 16V8"/>',
-        'users.index' => '<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4.2-6 8-6s7 2 8 6"/><path d="m17.5 3.5 1.5 1.5 3-3"/>',
-        'company.edit' => '<path d="M4 21V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v16"/><path d="M16 9h2a2 2 0 0 1 2 2v10"/><path d="M8 7h4M8 11h4M8 15h4M3 21h18"/>',
-        'activity.index' => '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
-        'my.index' => '<path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21Z"/><circle cx="12" cy="9.5" r="2.5"/>',
-    ];
     $user = auth()->user();
 @endphp
 
@@ -85,32 +60,7 @@
         </div>
 
 
-        <nav aria-label="Pages" class="flex flex-1 flex-col gap-0.5 overflow-y-auto py-2 [scrollbar-width:thin]">
-            @foreach ($navGroups as $group => $items)
-                @if ($group)
-                    <span class="sb-label nav-group">{{ $group }}</span>
-                    @unless ($loop->first)<hr class="sb-only nav-rule" aria-hidden="true">@endunless
-                @endif
-                @foreach ($items as $item)
-                    <a href="{{ $item['url'] }}" @if ($item['active']) aria-current="page" @endif class="side-link" title="{{ $item['label'] }}">
-                        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{!! $navIcons[$item['route']] ?? '<circle cx="12" cy="12" r="3"/>' !!}</svg>
-                        <span class="sb-label flex-1">{{ $item['label'] }}</span>
-                        @if ($item['badge'])
-                            <span class="side-badge rounded-[10px] bg-warn-soft px-[7px] text-[11px] font-extrabold text-warn">{{ $item['badge'] }}</span>
-                        @endif
-                    </a>
-                @endforeach
-            @endforeach
-            @if (($user->can('invoices.view') && $user->can('invoices.issue')) || ($user->can('ledger.view') && $user->can('ledger.record')))
-                <a href="{{ asset('offline/index.html') }}" data-no-soft class="side-link" title="Offline work">
-                    <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="5" y="2" width="14" height="20" rx="3"/><path d="M10 18h4M12 6v7m-3-3 3 3 3-3"/></svg>
-                    <span class="sb-label">Offline work</span>
-                </a>
-            @endif
-            @if ($user->isOwner())
-                <a href="{{ route('offline.devices') }}" class="side-link" title="Offline devices"><x-icon name="shield" /><span class="sb-label">Offline devices</span></a>
-            @endif
-        </nav>
+        @include('partials.sidebar-pages')
 
         <div class="flex flex-col gap-2 border-t border-line px-1 pt-3">
             <div class="sb-user flex items-center gap-2.5 rounded-[14px] bg-sunk px-3 py-2.5" title="{{ $user->name }} · {{ $user->roleLabel() }}">
@@ -130,7 +80,7 @@
     </aside>
     <div class="sidebar-backdrop" data-sidebar-close aria-hidden="true"></div>
 
-    <div class="flex min-w-0 flex-1 flex-col">
+    <div class="flex min-w-0 flex-1 flex-col" data-workspace>
         <header class="workspace-bar">
             <div class="flex min-w-0 items-center gap-2">
             <button type="button" class="icon-btn lg:hidden" data-sidebar-open aria-controls="sidebar" aria-expanded="false" aria-label="Open menu">
@@ -190,8 +140,8 @@
         </main>
         <nav aria-label="Quick navigation" class="phone-tabs no-print" data-swap="phone-tabs">
             @foreach (collect($navGroups)->flatten(1)->keyBy('route')->only(['dashboard','invoices.index','ledger.index','customers.index']) as $item)
-                <a href="{{ $item['url'] }}" @if ($item['active']) aria-current="page" @endif>
-                    <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">{!! $navIcons[$item['route']] !!}</svg>
+                <a href="{{ $item['url'] }}" @if ($item['active'] || ($item['route'] === 'invoices.index' && request()->routeIs('invoices.*')) || ($item['route'] === 'ledger.index' && request()->routeIs('ledger.*','suppliers.*'))) aria-current="page" @endif>
+                    <x-icon :name="$item['icon']" :size="19" />
                     {{ $item['route'] === 'ledger.index' ? 'Ledger' : $item['label'] }}
                 </a>
             @endforeach
