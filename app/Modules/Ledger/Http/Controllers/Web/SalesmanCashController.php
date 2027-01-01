@@ -30,10 +30,19 @@ class SalesmanCashController
         $salesman = $chosen ? User::find($chosen) : null;
         $period = Period::fromRequest($request);
 
+        $showChallans = $request->query('view') === 'challans';
+        $status = $request->query('status');
+        if (! in_array($status, ['waiting', 'received'], true)) {
+            $status = 'all';
+        }
+
         return view('ledger::cash', [
+            'showChallans' => $showChallans,
+            'waiting' => $salesman ? $this->cash->waitingCount($salesman) : 0,
+            'status' => $status,
             'office' => $office, 'summary' => $summary, 'salesman' => $salesman, 'period' => $period,
-            'ledger' => $salesman ? $this->cash->ledger($salesman, $period->startOfMonth(), $period->endOfMonth()->min(today()->toImmutable())->max($period->startOfMonth())) : null,
-            'challans' => $salesman ? $this->cash->challans($salesman) : collect(),
+            'ledger' => $salesman && ! $showChallans ? $this->cash->ledger($salesman, $period->startOfMonth(), $period->endOfMonth()->min(today()->toImmutable())->max($period->startOfMonth())) : null,
+            'challans' => $salesman && $showChallans ? $this->cash->challans($salesman, $status) : null,
             'loose' => $salesman ? round((float) $this->cash->loose($salesman, today()->toImmutable())->sum('p.amount'), 2) : 0,
         ]);
     }
@@ -46,7 +55,7 @@ class SalesmanCashController
             return back()->withErrors(['challan_date' => $e->getMessage()])->withInput();
         }
 
-        return redirect()->route('ledger.cash', ['salesman' => $challan->collected_by, 'period' => $challan->challan_date->format('Y-m')])
+        return redirect()->route('ledger.cash', ['view' => 'challans', 'salesman' => $challan->collected_by, 'period' => $challan->challan_date->format('Y-m')])
             ->with('status', "Challan {$challan->number} made for ".fmt_rs($challan->amount, 2).'. Print it and hand it in with the cash.');
     }
 
