@@ -8,6 +8,7 @@ use App\Modules\Ledger\Enums\PaymentType;
 use App\Modules\Ledger\Models\CashChallan;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Query\Builder;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
@@ -83,11 +84,18 @@ class SalesmanCash
         return ['opening' => round($opening, 2), 'rows' => $rows, 'closing' => $balance];
     }
 
-    /** The salesman's challans, newest first. */
-    public function challans(User $salesman): Collection
+    /** Count open handovers independently of the visible page and status filter. */
+    public function waitingCount(User $salesman): int
+    {
+        return CashChallan::where('collected_by', $salesman->id)->whereNull('received_at')->count();
+    }
+
+    public function challans(User $salesman, string $status): LengthAwarePaginator
     {
         return CashChallan::where('collected_by', $salesman->id)->with('receivedBy:id,name')->withCount('payments')
-            ->orderByDesc('challan_date')->orderByDesc('id')->limit(50)->get();
+            ->when($status === 'waiting', fn ($q) => $q->whereNull('received_at'))
+            ->when($status === 'received', fn ($q) => $q->whereNotNull('received_at'))
+            ->orderByDesc('challan_date')->orderByDesc('id')->paginate(50)->withQueryString();
     }
 
     /** Cash collected on or before the day and not yet on a challan. */

@@ -90,6 +90,42 @@ class SalesmanCashTest extends TestCase
         $this->assertNull(Payment::where('amount', 700)->value('cash_challan_id'));
     }
 
+    public function test_challan_tabs_filter_all_dates_and_respect_the_collector(): void
+    {
+        $staff = User::factory()->role('accountant')->create();
+        $salesman = User::factory()->role('salesman')->create();
+        $other = User::factory()->role('salesman')->create();
+        $this->actingAs($staff);
+        $this->collect($salesman, 400, '2026-11-21');
+        $this->post('/ledger/cash/challans', ['salesman' => $salesman->id, 'challan_date' => '2026-11-22'])
+            ->assertRedirect(route('ledger.cash', ['view' => 'challans', 'salesman' => $salesman->id, 'period' => '2026-11']));
+        $challan = CashChallan::sole();
+        $url = '/ledger/cash?view=challans&period=2026-10&salesman='.$salesman->id;
+        $this->get($url.'&status=waiting')->assertOk()->assertSee($challan->number)->assertSee('Mark received')
+            ->assertDontSee('id="cash-ledger-h"', false);
+        $this->get($url.'&status=received')->assertDontSee($challan->number);
+        $this->actingAs($other)->get($url)->assertDontSee($challan->number)->assertDontSee('Cash in hand by salesman');
+        $this->actingAs($salesman)->get($url)->assertSee($challan->number)->assertDontSee('Mark received');
+        $this->actingAs($staff)->post('/ledger/cash/challans/'.$challan->id.'/receive')->assertSessionHasNoErrors();
+        $this->get($url.'&status=received')->assertSee($challan->number)->assertDontSee('Mark received');
+        $this->get($url.'&status=waiting')->assertDontSee($challan->number);
+    }
+
+    public function test_waiting_challans_are_found_even_beyond_the_latest_fifty(): void
+    {
+        $salesman = User::factory()->role('salesman')->create();
+        $this->actingAs($salesman);
+        foreach (range(1, 51) as $i) {
+            CashChallan::create(['number' => 'CC-test-'.$i, 'collected_by' => $salesman->id,
+                'challan_date' => '2026-11-21', 'amount' => 100, 'created_by' => $salesman->id,
+                'received_at' => $i === 1 ? null : now()]);
+        }
+        $url = '/ledger/cash?view=challans';
+        $this->get($url)->assertOk()->assertSee('Challans (1 waiting)')->assertSee('page=2');
+        $this->get($url.'&status=waiting')->assertOk()->assertSee('CC-test-1<', false)->assertDontSee('CC-test-51');
+        $this->get($url.'&page=2')->assertOk()->assertSee('CC-test-1<', false);
+    }
+
     public function test_a_closed_month_cannot_get_a_challan(): void
     {
         $salesman = User::factory()->role('salesman')->create();
