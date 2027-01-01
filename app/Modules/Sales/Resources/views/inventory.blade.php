@@ -40,6 +40,21 @@
                     @if ($previousClosed)<span id="opening-locked" class="font-semibold">{{ $period->subMonth()->format('F Y') }} is closed, so Opening can’t change here: enter a physical count in Closing, or reopen {{ $period->subMonth()->format('F') }} on the Closing checklist.</span>@endif
                 @endif
             </p>
+            @if ($canReceive)
+                @php($prev = $period->subMonth())
+                <details class="rounded-2xl border border-line px-4 py-3 text-[13px]">
+                    <summary class="cursor-pointer font-semibold">How to correct stock</summary>
+                    <ol class="m-0 mt-2 flex list-decimal flex-col gap-1.5 pl-5 text-muted">
+                        <li><b class="text-ink">This month’s stock:</b> change In, Out or Closing (count) and press the row’s Save. Every change shows on the product’s stock card (eye icon), so nothing is lost.</li>
+                        <li><b class="text-ink">Counted the stock?</b> Type the real number in Closing (count) and Save: the closing ends at that number.</li>
+                        <li><b class="text-ink">Opening is grey?</b> This month’s opening is last month’s closing, and a closed month is locked. Usually a count in Closing is enough.</li>
+                        @can('months.close')
+                            <li><b class="text-ink">Last month’s closing really wrong?</b> Open the <a href="{{ route('workspace.close', ['period' => $prev->format('Y-m')]) }}">Closing checklist for {{ $prev->format('F Y') }}</a> and press Reopen. Come back to Inventory for {{ $period->format('F Y') }}, fix Opening and Save. Then close {{ $prev->format('F') }} again straight away: while it is open, its figures and payroll can change.</li>
+                        @endcan
+                    </ol>
+                    <p class="m-0 mt-2 text-muted">The month chosen at the top applies to every page: check it before you start.</p>
+                </details>
+            @endif
         @endif
         <div class="table-wrap">
             <table class="data" data-cards="1 5 9 10">

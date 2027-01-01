@@ -125,7 +125,8 @@ class InventoryCorrectionTest extends TestCase
 
         $this->get('/inventory?edit=1&period=2026-12')->assertOk()
             ->assertSee('November 2026 is closed, so Opening can’t change here', false)
-            ->assertSee('readonly title="November 2026 is closed', false);
+            ->assertSee('readonly title="November 2026 is closed', false)
+            ->assertSee('How to correct stock')->assertSee('Closing checklist for November 2026')->assertSee('period=2026-11', false);
 
         $was = $this->get('/inventory?period=2026-12')->viewData('rows')->firstWhere('id', $gyn->id);
         $this->putJson("/inventory/products/{$gyn->id}?period=2026-12", ['opening' => $was['opening'] + 5, 'opening_was' => $was['opening']])
