@@ -31,6 +31,20 @@ class InventoryCorrectionTest extends TestCase
         return User::whereHas('role', fn ($q) => $q->where('is_owner', true))->firstOrFail();
     }
 
+    public function test_stock_search_uses_names_and_codes_before_pagination_and_keeps_edit_controls(): void
+    {
+        $this->actingAs($this->owner());
+        $product = Product::orderBy('name')->get()->last();
+        $product->update(['code' => 'ZX97']);
+        $url = '/inventory?period=2026-10&edit=1&stock_per_page=10&stock_search=';
+        $this->get($url.'zx97')->assertOk()->assertSee('1 match for')
+            ->assertSee('form="product-'.$product->id.'"', false)->assertSee('Total · all products')
+            ->assertSee('name="edit" value="1"', false)->assertSee('Clear search');
+        $this->get($url.urlencode($product->name))->assertOk()->assertSee('form="product-'.$product->id.'"', false);
+        $this->get($url.'unlisted&reorder=1')->assertOk()->assertSee('No matching products')
+            ->assertSee('name="reorder" value="1"', false)->assertDontSee('form="product-', false);
+    }
+
     public function test_the_owner_corrects_name_code_and_starting_stock_in_the_row(): void
     {
         $gyn = Product::where('code', 'GYN')->firstOrFail();
