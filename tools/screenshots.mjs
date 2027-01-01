@@ -25,7 +25,15 @@ const pages = [
     ['uploads', `/imports?${P}`],
     ['customers', `/customers?${P}`],
     ['customers-filtered', `/customers?${P}&product=1`],
+    ['supplier-ledger', `/ledger/suppliers?${P}`],
+    ['salesman-cash', `/ledger/cash?${P}`],
+    ['stock-edit', `/inventory?edit=1&${P}`],
+    ['invoice-entry', `/invoices?new=1&${P}`],
+    ['invoice-return', `/invoices?kind=return&${P}`],
+    ['transfer-out', `/invoices?kind=transfer_out&${P}`],
 ];
+
+import { checkWorkflowControls } from './workflow-controls.mjs';
 
 fs.mkdirSync(OUT, { recursive: true });
 const browser = await chromium.launch();
@@ -40,6 +48,7 @@ for (const [mode, viewport, theme] of [['light', { width: 1440, height: 900 }, '
     await page.click('form[action$="/login"] button.btn-primary');
     await page.waitForURL((url) => !url.pathname.endsWith('/login'), { timeout: 30000 });
 
+    await checkWorkflowControls(page, BASE, P);
     for (const [name, path] of pages) {
         try {
             const response = await page.goto(BASE + path, { waitUntil: 'networkidle' });
