@@ -13,6 +13,9 @@ Route::middleware(['auth', 'permission:ledger.view', 'all-distributors'])->prefi
     Route::get('all', 'all')->name('all');
     Route::post('/', 'store')->middleware('permission:stock.receive')->name('store');
     Route::post('{supplier}/payments', 'pay')->middleware('permission:ledger.record')->name('pay');
+    // Correcting a payment entered wrongly: the same permission as removing a customer payment.
+    Route::put('{supplier}/payments/{payment}', 'updatePayment')->whereNumber('payment')->middleware('permission:ledger.remove')->name('payments.update');
+    Route::delete('{supplier}/payments/{payment}', 'removePayment')->whereNumber('payment')->middleware('permission:ledger.remove')->name('payments.destroy');
 });
 Route::post('inventory/receipts/{receipt}/supplier', [SupplierController::class, 'link'])
     ->middleware(['auth', 'permission:stock.receive'])->name('suppliers.link');

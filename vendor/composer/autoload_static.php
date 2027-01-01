@@ -698,6 +698,7 @@ class ComposerStaticInit0e6de3b79a3dda2d0b54f19b21204638
         'App\\Modules\\Ledger\\Actions\\CancelCashChallan' => __DIR__ . '/../..' . '/app/Modules/Ledger/Actions/CancelCashChallan.php',
         'App\\Modules\\Ledger\\Actions\\ClearTestData' => __DIR__ . '/../..' . '/app/Modules/Ledger/Actions/ClearTestData.php',
         'App\\Modules\\Ledger\\Actions\\CreateSupplier' => __DIR__ . '/../..' . '/app/Modules/Ledger/Actions/CreateSupplier.php',
+        'App\\Modules\\Ledger\\Actions\\EditSupplierPayment' => __DIR__ . '/../..' . '/app/Modules/Ledger/Actions/EditSupplierPayment.php',
         'App\\Modules\\Ledger\\Actions\\LinkSupplierReceipt' => __DIR__ . '/../..' . '/app/Modules/Ledger/Actions/LinkSupplierReceipt.php',
         'App\\Modules\\Ledger\\Actions\\MakeCashChallan' => __DIR__ . '/../..' . '/app/Modules/Ledger/Actions/MakeCashChallan.php',
         'App\\Modules\\Ledger\\Actions\\PaySupplier' => __DIR__ . '/../..' . '/app/Modules/Ledger/Actions/PaySupplier.php',

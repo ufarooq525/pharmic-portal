@@ -41,6 +41,8 @@ class CorrectProductRequest extends FormRequest
             'in_was' => ['required_with:in', 'numeric'],
             'out' => ['sometimes', 'required', 'numeric', 'min:0', 'max:9999999'],
             'out_was' => ['required_with:out', 'numeric'],
+            // The Owner's reason for changing a closed month without reopening it (ignored for anyone else).
+            'closed_reason' => ['nullable', 'string', 'max:200'],
             // A physical count of the closing stock.
             'closing' => ['sometimes', 'required', 'numeric', 'min:0', 'max:9999999'],
             'closing_was' => ['required_with:closing', 'numeric'],

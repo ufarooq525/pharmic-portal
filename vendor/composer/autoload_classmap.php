@@ -187,6 +187,7 @@ return array(
     'App\\Modules\\Ledger\\Actions\\CancelCashChallan' => $baseDir . '/app/Modules/Ledger/Actions/CancelCashChallan.php',
     'App\\Modules\\Ledger\\Actions\\ClearTestData' => $baseDir . '/app/Modules/Ledger/Actions/ClearTestData.php',
     'App\\Modules\\Ledger\\Actions\\CreateSupplier' => $baseDir . '/app/Modules/Ledger/Actions/CreateSupplier.php',
+    'App\\Modules\\Ledger\\Actions\\EditSupplierPayment' => $baseDir . '/app/Modules/Ledger/Actions/EditSupplierPayment.php',
     'App\\Modules\\Ledger\\Actions\\LinkSupplierReceipt' => $baseDir . '/app/Modules/Ledger/Actions/LinkSupplierReceipt.php',
     'App\\Modules\\Ledger\\Actions\\MakeCashChallan' => $baseDir . '/app/Modules/Ledger/Actions/MakeCashChallan.php',
     'App\\Modules\\Ledger\\Actions\\PaySupplier' => $baseDir . '/app/Modules/Ledger/Actions/PaySupplier.php',

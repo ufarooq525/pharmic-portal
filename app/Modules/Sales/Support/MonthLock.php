@@ -61,6 +61,12 @@ class MonthLock
         self::$closed = null;
     }
 
+    /** @return list<string> the closed months, as Y-m */
+    public static function closedMonths(): array
+    {
+        return array_keys(self::closed());
+    }
+
     /** @return array<string, ClosedMonth> */
     private static function closed(): array
     {

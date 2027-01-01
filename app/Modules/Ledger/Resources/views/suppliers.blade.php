@@ -107,12 +107,42 @@
                 @endunless
             @endcan
             @if($rows)
+                {{-- A payment entered wrongly can be corrected or removed (same permission as removing a customer payment). --}}
+                @php($fixPayments = ! $all && auth()->user()->can('ledger.remove'))
                 <div class="table-wrap">
                     <table class="data" data-cards="{{ $all ? '1 3 9 2 4 5 6 7 8 10' : '2 8 1 3 4 5 6 7 9' }}">
-                        <thead><tr>@foreach($headings as $key=>$heading)<th @class(['r'=>$key>=3+$shift && $key<=7+$shift])>{{ $heading }}</th>@endforeach</tr></thead>
+                        <thead><tr>@foreach($headings as $key=>$heading)<th @class(['r'=>$key>=3+$shift && $key<=7+$shift])>{{ $heading }}</th>@endforeach
+                            @if($fixPayments)<th class="sticky-end no-print"><span class="sr-only">Correct</span></th>@endif</tr></thead>
                         <tbody>
-                        @foreach($rows as $row)
-                            <tr>@foreach($row as $key=>$value)<td @class(['r'=>$key>=3+$shift && $key<=7+$shift,'font-bold'=>$key===7+$shift])>{{ $value }}</td>@endforeach</tr>
+                        @foreach($rows as $i => $row)
+                            <tr>@foreach($row as $key=>$value)<td @class(['r'=>$key>=3+$shift && $key<=7+$shift,'font-bold'=>$key===7+$shift])>{{ $value }}</td>@endforeach
+                                @if($fixPayments)
+                                    <td class="sticky-end no-print whitespace-nowrap text-right">
+                                        @if($p = $payments[$i] ?? null)
+                                            <button type="button" popovertarget="pay-{{ $p['id'] }}" class="btn btn-sm" aria-label="Correct payment #{{ $p['id'] }}">Edit</button>
+                                            <div id="pay-{{ $p['id'] }}" popover class="m-auto w-[min(520px,calc(100vw-32px))] whitespace-normal rounded-2xl border border-line bg-surface p-5 text-left shadow-lg backdrop:bg-ink/20">
+                                                <div class="mb-3 flex items-start justify-between gap-3">
+                                                    <h3 class="m-0 text-[15px] font-bold">Correct payment #{{ $p['id'] }} · {{ $supplier->name }}</h3>
+                                                    <button type="button" popovertarget="pay-{{ $p['id'] }}" popovertargetaction="hide" class="btn btn-sm">Close</button>
+                                                </div>
+                                                <form method="post" action="{{ route('suppliers.payments.update', [$supplier, $p['id']]) }}" class="flex flex-wrap items-end gap-3">
+                                                    @csrf @method('put')
+                                                    <label class="grid gap-1 max-sm:w-full">Date paid<input class="field" type="date" name="paid_on" value="{{ $p['paid_on'] }}" max="{{ today()->toDateString() }}" required></label>
+                                                    <label class="grid gap-1 max-sm:w-full">Paid (Rs)<input class="field num" type="number" min="0.01" step="0.01" name="amount" value="{{ $p['amount'] }}" required></label>
+                                                    <label class="grid gap-1 max-sm:w-full">Reference<input class="field" name="reference" maxlength="100" value="{{ $p['reference'] }}"></label>
+                                                    <button class="btn btn-primary">Save correction</button>
+                                                </form>
+                                                <form method="post" action="{{ route('suppliers.payments.destroy', [$supplier, $p['id']]) }}" class="mt-3"
+                                                      data-confirm="Remove payment #{{ $p['id'] }} of Rs {{ number_format($p['amount'], 2) }} to {{ $supplier->name }}? The balance goes back up by this amount. The activity log keeps a record.">
+                                                    @csrf @method('delete')
+                                                    <button class="btn btn-sm text-bad">Remove this payment</button>
+                                                </form>
+                                                <p class="m-0 mt-3 text-[13px] text-muted">Every correction is kept in the activity log with the old and new date, amount and reference. A payment in a closed month can’t change.</p>
+                                            </div>
+                                        @endif
+                                    </td>
+                                @endif
+                            </tr>
                         @endforeach
                         </tbody>
                     </table>

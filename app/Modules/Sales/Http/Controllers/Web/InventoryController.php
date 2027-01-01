@@ -44,6 +44,9 @@ class InventoryController
             'editRows' => ($canReceive || $canEditRates) && $request->boolean('edit'),
             // keyBy keeps the last of each product: newest first, so that is its first opening entry (the one Save changes).
             'previousClosed' => MonthLock::isClosed(Period::fromRequest($request)->subMonth()),
+            'periodClosed' => MonthLock::isClosed(Period::fromRequest($request)),
+            // The Owner may change a closed month's stock without reopening it, giving a reason.
+            'ownerEditsClosed' => $request->user()->isOwner(),
             'starting' => StockMovement::where('type', StockMovementType::Opening)->orderByDesc('id')->get(['product_id', 'units', 'moved_on'])->keyBy('product_id'),
         ]);
     }
@@ -51,7 +54,7 @@ class InventoryController
     /** Saves one product's row: name, code, starting stock (each only with its permission). */
     public function correct(CorrectProductRequest $request, Product $product, CorrectProduct $correct): RedirectResponse
     {
-        $correct->handle($product, $request->validated(), Period::fromRequest($request));
+        $correct->handle($product, $request->validated(), Period::fromRequest($request), $request->user());
 
         return back()->with('status', "{$product->fresh()->name} saved. Every month’s balance is worked out from the starting stock again.");
     }
