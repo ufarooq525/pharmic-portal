@@ -3,6 +3,7 @@
 namespace App\Modules\Ledger\Http\Controllers\Web;
 
 use App\Modules\Ledger\Actions\CreateSupplier;
+use App\Modules\Ledger\Actions\EditSupplierPayment;
 use App\Modules\Ledger\Actions\LinkSupplierReceipt;
 use App\Modules\Ledger\Actions\PaySupplier;
 use App\Modules\Ledger\Http\Requests\SupplierEntryRequest;
@@ -102,6 +103,20 @@ class SupplierController
         $action->handle($supplier, $request->validated());
 
         return to_route('suppliers.index', [$supplier, 'period' => substr($request->validated('paid_on'), 0, 7)])->with('status', 'Supplier payment recorded.');
+    }
+
+    public function updatePayment(SupplierEntryRequest $request, SupplierAccount $supplier, int $payment, EditSupplierPayment $action): RedirectResponse
+    {
+        $action->update($supplier, $payment, $request->validated());
+
+        return back()->with('status', 'Supplier payment corrected. The activity log keeps what it was.');
+    }
+
+    public function removePayment(SupplierAccount $supplier, int $payment, EditSupplierPayment $action): RedirectResponse
+    {
+        $action->remove($supplier, $payment);
+
+        return back()->with('status', 'Supplier payment removed. The activity log keeps what it was.');
     }
 
     public function link(SupplierEntryRequest $request, StockReceipt $receipt, LinkSupplierReceipt $action): RedirectResponse

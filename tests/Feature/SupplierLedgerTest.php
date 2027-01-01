@@ -8,11 +8,13 @@ use App\Modules\Catalog\Models\Product;
 use App\Modules\Distribution\Models\Distributor;
 use App\Modules\Ledger\Models\SupplierAccount;
 use App\Modules\Ledger\Repositories\LedgerRepository;
+use App\Modules\Sales\Actions\CloseMonth;
 use App\Modules\Sales\Models\StockReceipt;
 use App\Modules\Sales\Support\MonthLock;
 use Carbon\CarbonImmutable;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 class SupplierLedgerTest extends TestCase
@@ -49,6 +51,45 @@ class SupplierLedgerTest extends TestCase
         $this->assertDatabaseCount('payments', 0);
         $this->post('/inventory/receipts/'.StockReceipt::firstOrFail()->id.'/revert')->assertSessionHasNoErrors();
         $this->get($url.'?period=2026-09')->assertViewHas('closing', '(437,350.00)');
+    }
+
+    public function test_a_wrong_supplier_payment_is_corrected_or_removed_and_the_log_keeps_the_old_figures(): void
+    {
+        $supplier = SupplierAccount::create(['name' => 'Medlea pharma', 'opening_on' => '2026-09-01', 'opening_balance' => 1000]);
+        $url = '/ledger/suppliers/'.$supplier->id;
+        $this->post($url.'/payments', ['paid_on' => '2026-12-10', 'amount' => '3960000', 'reference' => 'CHQ-1'])->assertSessionHasNoErrors();
+        $id = DB::table('supplier_payments')->value('id');
+        $this->get($url.'?period=2026-12')->assertSee('Correct payment #'.$id)->assertSee('Remove this payment')->assertViewHas('closing', '(3,959,000.00)');
+
+        // Typed one zero too many and the wrong date.
+        $this->put("{$url}/payments/{$id}", ['paid_on' => '2026-12-11', 'amount' => '396000', 'reference' => 'CHQ-1'])->assertSessionHasNoErrors();
+        $this->get($url.'?period=2026-12')->assertViewHas('closing', '(395,000.00)');
+        $log = DB::table('activity_logs')->where('action', 'Edited supplier payment')->value('detail');
+        $this->assertStringContainsString('date 10 Dec 2026 → 11 Dec 2026', $log);
+        $this->assertStringContainsString('amount '.fmt_rs(3960000, 2).' → '.fmt_rs(396000, 2), $log);
+
+        // Another supplier's URL can't reach it.
+        $other = SupplierAccount::create(['name' => 'Other', 'opening_on' => '2026-09-01', 'opening_balance' => 0]);
+        $this->put("/ledger/suppliers/{$other->id}/payments/{$id}", ['paid_on' => '2026-12-11', 'amount' => '1'])->assertNotFound();
+
+        // Removed: the balance goes back, the log keeps what it was.
+        $this->delete("{$url}/payments/{$id}")->assertSessionHasNoErrors();
+        $this->assertDatabaseCount('supplier_payments', 0);
+        $this->get($url.'?period=2026-12')->assertViewHas('closing', '1,000.00');
+        $this->assertStringContainsString(fmt_rs(396000, 2).' of 11 Dec 2026, reference “CHQ-1”', DB::table('activity_logs')->where('action', 'Removed supplier payment')->value('detail'));
+
+        // A closed month can't change, and staff without ledger.remove get no Edit.
+        $this->post($url.'/payments', ['paid_on' => '2026-11-10', 'amount' => '50'])->assertSessionHasNoErrors();
+        $id = DB::table('supplier_payments')->value('id');
+        CloseMonth::run(CarbonImmutable::parse('2026-11-01'), auth()->user());
+        $this->put("{$url}/payments/{$id}", ['paid_on' => '2026-11-10', 'amount' => '60'])->assertSessionHasErrors('month');
+        $role = Role::create(['name' => 'Accounts clerk']);
+        foreach (['ledger.view', 'ledger.record'] as $permission) {
+            $role->permissionRows()->create(['permission' => $permission]);
+        }
+        $this->actingAs(User::factory()->withRole($role)->create());
+        $this->get($url.'?period=2026-11')->assertOk()->assertDontSee('Remove this payment');
+        $this->delete("{$url}/payments/{$id}")->assertForbidden();
     }
 
     public function test_all_suppliers_total_matches_each_statement_and_shows_what_the_market_owes(): void

@@ -25,6 +25,7 @@ class SupplierLedger
         $balance = 0;
         $rows = [];
         $order = [];
+        $paymentRows = [];
         $debit = $credit = 0;
         if ($supplier->opening_on && $supplier->opening_on->toDateString() <= $to) {
             $balance = (int) round((float) $supplier->opening_balance * 100);
@@ -50,6 +51,9 @@ class SupplierLedger
                 $r->receipt ? self::money($dr) : '', $cr ? self::money($cr) : '',
                 self::money($balance), fmt_timestamp($r->created_at),
             ];
+            if (! $r->receipt) {
+                $paymentRows[count($rows) - 1] = ['id' => $r->id, 'paid_on' => $date, 'amount' => (float) $r->payment, 'reference' => $r->reference];
+            }
             // Same order as the statement, so rows from several suppliers interleave by date.
             $order[] = sprintf('%s|%d|%s|%010d', $date, $r->kind, $r->created_at, $r->id);
         }
@@ -60,7 +64,7 @@ class SupplierLedger
         $credit = self::money($credit);
         $closing = self::money($balance);
 
-        return compact('rows', 'opening', 'debit', 'credit', 'closing', 'headings', 'paisa', 'order');
+        return compact('rows', 'opening', 'debit', 'credit', 'closing', 'headings', 'paisa', 'order') + ['payments' => $paymentRows];
     }
 
     /**
