@@ -32,7 +32,7 @@
         <form method="get" action="{{ route('ledger.direct') }}" class="flex flex-wrap items-end gap-2 no-print" aria-label="Medical rep ledger">
             <input type="hidden" name="period" value="{{ $period->format('Y-m') }}">
             <label class="label min-w-0" for="rep-ledger">Medical rep ledger
-                <select id="rep-ledger" name="rep" class="field mt-1" data-native required>
+                <select id="rep-ledger" name="rep" class="field mt-1" data-search required>
                     <option value="">Choose a medical rep</option>
                     @foreach ($reps as $id => $name)<option value="{{ $id }}">{{ $name }}</option>@endforeach
                 </select>
@@ -54,12 +54,12 @@
             <input type="hidden" name="period" value="{{ $period->format('Y-m') }}">
             @if (request('type'))<input type="hidden" name="type" value="{{ request('type') }}">@endif
             <label class="book-search">Find account
-                <input id="ledger-search" class="field" type="search" name="search" maxlength="255" placeholder="Name, code, phone, city" value="{{ request('search') }}">
+                <input id="ledger-search" class="field" type="search" name="search" maxlength="255" placeholder="Name, code, phone, city" enterkeyhint="search" value="{{ request('search') }}">
             </label>
             <button class="btn book-filter-toggle" type="button" aria-expanded="{{ request()->anyFilled(['area','balance','category','status','sort']) ? 'true' : 'false' }}" aria-controls="book-options">Filters &amp; sort</button>
             <div class="book-options" id="book-options">
                 <label>City / area
-                    <select name="area" class="field" data-native data-autosubmit>
+                    <select name="area" class="field" data-autosubmit>
                         <option value="">All areas</option>
                         @foreach ($areas as $area)
                             <option value="{{ $area }}" @selected(request('area') === $area)>{{ $area }}</option>

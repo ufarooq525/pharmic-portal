@@ -12,6 +12,14 @@ function enhance(input) {
     if (input.dataset.dateReady || input.closest('[data-drawer-source]')) return;
     input.dataset.dateReady = '1';
     const id = input.id;
+    // Flatpickr can roll 31 February into March. Never post the rolled-over date.
+    let invalidText = '';
+    function reflectTypedDate(dates, value, instance) {
+        const shown = instance.altInput;
+        if (dates.length) invalidText = '';
+        if (invalidText) shown.value = invalidText;
+        shown.setCustomValidity(invalidText ? 'Enter a valid date in dd-mm-yyyy format.' : '');
+    }
     const fp = flatpickr(input, {
         dateFormat: 'Y-m-d',
         altInput: true,
@@ -20,17 +28,42 @@ function enhance(input) {
         disableMobile: true,
         minDate: input.min || null,
         maxDate: input.max || null,
+        parseDate(text, format) {
+            const parsed = flatpickr.parseDate(text, format);
+            if (format !== 'd-m-Y') return parsed;
+            const parts = text.trim().match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})$/);
+            const valid = parts && parsed && parsed.getDate() === Number(parts[1])
+                && parsed.getMonth() + 1 === Number(parts[2]) && parsed.getFullYear() === Number(parts[3]);
+            invalidText = valid ? '' : text;
+            return valid ? parsed : undefined;
+        },
+        onChange: reflectTypedDate,
+        onClose: reflectTypedDate,
         // Keep the drawer's or panel's own stacking: open inside it rather than on <body>.
         appendTo: input.closest('#drawer, .row-panel') || undefined,
         onReady(_, __, instance) {
             const shown = instance.altInput;
             shown.placeholder = 'dd-mm-yyyy';
             shown.inputMode = 'numeric';
+            // A numeric phone keypad may have no dash key. Keep flatpickr's ISO form value.
+            shown.addEventListener('input', () => {
+                invalidText = '';
+                shown.setCustomValidity('');
+                if (/^\d{8}$/.test(shown.value)) {
+                    shown.value = shown.value.replace(/^(\d{2})(\d{2})(\d{4})$/, '$1-$2-$3');
+                }
+            });
+            shown.addEventListener('keydown', event => {
+                if (event.key !== 'Escape' || !instance.isOpen) return;
+                event.preventDefault();
+                event.stopPropagation();
+                instance.close();
+            });
             shown.required = input.required;
             shown.disabled = input.disabled;
             // The visible box takes the field's id, so its <label for> and error links still point at it.
             if (id) { input.id = `${id}-value`; shown.id = id; }
-            for (const attr of ['aria-invalid', 'aria-describedby']) {
+            for (const attr of ['aria-invalid', 'aria-describedby', 'aria-label', 'aria-labelledby']) {
                 if (input.hasAttribute(attr)) shown.setAttribute(attr, input.getAttribute(attr));
             }
         },

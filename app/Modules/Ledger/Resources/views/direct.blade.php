@@ -23,7 +23,7 @@
             </label>
         @endif
         <label class="label min-w-0">Medical rep
-            <select name="rep" class="field mt-1" data-native>
+            <select name="rep" class="field mt-1" data-search>
                 <option value="">All reps</option>
                 @foreach ([0=>'Unassigned']+$reps->all() as $id=>$name)
                     <option value="{{ $id }}" @selected((string)$id===(string)$rep)>{{ $name }}</option>
@@ -31,7 +31,7 @@
             </select>
         </label>
         <label class="label min-w-0">Collected by
-            <select name="collector" class="field mt-1" data-native>
+            <select name="collector" class="field mt-1">
                 <option value="">All activity</option>
                 @foreach ([0=>'Unknown collector']+$collectors->all() as $id=>$name)
                     <option value="{{ $id }}" @selected((string)$id===(string)$collector)>{{ $name }}</option>

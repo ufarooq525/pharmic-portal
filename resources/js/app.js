@@ -13,7 +13,7 @@ import { setupCards } from './phone.js';
 import { focusPicker, priceInvoice, setupInvoice } from './invoice.js';
 import './date-fields.js';
 import { refreshMatching } from './receipt-matching.js';
-import './inline-validation.js';
+import { clearFieldError, showFieldError, focusField } from './inline-validation.js';
 
 const THEME_KEY = 'pharmic-theme';
 
@@ -516,6 +516,10 @@ function openDrawer(section, title) {
     // The hidden original stays on the page, so give the copy's ids a prefix to keep labels working.
     copy.querySelectorAll('[id]').forEach((el) => { el.id = 'dw-' + el.id; });
     copy.querySelectorAll('label[for]').forEach((el) => { el.htmlFor = 'dw-' + el.htmlFor; });
+    copy.querySelectorAll('[aria-describedby]').forEach((el) => {
+        const ids = el.getAttribute('aria-describedby').split(/\s+/);
+        el.setAttribute('aria-describedby', ids.map(id => copy.querySelector('#dw-' + CSS.escape(id)) ? 'dw-' + id : id).join(' '));
+    });
     copy.querySelectorAll('[list]').forEach((el) => el.setAttribute('list', 'dw-' + el.getAttribute('list')));
     // Fields in a table row belong to the row's form through form="…": keep them pointing at the renamed form.
     copy.querySelectorAll('[form]').forEach((el) => el.setAttribute('form', 'dw-' + el.getAttribute('form')));
@@ -536,7 +540,12 @@ function openDrawer(section, title) {
 }
 
 // Typing in the drawer marks it as changed, so closing it by accident asks first.
-drawerBody?.addEventListener('input', () => { drawerDirty = true; });
+drawerBody?.addEventListener('input', event => {
+    if (!event.target.matches('.dropdown-input')) drawerDirty = true;
+});
+drawerBody?.addEventListener('change', event => {
+    if (event.target.matches('select')) drawerDirty = true;
+});
 
 async function closeDrawer({ force = false } = {}) {
     if (!drawer || drawer.hidden) return;
@@ -780,6 +789,7 @@ drawer?.addEventListener('submit', (event) => {
 
 let savedMark = null;
 async function backgroundSubmit(form, inDrawer = false) {
+    form.querySelectorAll('input, select, textarea').forEach(clearFieldError);
     form.querySelectorAll('.field-error, [data-form-problem]').forEach((el) => el.remove());
     form.querySelectorAll('[aria-invalid]').forEach((el) => el.removeAttribute('aria-invalid'));
     lockButtons(form, true);
@@ -802,19 +812,17 @@ async function backgroundSubmit(form, inDrawer = false) {
 
         if (response.status === 422 && response.headers.get('content-type')?.includes('json')) {
             const body = JSON.parse(doc.body.textContent || '{}');
-            let placed = false;
+            let first;
+            const unplaced = [];
             Object.entries(body.errors || {}).forEach(([name, messages]) => {
                 const key = name.replace(/\.(\w+)/g, '[$1]');
                 const input = form.querySelector(`[name="${key}"], [name="${key}[]"]`);
-                if (inDrawer && input) {
-                    input.setAttribute('aria-invalid', 'true');
-                    (input.closest('div, fieldset') || input).appendChild(Object.assign(document.createElement('p'), { className: 'field-error', textContent: messages[0] }));
-                    placed = true;
-                }
+                if (inDrawer && input && showFieldError(input, messages[0])) first ??= input;
+                else unplaced.push(messages[0]);
             });
-            if (!placed) return fail(Object.values(body.errors || {}).flat()[0] || body.message || 'Please check the form.');
-            lockButtons(form, false);
-            form.querySelector('[aria-invalid]')?.focus();
+            if (!first || unplaced.length) fail(unplaced[0] || body.message || 'Please check the form.');
+            else lockButtons(form, false);
+            if (first) focusField(first);
             return;
         }
         if (!response.ok) {
@@ -1426,6 +1434,7 @@ function syncPaymentMethod(type) {
     const collector = type.form.elements.collected_by;
     if (collector) {
         collector.disabled = claim;
+        if (collector.tomselect) claim ? collector.tomselect.disable() : collector.tomselect.enable();
         collector.parentElement.hidden = claim;
     }
     refreshMatching(type.form);
