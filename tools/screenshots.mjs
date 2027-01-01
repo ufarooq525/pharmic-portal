@@ -3,6 +3,7 @@
 // Each page is captured three ways: desktop light, desktop dark, and a 390 px phone (light).
 import { chromium } from 'playwright';
 import fs from 'node:fs';
+import { checkLedgerControls } from './ledger-controls.mjs';
 
 const BASE = process.env.BASE || 'http://127.0.0.1:8000';
 const OUT = process.env.OUT || 'shots';
@@ -50,6 +51,7 @@ for (const [mode, viewport, theme] of [['light', { width: 1440, height: 900 }, '
             console.log(mode, name, 'FAILED', e.message.split('\n')[0]);
         }
     }
+    await checkLedgerControls(page, BASE, P);
     await context.close();
 }
 await browser.close();

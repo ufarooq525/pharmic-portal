@@ -29,6 +29,20 @@ class AccountsLedgerTest extends TestCase
         $this->owner = Distributor::sendsFiles()->firstOrFail();
     }
 
+    public function test_ledger_controls_keep_their_form_names_and_payment_precision(): void
+    {
+        $this->get('/ledger')->assertOk()
+            ->assertSee('id="rep-ledger" name="rep" class="field mt-1" data-search required', false)
+            ->assertSee('enterkeyhint="search"', false);
+        $this->get('/ledger/direct')->assertOk()
+            ->assertSee('name="rep" class="field mt-1" data-search', false)
+            ->assertDontSee('name="collector" class="field mt-1" data-native', false);
+        $this->get('/ledger?account=d:'.$this->owner->id)->assertOk()
+            ->assertSee('name="amount" type="number" required min="0.01" step="0.01" inputmode="decimal"', false)
+            ->assertSee('aria-describedby="amount-hint"', false)
+            ->assertSee('id="p-collector" name="collected_by" class="field"', false);
+    }
+
     public function test_directory_pages_a_thousand_direct_accounts_without_loading_the_whole_directory(): void
     {
         $direct = Distributor::direct()->id;
