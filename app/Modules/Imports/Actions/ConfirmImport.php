@@ -153,18 +153,29 @@ class ConfirmImport extends Action
      */
     private function registerCustomers(Import $import, CarbonImmutable $period): array
     {
-        $ids = [];
+        $customers = collect($import->customers);
+        $keys = $customers->map(fn ($c) => $this->matchKey($c['code'] ?? null, $c['name'], $c['area'] ?? null));
+        $existing = $keys->uniqueStrict()->chunk(500)
+            ->flatMap(fn ($chunk) => Customer::where('distributor_id', $import->distributor_id)->whereIn('match_key', $chunk)->get())
+            ->keyBy('match_key');
+        $activeReps = MedicalRep::where('is_active', true)
+            ->whereIntegerInRaw('id', $customers->pluck('rep_id')->filter()->unique())->pluck('id')->flip();
 
-        foreach ($import->customers as $c) {
-            $key = $this->matchKey($c['code'] ?? null, $c['name'], $c['area'] ?? null);
-            $customer = Customer::firstOrCreate(
+        $ids = [];
+        foreach ($customers as $index => $c) {
+            $key = $keys[$index];
+            if (isset($ids[$key])) {
+                continue;
+            }
+            // The unique distributor/key pair still resolves a concurrent registration.
+            $customer = $existing->get($key) ?? Customer::query()->createOrFirst(
                 ['distributor_id' => $import->distributor_id, 'match_key' => $key],
                 ['code' => $c['code'] ?? null, 'name' => $c['name'], 'area' => $c['area'] ?? null, 'first_seen' => $period, 'last_seen' => $period],
             );
 
             // The rep chosen for a new customer while the file was reviewed (before its lines are credited below).
-            if ($customer->wasRecentlyCreated && ($c['rep_id'] ?? null) && MedicalRep::whereKey($c['rep_id'])->where('is_active', true)->exists()) {
-                $customer->medicalReps()->sync([$c['rep_id'] => ['share_percent' => 100]]);
+            if ($customer->wasRecentlyCreated && $activeReps->has($c['rep_id'] ?? null)) {
+                $customer->medicalReps()->attach($c['rep_id'], ['share_percent' => 100]);
             }
 
             if ($customer->last_seen->lt($period)) {
