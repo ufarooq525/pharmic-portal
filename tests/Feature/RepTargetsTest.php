@@ -12,12 +12,14 @@ use App\Modules\Distribution\Models\MedicalRep;
 use App\Modules\Imports\Actions\ConfirmImport;
 use App\Modules\Imports\Enums\ImportStatus;
 use App\Modules\Imports\Models\Import;
+use App\Modules\Payroll\Actions\SetPackIncentiveStart;
 use App\Modules\Payroll\Repositories\IncentiveRepository;
 use App\Modules\Payroll\Repositories\PayrollRepository;
 use App\Modules\Sales\Support\MonthLock;
 use Carbon\CarbonImmutable;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 /** Monthly product targets for medical reps: set on the product's rates, shown on Rep performance and paid in payroll. */
@@ -83,6 +85,42 @@ class RepTargetsTest extends TestCase
     private function targets(): array
     {
         return $this->get('/reports/performance?period=2026-11&rep='.$this->rep->id)->assertOk()->viewData('targets');
+    }
+
+    public function test_snapshot_batches_reps_and_matches_their_individual_payslips(): void
+    {
+        $month = CarbonImmutable::parse('2026-11-01');
+        app(SetPackIncentiveStart::class)->handle($month);
+        $this->setTarget($this->gyn, 3, 500);
+        $this->confirmFile(3);
+        $ids = MedicalRep::where('is_active', true)->orderBy('id')->pluck('id');
+        $this->assertGreaterThanOrEqual(5, $ids->count());
+        foreach ($ids->take(3) as $i => $id) {
+            $this->post('/invoices', ['account' => 'd:'.$this->distributor->id, 'issued_on' => '2026-11-10',
+                'kind' => 'invoice', 'medical_rep' => $id, 'action' => 'issue',
+                'lines' => [['product_id' => $this->gyn->id, 'units' => $i + 1]]])->assertRedirect()->assertSessionHasNoErrors();
+        }
+
+        $payroll = app(PayrollRepository::class);
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+        try {
+            $snapshot = $payroll->snapshot($month);
+            $reads = collect(DB::getQueryLog())->pluck('query')->filter(fn ($sql) => str_starts_with(strtolower($sql), 'select'));
+        } finally {
+            DB::disableQueryLog();
+        }
+        $this->assertLessThanOrEqual(2, $reads->filter(fn ($sql) => str_contains($sql, 'payroll_adjustments'))->count());
+        $this->assertLessThanOrEqual(4, $reads->filter(fn ($sql) => str_contains($sql, 'invoice_lines'))->count());
+        foreach ($ids as $i => $id) {
+            $lines = $snapshot['breakdown'][$id];
+            $this->assertEquals(array_map(fn ($line) => (array) $line, $payroll->breakdown($month, $id)), $lines);
+            if ($i < 3) {
+                $this->assertEquals($i + 1, $lines[0]['products'][0]['units']);
+            }
+            $this->assertSame($i === 0, in_array('target', array_column($lines, 'basis'), true));
+            $this->assertSame($i === 0, in_array('pack', array_column($lines, 'basis'), true));
+        }
     }
 
     public function test_targets_are_dated_rates_and_a_row_saved_without_them_keeps_them(): void
