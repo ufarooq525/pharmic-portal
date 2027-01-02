@@ -124,6 +124,71 @@ class DistributorStockTest extends TestCase
         $this->get('/inventory?period=2026-11')->assertOk()->assertViewHas('atDistributors', null)->assertDontSee('Our stock + distributors’ stock');
     }
 
+    public function test_combined_inventory_names_the_distributors_behind_the_total_and_keeps_zero_distinct_from_unknown(): void
+    {
+        $file = $this->file();
+        $file->update(['stock_report' => ['period_from' => '2026-11-01', 'period_to' => '2026-11-30',
+            'items' => [['name' => $this->p->name, 'opening_units' => 80, 'closing_units' => 40]]],
+            'stock_report_checks' => array_map(fn ($key) => ['key' => $key, 'ok' => true], ['ssr_totals', 'ssr_period', 'ssr_distributor'])]);
+        $reported = $this->d;
+        [$other, $missing] = Distributor::sendsFiles()->whereKeyNot($reported->id)->take(2)->get();
+        $this->d = $other;
+        $this->file();
+        $this->save(39)->assertSessionHasNoErrors(); // 39 less 10 sold and 2 bonus.
+
+        $id = $this->p->id;
+        $url = '/inventory/combined?period=2026-11&product='.$id;
+        $page = $this->get($url)->assertOk()->assertSee('Packs by distributor')
+            ->assertSee('No confirmed file')->assertSee('name="product" data-search', false)
+            ->assertSee('name="distributor" data-search', false)
+            ->assertSee(route('sales.stock', ['period' => '2026-11', 'distributor' => $reported->id]));
+        $this->assertCount(1, $page->viewData('rows'));
+        $data = $page->viewData('atDistributors');
+        $lines = $data['breakdown'][$id];
+        $this->assertSame($reported->name, $lines[$reported->id]['name']);
+        $this->assertEquals(40, $lines[$reported->id]['packs']);
+        $this->assertSame('reported', $lines[$reported->id]['source']);
+        $this->assertSame($other->name, $lines[$other->id]['name']);
+        $this->assertEquals(27, $lines[$other->id]['packs']);
+        $this->assertSame('expected', $lines[$other->id]['source']);
+        $this->assertNull($lines[$missing->id]['packs']);
+        $this->assertEquals(67, $data['products'][$id]['packs']);
+        $this->assertEquals(67, array_sum(array_column($lines, 'packs')));
+        $page->assertSee('>67</td>', false)->assertSee('>40</strong>', false)->assertSee('>27</strong>', false);
+        $this->get('/inventory?period=2026-11')->assertOk()->assertSee('Packs by distributor')->assertSee('>27</strong>', false);
+
+        $this->save(12)->assertSessionHasNoErrors();
+        $this->get($url.'&distributor='.$other->id)->assertOk()->assertSee('>0</strong>', false)
+            ->assertViewHas('atDistributors', fn ($d) => $d['distributors'] === 1 && $d['products'][$id]['unknown'] === 0);
+        $this->get($url.'&distributor='.$missing->id)->assertOk()->assertSee('>Unknown</td>', false);
+        $this->get('/inventory/combined?period=2026-12&distributor='.$reported->id)->assertOk()
+            ->assertSee('No confirmed file')->assertDontSee('>40</strong>', false);
+    }
+
+    public function test_combined_inventory_requires_both_existing_permissions_and_scopes_filters_and_links(): void
+    {
+        $url = '/inventory/combined?period=2026-11';
+        $other = Distributor::sendsFiles()->whereKeyNot($this->d->id)->firstOrFail();
+        $this->actingAs(User::factory()->role('accounts')->create(['distributor_ids' => [$this->d->id]]));
+        $this->get($url)->assertOk()->assertSee($this->d->name)->assertDontSee($other->name)
+            ->assertViewHas('atDistributors', fn ($data) => $data['distributors'] === 1);
+        $this->get($url.'&distributor='.$other->id)->assertNotFound();
+        $this->get($url.'&distributor='.Distributor::direct()->id)->assertNotFound();
+        $this->get($url.'&product=9999999')->assertNotFound();
+        $this->actingAs(User::factory()->role('accounts')->create(['distributor_ids' => [Distributor::direct()->id]]));
+        $this->get($url)->assertOk()->assertSee('No distributors are available');
+
+        foreach (['stock.view', 'imports.view'] as $permission) {
+            $role = Role::create(['name' => $permission.' only']);
+            $role->permissionRows()->create(['permission' => $permission]);
+            $this->actingAs(User::factory()->withRole($role)->create());
+            $this->get($url)->assertForbidden();
+            if ($permission === 'stock.view') {
+                $this->get('/inventory')->assertOk()->assertDontSee('Combined inventory');
+            }
+        }
+    }
+
     public function test_only_verified_full_month_reports_supply_openings_and_variance(): void
     {
         $file = $this->file();

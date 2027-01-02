@@ -45,6 +45,7 @@ class SidebarNavigationTest extends TestCase
         $this->assertStringContainsString('Offline devices', $menu);
         $this->assertSame(Route::has('sales.analysis'), str_contains($menu, 'data-page="sales.analysis"'));
         $this->assertStringContainsString('href="'.route('payroll.index').'"', $menu);
+        $this->assertStringContainsString('href="'.route('inventory.combined', ['period' => '2026-10']).'"', $menu);
         $this->assertStringContainsString('href="'.e(route('reports.show', ['type' => 'profit', 'period' => '2026-10'])).'"', $menu);
         $this->assertStringContainsString('href="'.e(route('invoices.index', ['kind' => 'return', 'period' => '2026-10'])).'#new-invoice"', $menu);
     }
@@ -52,6 +53,7 @@ class SidebarNavigationTest extends TestCase
     public function test_related_pages_mark_only_their_own_link_current(): void
     {
         foreach ([
+            '/inventory/combined' => 'inventory.combined',
             '/inventory' => 'inventory.index', '/inventory?edit=1' => 'adjust', '/inventory?batches=1' => 'batches',
             '/inventory/receipts' => 'inventory.receipts.index', '/inventory/products' => 'products.index',
             '/invoices?kind=return' => 'returns', '/ledger/cash' => 'ledger.cash', '/ledger/suppliers' => 'suppliers.index',
@@ -92,6 +94,8 @@ class SidebarNavigationTest extends TestCase
         $this->actingAs($user)->get('/dashboard')->assertRedirect(route('inventory.index'));
         $menu = $this->pages('/inventory');
         $this->assertStringContainsString('Stock received', $menu);
+        $this->assertStringContainsString('Combined inventory', $menu);
+        $this->get('/inventory/combined')->assertOk()->assertDontSee('/sales/distributor-stock');
         $this->assertStringContainsString('Rep payroll', $menu);
         foreach (['Receive stock', 'Edit stock', 'Salesman payments', 'Per-pack incentives', 'Distributor reports', 'Accounts &amp; ledgers'] as $label) {
             $this->assertStringNotContainsString($label, $menu);

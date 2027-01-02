@@ -9,6 +9,7 @@ use App\Modules\Ledger\Models\SupplierAccount;
 use App\Modules\Sales\Actions\CorrectProduct;
 use App\Modules\Sales\Enums\StockMovementType;
 use App\Modules\Sales\Http\Requests\CorrectProductRequest;
+use App\Modules\Sales\Http\Requests\SalesOverviewRequest;
 use App\Modules\Sales\Models\StockMovement;
 use App\Modules\Sales\Repositories\DistributorStockRepository;
 use App\Modules\Sales\Repositories\InventoryRepository;
@@ -56,6 +57,20 @@ class InventoryController
             'ownerEditsClosed' => $request->user()->isOwner(),
             'starting' => StockMovement::where('type', StockMovementType::Opening)->orderByDesc('id')->get(['product_id', 'units', 'moved_on'])->keyBy('product_id'),
         ]);
+    }
+
+    public function combined(SalesOverviewRequest $request, InventoryRepository $inventory, DistributorRepository $accounts, DistributorStockRepository $stock): View
+    {
+        $period = $request->period();
+        $distributors = $accounts->visible($request->user()->visibleDistributorIds(), ['id', 'name']);
+        $distributor = $request->filled('distributor') ? $distributors->find($request->integer('distributor')) ?? abort(404) : null;
+        $products = $inventory->stockFor($period);
+        $rows = $request->filled('product') ? $products->where('id', $request->integer('product')) : $products;
+        abort_if($request->filled('product') && $rows->isEmpty(), 404);
+
+        $atDistributors = $stock->totals($distributor ? collect([$distributor]) : $distributors, $period);
+
+        return view('sales::combined', compact('period', 'distributors', 'distributor', 'products', 'rows', 'atDistributors'));
     }
 
     /** Saves one product's row: name, code, starting stock (each only with its permission). */

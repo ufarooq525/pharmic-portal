@@ -16,6 +16,7 @@ const pages = [
     ['invoices', `/invoices?${P}`],
     ['invoice-print', `/invoices/1/print`],
     ['inventory', `/inventory?${P}`],
+    ['combined-inventory', `/inventory/combined?${P}`],
     ['products', `/inventory/products?${P}`],
     ['accounts-ledger', `/ledger?${P}`],
     ['distributor-accounts', `/ledger?type=distributor&${P}`],
