@@ -4,6 +4,7 @@ namespace App\Modules\Billing\Http\Requests;
 
 use App\Modules\Access\Enums\Permission;
 use App\Modules\Billing\Enums\InvoiceKind;
+use App\Modules\Catalog\Rules\ExistingProduct;
 use App\Modules\Distribution\Models\MedicalRep;
 use App\Modules\Ledger\Support\Account;
 use App\Support\Company;
@@ -47,7 +48,7 @@ class IssueInvoiceRequest extends FormRequest
             'reference' => ['nullable', 'string', 'max:100'],
             'note' => ['nullable', 'string', 'max:255'],
             'lines' => ['required', 'array', 'min:1', 'max:100'],
-            'lines.*.product_id' => ['required', 'integer', 'exists:products,id'],
+            'lines.*.product_id' => ['required', 'integer', new ExistingProduct('lines.*.product_id')],
             'lines.*.batch_number' => ['nullable', 'string', 'max:50'],
             'lines.*.expiry_date' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:1000-01-01'],
             'lines.*.units' => ['numeric', 'min:0', 'max:1000000'],

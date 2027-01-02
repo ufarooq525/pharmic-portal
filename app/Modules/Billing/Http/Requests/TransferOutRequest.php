@@ -3,6 +3,7 @@
 namespace App\Modules\Billing\Http\Requests;
 
 use App\Modules\Access\Enums\Permission;
+use App\Modules\Catalog\Rules\ExistingProduct;
 use App\Support\Http\Requests\FormRequest;
 use Carbon\CarbonImmutable;
 use Illuminate\Validation\Rule;
@@ -29,7 +30,7 @@ class TransferOutRequest extends FormRequest
             'reference' => ['nullable', 'string', 'max:100'],
             'note' => ['required', 'string', 'max:255'],
             'lines' => ['required', 'array', 'min:1', 'max:100'],
-            'lines.*.product_id' => ['required', 'integer', 'exists:products,id'],
+            'lines.*.product_id' => ['required', 'integer', new ExistingProduct('lines.*.product_id')],
             'lines.*.units' => ['required', 'numeric', 'gt:0', 'max:1000000'],
             'action' => ['nullable', Rule::in(['preview', 'issue'])],
         ];
