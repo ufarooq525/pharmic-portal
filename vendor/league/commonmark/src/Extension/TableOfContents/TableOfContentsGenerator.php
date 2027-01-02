@@ -25,9 +25,10 @@ use League\CommonMark\Extension\TableOfContents\Normalizer\FlatNormalizerStrateg
 use League\CommonMark\Extension\TableOfContents\Normalizer\NormalizerStrategyInterface;
 use League\CommonMark\Extension\TableOfContents\Normalizer\RelativeNormalizerStrategy;
 use League\CommonMark\Node\Block\Document;
+use League\CommonMark\Node\Inline\Newline;
 use League\CommonMark\Node\NodeIterator;
 use League\CommonMark\Node\RawMarkupContainerInterface;
-use League\CommonMark\Node\StringContainerHelper;
+use League\CommonMark\Node\StringContainerInterface;
 use League\Config\Exception\InvalidConfigurationException;
 
 final class TableOfContentsGenerator implements TableOfContentsGeneratorInterface
@@ -71,13 +72,7 @@ final class TableOfContentsGenerator implements TableOfContentsGeneratorInterfac
 
         $firstHeading = null;
 
-        foreach ($this->getHeadingLinks($document) as $headingLink) {
-            $heading = $headingLink->parent();
-            // Make sure this is actually tied to a heading
-            if (! $heading instanceof Heading) {
-                continue;
-            }
-
+        foreach ($this->getHeadingLinks($document) as [$heading, $slug]) {
             // Skip any headings outside the configured min/max levels
             if ($heading->getLevel() < $this->minHeadingLevel || $heading->getLevel() > $this->maxHeadingLevel) {
                 continue;
@@ -91,7 +86,7 @@ final class TableOfContentsGenerator implements TableOfContentsGeneratorInterfac
             $toc->setEndLine($heading->getEndLine());
 
             // Create the new link
-            $link = new Link('#' . $this->fragmentPrefix . $headingLink->getSlug(), StringContainerHelper::getChildText($heading, [RawMarkupContainerInterface::class]));
+            $link = new Link('#' . $this->fragmentPrefix . $slug, $this->getHeadingText($heading));
 
             $listItem = new ListItem($toc->getListData());
             $listItem->setStartLine($heading->getStartLine());
@@ -131,7 +126,7 @@ final class TableOfContentsGenerator implements TableOfContentsGeneratorInterfac
     }
 
     /**
-     * @return iterable<HeadingPermalink>
+     * @return iterable<array{Heading, string}> The headings which can be linked to, each with its slug
      */
     private function getHeadingLinks(Document $document): iterable
     {
@@ -140,12 +135,41 @@ final class TableOfContentsGenerator implements TableOfContentsGeneratorInterfac
                 continue;
             }
 
+            // Only set when the heading has an ID but no anchor node
+            $slug = $node->data->get('heading_permalink/slug', null);
+
             foreach ($node->children() as $child) {
-                if ($child instanceof HeadingPermalink) {
-                    yield $child;
+                if (! $child instanceof HeadingPermalink) {
+                    continue;
                 }
+
+                yield [$node, $child->getSlug()];
+
+                $slug = null;
+            }
+
+            if (\is_string($slug)) {
+                yield [$node, $slug];
             }
         }
+    }
+
+    /**
+     * Unlike heading slugs, which join the lines as GitHub does, this keeps line breaks so that words stay apart
+     */
+    private function getHeadingText(Heading $heading): string
+    {
+        $text = '';
+
+        foreach ($heading->iterator() as $node) {
+            if ($node instanceof Newline) {
+                $text .= "\n";
+            } elseif ($node instanceof StringContainerInterface && ! $node instanceof RawMarkupContainerInterface) {
+                $text .= $node->getLiteral();
+            }
+        }
+
+        return $text;
     }
 
     private function getNormalizer(TableOfContents $toc): NormalizerStrategyInterface

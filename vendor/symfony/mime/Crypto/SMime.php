@@ -33,7 +33,9 @@ abstract class SMime
     protected function iteratorToFile(iterable $iterator, $stream): void
     {
         foreach ($iterator as $chunk) {
-            fwrite($stream, $chunk);
+            if (\strlen($chunk) !== @fwrite($stream, $chunk)) {
+                throw new RuntimeException('Unable to write the message to the temporary file.');
+            }
         }
     }
 
@@ -59,13 +61,26 @@ abstract class SMime
 
         fseek($stream, $headersPosEnd + \strlen($headerBodySeparator));
 
-        return new SMimePart($this->getStreamIterator($stream), $type, $subtype, $this->getParametersFromHeader($headers['content-type']));
+        $part = new SMimePart($this->getStreamIterator($stream), $type, $subtype, $this->getParametersFromHeader($headers['content-type']));
+        $part->bodyToString(); // read the stream now, as clones of the part would share its generator
+
+        return $part;
     }
 
     protected function getStreamIterator($stream): iterable
     {
+        $carry = '';
         while (!feof($stream)) {
-            yield str_replace("\n", "\r\n", str_replace("\r\n", "\n", fread($stream, 16372)));
+            $chunk = $carry.fread($stream, 16372);
+            $carry = '';
+
+            // Don't split a CRLF across two chunks, or normalizing each chunk turns it into "\r\r\n"
+            if (str_ends_with($chunk, "\r") && !feof($stream)) {
+                $chunk = substr($chunk, 0, -1);
+                $carry = "\r";
+            }
+
+            yield str_replace("\n", "\r\n", str_replace("\r\n", "\n", $chunk));
         }
     }
 

@@ -18,6 +18,7 @@ use Illuminate\Contracts\Events\Dispatcher as EventDispatcher;
 use Illuminate\Contracts\Queue\ShouldBeUnique;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Queue\CallQueuedClosure;
+use Illuminate\Queue\Events\UniqueJobSkipped;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\InteractsWithTime;
@@ -28,6 +29,12 @@ use Symfony\Component\Console\Command\Command as SymfonyCommand;
 use Throwable;
 
 use function Illuminate\Support\enum_value;
+use function in_array;
+use function is_array;
+use function is_int;
+use function is_null;
+use function is_string;
+use function sprintf;
 
 /**
  * @mixin \Illuminate\Console\Scheduling\PendingEventAttributes
@@ -161,7 +168,6 @@ class Schedule
      * Add a new callback event to the schedule.
      *
      * @param  string|callable  $callback
-     * @param  array  $parameters
      * @return \Illuminate\Console\Scheduling\CallbackEvent
      */
     public function call($callback, array $parameters = [])
@@ -179,13 +185,12 @@ class Schedule
      * Add a new Artisan command event to the schedule.
      *
      * @param  \Symfony\Component\Console\Command\Command|string  $command
-     * @param  array  $parameters
      * @return \Illuminate\Console\Scheduling\Event
      */
     public function command($command, array $parameters = [])
     {
         if ($command instanceof SymfonyCommand) {
-            $command = get_class($command);
+            $command = $command::class;
 
             $command = Container::getInstance()->make($command);
 
@@ -229,7 +234,7 @@ class Schedule
         }
 
         $this->events[] = $event = new CallbackEvent(
-            $this->eventMutex, function () use ($job, $queue, $connection) {
+            $this->eventMutex, function () use ($job, $queue, $connection): void {
                 $job = is_string($job) ? Container::getInstance()->make($job) : $job;
 
                 if ($job instanceof ShouldQueue) {
@@ -295,6 +300,10 @@ class Schedule
         }
 
         if (! (new UniqueLock(Container::getInstance()->make(Cache::class)))->acquire($job)) {
+            if (Container::getInstance()->bound(EventDispatcher::class)) {
+                Container::getInstance()->make(EventDispatcher::class)->dispatch(new UniqueJobSkipped($job));
+            }
+
             return;
         }
 
@@ -324,7 +333,6 @@ class Schedule
      * Add a new command event to the schedule.
      *
      * @param  string  $command
-     * @param  array  $parameters
      * @return \Illuminate\Console\Scheduling\Event
      */
     public function exec($command, array $parameters = [])
@@ -343,7 +351,6 @@ class Schedule
     /**
      * Create new schedule group.
      *
-     * @param  \Closure  $events
      * @return void
      *
      * @throws \RuntimeException
@@ -365,7 +372,6 @@ class Schedule
     /**
      * Merge the current group attributes with the given event.
      *
-     * @param  \Illuminate\Console\Scheduling\Event  $event
      * @return void
      */
     protected function mergePendingAttributes(Event $event)
@@ -378,7 +384,7 @@ class Schedule
             return;
         }
 
-        if (! empty($this->groupStack)) {
+        if ($this->groupStack !== []) {
             $group = array_last($this->groupStack);
 
             $group->mergeAttributes($event);
@@ -388,7 +394,6 @@ class Schedule
     /**
      * Compile parameters for a command.
      *
-     * @param  array  $parameters
      * @return string
      */
     protected function compileParameters(array $parameters)
@@ -420,11 +425,11 @@ class Schedule
         });
 
         if (str_starts_with($key, '--')) {
-            $value = $value->map(function ($value) use ($key) {
+            $value = $value->map(function ($value) use ($key): string {
                 return "{$key}={$value}";
             });
         } elseif (str_starts_with($key, '-')) {
-            $value = $value->map(function ($value) use ($key) {
+            $value = $value->map(function ($value) use ($key): string {
                 return "{$key} {$value}";
             });
         }
@@ -435,8 +440,6 @@ class Schedule
     /**
      * Determine if the server is allowed to run this event.
      *
-     * @param  \Illuminate\Console\Scheduling\Event  $event
-     * @param  \DateTimeInterface  $time
      * @return bool
      */
     public function serverShouldRun(Event $event, DateTimeInterface $time)
@@ -549,7 +552,6 @@ class Schedule
     /**
      * Determine if the schedule has been interrupted since the given time.
      *
-     * @param  \DateTimeInterface  $time
      * @return bool
      */
     public function hasBeenInterruptedSince(DateTimeInterface $time)
@@ -593,7 +595,11 @@ class Schedule
 
         Container::getInstance()->make(EventDispatcher::class)->listen(
             [ScheduledTaskFinished::class, ScheduledTaskFailed::class],
-            function ($event) use ($threshold, $handler) {
+            function ($event) use ($threshold, $handler): void {
+                if ($event instanceof ScheduledTaskFinished && $event->task->exitCode != 0 && ! $event->task->runInBackground) {
+                    return;
+                }
+
                 if (! is_null($event->runtime) && $event->runtime > $threshold) {
                     $handler($event->task, $event->runtime);
                 }

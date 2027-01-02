@@ -16,7 +16,9 @@ namespace League\CommonMark\Extension\Attributes\Parser;
 
 use League\CommonMark\Extension\Attributes\Node\Attributes;
 use League\CommonMark\Extension\Attributes\Util\AttributesHelper;
+use League\CommonMark\Extension\CommonMark\Node\Block\FencedCode;
 use League\CommonMark\Node\Block\AbstractBlock;
+use League\CommonMark\Node\Block\Paragraph;
 use League\CommonMark\Parser\Block\AbstractBlockContinueParser;
 use League\CommonMark\Parser\Block\BlockContinue;
 use League\CommonMark\Parser\Block\BlockContinueParserInterface;
@@ -71,24 +73,27 @@ final class AttributesBlockContinueParser extends AbstractBlockContinueParser
 
     public function tryContinue(Cursor $cursor, BlockContinueParserInterface $activeBlockParser): ?BlockContinue
     {
-        $this->hasSubsequentLine = true;
+        // An indented line is code, unless these attributes started right after a paragraph line and may be indented too
+        if (! $cursor->isIndented() || $this->container instanceof Paragraph) {
+            $cursor->advanceToNextNonSpaceOrTab();
 
-        $cursor->advanceToNextNonSpaceOrTab();
+            // Does this next line also have attributes?
+            $attributes = AttributesHelper::parseAttributes($cursor);
+            $cursor->advanceToNextNonSpaceOrTab();
+            if ($cursor->isAtEnd() && $attributes !== []) {
+                // It does! Merge them into what we parsed previously
+                $this->classFirst = $this->classFirst || $this->hasClass;
 
-        // Does this next line also have attributes?
-        $attributes = AttributesHelper::parseAttributes($cursor);
-        $cursor->advanceToNextNonSpaceOrTab();
-        if ($cursor->isAtEnd() && $attributes !== []) {
-            // It does! Merge them into what we parsed previously
-            $this->classFirst = $this->classFirst || $this->hasClass;
+                $this->absorb($attributes);
 
-            $this->absorb($attributes);
-
-            // Tell the core parser we've consumed everything
-            return BlockContinue::at($cursor);
+                // Tell the core parser we've consumed everything
+                return BlockContinue::at($cursor);
+            }
         }
 
         // Okay, so there are no attributes on the next line
+        $this->hasSubsequentLine = true;
+
         // If this next line is blank we know we can't target the next node, it must be a previous one
         if ($cursor->isBlank()) {
             $this->block->setTarget(Attributes::TARGET_PREVIOUS);
@@ -148,8 +153,21 @@ final class AttributesBlockContinueParser extends AbstractBlockContinueParser
 
         // We know this block must apply to the "previous" block, but that could be a sibling or parent,
         // so we check the containing block to see which one it might be.
-        if ($this->block->getTarget() === Attributes::TARGET_PREVIOUS && $this->block->parent() === $this->container) {
+        if ($this->block->getTarget() === Attributes::TARGET_PREVIOUS && $this->block->parent() === $this->container && ! $this->followsFencedCode()) {
             $this->block->setTarget(Attributes::TARGET_PARENT);
         }
+    }
+
+    /**
+     * Whether these attributes directly follow the closing fence of a code block
+     *
+     * Unlike other blocks, fenced code is closed by its own last line, so it's no longer the active block (and
+     * therefore not our container) by the time we see the attributes below it.
+     */
+    private function followsFencedCode(): bool
+    {
+        $previous = $this->block->previous();
+
+        return $previous instanceof FencedCode && $previous->getEndLine() === (int) $this->block->getStartLine() - 1;
     }
 }

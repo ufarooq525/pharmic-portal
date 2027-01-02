@@ -165,10 +165,24 @@ class PayrollRepository
     public function snapshot(CarbonImmutable $period): array
     {
         $rows = $this->month($period);
+        $ids = collect($rows)->pluck('rep.id');
+        $closed = MonthLock::find($period)?->payroll;
+        if ($closed) {
+            $breakdown = $ids->mapWithKeys(fn ($id) => [$id => $closed['breakdown'][$id] ?? []])->all();
+        } else {
+            $frozen = PayrollAdjustment::whereDate('period', $period->startOfMonth())
+                ->whereNotNull('frozen_slip')->get()->keyBy('medical_rep_id');
+            $live = $this->incentives->accountsByRep($period, $ids->diff($frozen->keys())->values()->all());
+            $breakdown = [];
+            foreach ($ids as $id) {
+                $breakdown[$id] = $frozen->get($id)?->frozen_slip['breakdown']
+                    ?? array_map(fn ($line) => (array) $line, $live[$id]);
+            }
+        }
 
         return [
             'rows' => array_map(fn ($r) => ['rep_id' => $r['rep']->id] + array_diff_key($r, ['rep' => true]), $rows),
-            'breakdown' => collect($rows)->mapWithKeys(fn ($r) => [$r['rep']->id => array_map(fn ($l) => (array) $l, $this->breakdown($period, $r['rep']->id))])->all(),
+            'breakdown' => $breakdown,
         ];
     }
 

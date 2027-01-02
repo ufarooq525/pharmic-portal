@@ -104,12 +104,15 @@ class UrlGenerator implements UrlGeneratorInterface, ConfigurableRequirementsInt
     public function generate(string $name, array $parameters = [], int $referenceType = self::ABSOLUTE_PATH): string
     {
         $route = null;
+        $routeName = $name;
         $locale = $parameters['_locale'] ?? $this->context->getParameter('_locale') ?: $this->defaultLocale;
 
         if (null !== $locale) {
             do {
-                $route = $this->routes->get($name.'.'.$locale);
-                if ($route && ($route->getDefault('_canonical_route') === $name || $this->routes->getAlias($name.'.'.$locale))) {
+                $localizedRoute = $this->routes->get($name.'.'.$locale);
+                if ($localizedRoute && ($localizedRoute->getDefault('_canonical_route') === $name || ($this->routes->getAlias($name.'.'.$locale) && $localizedRoute->getDefault('_locale') === $locale))) {
+                    $route = $localizedRoute;
+                    $routeName = $name.'.'.$locale;
                     break;
                 }
             } while (false !== $locale = strstr($locale, '_', true));
@@ -125,10 +128,11 @@ class UrlGenerator implements UrlGeneratorInterface, ConfigurableRequirementsInt
         $defaults = $route->getDefaults();
         $variables = $compiledRoute->getVariables();
 
-        if (isset($defaults['_canonical_route']) && isset($defaults['_locale'])) {
+        // an alias that ends with the locale of its route is a localized route, as in the compiled generator
+        if (isset($defaults['_locale']) && (isset($defaults['_canonical_route']) || ($this->routes->getAlias($routeName) && str_ends_with($routeName, '.'.$defaults['_locale'])))) {
             if (!\in_array('_locale', $variables, true)) {
                 unset($parameters['_locale']);
-            } elseif (!isset($parameters['_locale'])) {
+            } else {
                 $parameters['_locale'] = $defaults['_locale'];
             }
         }
@@ -162,6 +166,24 @@ class UrlGenerator implements UrlGeneratorInterface, ConfigurableRequirementsInt
             throw new MissingMandatoryParametersException($name, array_keys($diff));
         }
 
+        foreach (array_intersect_key($mergedParams, $variables) as $varName => $value) {
+            if (null === $value || \is_scalar($value) || (\is_object($value) && method_exists($value, '__toString'))) {
+                continue;
+            }
+
+            $message = 'Parameter "{parameter}" for route "{route}" must be a string ("{given}" given) to generate a corresponding URL.';
+
+            if ($this->strictRequirements) {
+                throw new InvalidParameterException(strtr($message, ['{parameter}' => $varName, '{route}' => $name, '{given}' => get_debug_type($value)]));
+            }
+
+            if ($this->logger) {
+                $this->logger->error($message, ['parameter' => $varName, 'route' => $name, 'given' => get_debug_type($value)]);
+            }
+
+            return '';
+        }
+
         $url = '';
         $optional = true;
         $message = 'Parameter "{parameter}" for route "{route}" must match "{expected}" ("{given}" given) to generate a corresponding URL.';
@@ -172,8 +194,11 @@ class UrlGenerator implements UrlGeneratorInterface, ConfigurableRequirementsInt
                 $important = $token[5] ?? false;
 
                 if (!$optional || $important || !\array_key_exists($varName, $defaults) || (null !== $mergedParams[$varName] && (string) $mergedParams[$varName] !== (string) $defaults[$varName])) {
+                    // "%2F" is kept as is in the generated path (see $decodedChars) and the matcher decodes it to "/"
+                    $decodedValue = str_replace('%2F', '/', $mergedParams[$token[3]] ?? '');
+
                     // check requirement (while ignoring look-around patterns)
-                    if (null !== $this->strictRequirements && !preg_match('#^(?:'.preg_replace('/\(\?(?:=|<=|!|<!)((?:[^()\\\\]+|\\\\.|\((?1)\))*)\)/', '', $token[2]).')$#i'.(empty($token[4]) ? '' : 'u'), $mergedParams[$token[3]] ?? '')) {
+                    if (null !== $this->strictRequirements && !preg_match('#^(?:'.preg_replace('/\(\?(?:=|<=|!|<!)((?:[^()\\\\]+|\\\\.|\((?1)\))*)\)/', '', $token[2]).')$#sD'.(empty($token[4]) ? '' : 'u'), $decodedValue)) {
                         if ($this->strictRequirements) {
                             throw new InvalidParameterException(strtr($message, ['{parameter}' => $varName, '{route}' => $name, '{expected}' => $token[2], '{given}' => $mergedParams[$varName]]));
                         }
@@ -183,7 +208,21 @@ class UrlGenerator implements UrlGeneratorInterface, ConfigurableRequirementsInt
                         return '';
                     }
 
-                    $url = $token[1].$mergedParams[$varName].$url;
+                    // browsers resolve "." and ".." path segments even when they are percent-encoded
+                    $value = (string) $mergedParams[$varName];
+                    if (false !== strpbrk($decodedValue, './') && preg_match('#(?:^|/)\.\.?(?:/|$)#D', $token[1].$decodedValue.explode('/', str_replace('%2F', '/', $url), 2)[0])) {
+                        $message = 'Parameter "{parameter}" for route "{route}" must not add "." or ".." segments to the path ("{given}" given) to generate a corresponding URL.';
+
+                        if ($this->strictRequirements) {
+                            throw new InvalidParameterException(strtr($message, ['{parameter}' => $varName, '{route}' => $name, '{given}' => $mergedParams[$varName]]));
+                        }
+
+                        $this->logger?->error($message, ['parameter' => $varName, 'route' => $name, 'given' => $mergedParams[$varName]]);
+
+                        return '';
+                    }
+
+                    $url = $token[1].$value.$url;
                     $optional = false;
                 }
             } else {
@@ -241,6 +280,21 @@ class UrlGenerator implements UrlGeneratorInterface, ConfigurableRequirementsInt
                         return '';
                     }
 
+                    // characters that are forbidden in a host, or that IDNA maps to ".", can change which host the URL points to
+                    // only IPv6 literals like "[::1]" can contain some of them
+                    $value = $mergedParams[$token[3]] ?? '';
+                    if (preg_match('/[\x00-\x20#%\/:<>?@\[\\\\\]^|\x7F]|\xE3\x80\x82|\xEF\xBC\x8E|\xEF\xBD\xA1/', $value) && !(str_starts_with($value, '[') && str_ends_with($value, ']') && filter_var(substr($value, 1, -1), \FILTER_VALIDATE_IP, \FILTER_FLAG_IPV6))) {
+                        $message = 'Parameter "{parameter}" for route "{route}" must not contain characters that are forbidden in a host ("{given}" given) to generate a corresponding URL.';
+
+                        if ($this->strictRequirements) {
+                            throw new InvalidParameterException(strtr($message, ['{parameter}' => $token[3], '{route}' => $name, '{given}' => $mergedParams[$token[3]]]));
+                        }
+
+                        $this->logger?->error($message, ['parameter' => $token[3], 'route' => $name, 'given' => $mergedParams[$token[3]]]);
+
+                        return '';
+                    }
+
                     $routeHost = $token[1].$mergedParams[$token[3]].$routeHost;
                 } else {
                     $routeHost = $token[1].$routeHost;
@@ -273,10 +327,22 @@ class UrlGenerator implements UrlGeneratorInterface, ConfigurableRequirementsInt
             $url = self::getRelativePath($this->context->getPathInfo(), $url);
         } else {
             $url = $schemeAuthority.$this->context->getBaseUrl().$url;
+
+            // without scheme and host, a URL that starts with "//" would point to another host
+            if ('' === $schemeAuthority && str_starts_with($url, '//')) {
+                $url = '/%2F'.substr($url, 2);
+            }
         }
 
         // add a query string if needed
-        $extra = array_udiff_assoc(array_diff_key($parameters, $variables), $defaults, static fn ($a, $b) => $a == $b ? 0 : 1);
+        $extra = array_udiff_assoc(array_diff_key($parameters, $variables), $defaults, static fn ($a, $b) => self::isSameValue($a, $b) ? 0 : 1);
+
+        $fragment = $extra['_fragment'] ?? $defaults['_fragment'] ?? '';
+        unset($extra['_fragment']);
+        if ($fragment instanceof \Stringable) {
+            $fragment = (string) $fragment;
+        }
+
         $extra = array_replace($extra, $queryParameters);
 
         $seen = [];
@@ -297,14 +363,6 @@ class UrlGenerator implements UrlGeneratorInterface, ConfigurableRequirementsInt
                 }
             }
         });
-
-        // extract fragment
-        $fragment = $defaults['_fragment'] ?? '';
-
-        if (isset($extra['_fragment'])) {
-            $fragment = $extra['_fragment'];
-            unset($extra['_fragment']);
-        }
 
         if ($extra && $query = http_build_query($extra, '', '&', \PHP_QUERY_RFC3986)) {
             $url .= '?'.strtr($query, self::QUERY_FRAGMENT_DECODED);
@@ -361,8 +419,36 @@ class UrlGenerator implements UrlGeneratorInterface, ConfigurableRequirementsInt
         // This also applies to a segment with a colon character (e.g., "file:colon") that cannot be used
         // as the first segment of a relative-path reference, as it would be mistaken for a scheme name
         // (see http://tools.ietf.org/html/rfc3986#section-4.2).
-        return '' === $path || '/' === $path[0]
+        // A leading backslash, space or control character needs the prefix too,
+        // since browsers read a backslash as a slash and ignore leading spaces and control characters.
+        return '' === $path || '/' === $path[0] || '\\' === $path[0] || \ord($path[0]) <= 0x20
             || false !== ($colonPos = strpos($path, ':')) && ($colonPos < ($slashPos = strpos($path, '/')) || false === $slashPos)
             ? "./$path" : $path;
+    }
+
+    private static function isSameValue(mixed $a, mixed $b): bool
+    {
+        if ($a != $b) {
+            return false;
+        }
+
+        if (\is_array($a) && \is_array($b)) {
+            foreach ($a as $k => $v) {
+                if (!self::isSameValue($v, $b[$k])) {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+
+        foreach ([$a, $b] as $v) {
+            if (\is_bool($v) || \is_array($v) || \is_object($v) && !$v instanceof \Stringable) {
+                return true;
+            }
+        }
+
+        // PHP compares numeric strings as numbers, so "1.10" == "1.1" and "0e1" == "0"
+        return (string) $a === (string) $b;
     }
 }

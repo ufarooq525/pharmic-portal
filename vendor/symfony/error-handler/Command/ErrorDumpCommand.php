@@ -13,6 +13,8 @@ namespace Symfony\Component\ErrorHandler\Command;
 
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
+use Symfony\Component\Console\Completion\CompletionInput;
+use Symfony\Component\Console\Completion\CompletionSuggestions;
 use Symfony\Component\Console\Input\InputArgument;
 use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Input\InputOption;
@@ -21,6 +23,7 @@ use Symfony\Component\Console\Style\SymfonyStyle;
 use Symfony\Component\ErrorHandler\ErrorRenderer\ErrorRendererInterface;
 use Symfony\Component\Filesystem\Filesystem;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpKernel\DependencyInjection\ServicesResetterInterface;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 use Symfony\WebpackEncoreBundle\Asset\EntrypointLookupInterface;
 
@@ -39,6 +42,7 @@ final class ErrorDumpCommand extends Command
         private readonly Filesystem $filesystem,
         private readonly ErrorRendererInterface $errorRenderer,
         private readonly ?EntrypointLookupInterface $entrypointLookup = null,
+        private readonly ?ServicesResetterInterface $servicesResetter = null,
     ) {
         parent::__construct();
     }
@@ -65,6 +69,13 @@ final class ErrorDumpCommand extends Command
         return Command::SUCCESS;
     }
 
+    public function complete(CompletionInput $input, CompletionSuggestions $suggestions): void
+    {
+        if ($input->mustSuggestArgumentValuesFor('path') && method_exists($suggestions, 'suggestDirectories')) {
+            $suggestions->suggestDirectories();
+        }
+    }
+
     private function dump(SymfonyStyle $io, string $path, array $statusCodes, bool $force = false): void
     {
         if (!$statusCodes) {
@@ -78,6 +89,7 @@ final class ErrorDumpCommand extends Command
         foreach ($statusCodes as $statusCode) {
             // Avoid assets to be included only on the first dumped page
             $this->entrypointLookup?->reset();
+            $this->servicesResetter?->reset();
 
             $this->filesystem->dumpFile($path.\DIRECTORY_SEPARATOR.$statusCode.'.html', $this->errorRenderer->render(new HttpException((int) $statusCode))->getAsString());
         }

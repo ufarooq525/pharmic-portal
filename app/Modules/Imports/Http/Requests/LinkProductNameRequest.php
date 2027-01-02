@@ -4,6 +4,7 @@ namespace App\Modules\Imports\Http\Requests;
 
 use App\Modules\Access\Enums\Permission;
 use App\Modules\Catalog\Models\Product;
+use App\Modules\Catalog\Rules\ExistingProduct;
 use App\Support\Http\Requests\FormRequest;
 
 class LinkProductNameRequest extends FormRequest
@@ -24,7 +25,7 @@ class LinkProductNameRequest extends FormRequest
             'product_id' => ['required_without:links', 'exists:products,id'],
             'links' => ['sometimes', 'array'],
             'links.*.name' => ['required', 'string', 'max:255'],
-            'links.*.product_id' => ['nullable', 'exists:products,id'],
+            'links.*.product_id' => ['nullable', new ExistingProduct('links.*.product_id')],
         ];
     }
 

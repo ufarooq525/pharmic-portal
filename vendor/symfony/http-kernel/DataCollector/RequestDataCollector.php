@@ -17,6 +17,7 @@ use Symfony\Component\HttpFoundation\ParameterBag;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpFoundation\Session\Session;
 use Symfony\Component\HttpFoundation\Session\SessionBagInterface;
 use Symfony\Component\HttpFoundation\Session\SessionInterface;
 use Symfony\Component\HttpKernel\Event\ControllerEvent;
@@ -35,12 +36,17 @@ class RequestDataCollector extends DataCollector implements EventSubscriberInter
      * @var \SplObjectStorage<Request, callable>
      */
     private \SplObjectStorage $controllers;
+    /**
+     * @var \SplObjectStorage<Request, array>
+     */
+    private \SplObjectStorage $sessionData;
     private array $sessionUsages = [];
 
     public function __construct(
         private ?RequestStack $requestStack = null,
     ) {
         $this->controllers = new \SplObjectStorage();
+        $this->sessionData = new \SplObjectStorage();
     }
 
     public function collect(Request $request, Response $response, ?\Throwable $exception = null): void
@@ -59,19 +65,8 @@ class RequestDataCollector extends DataCollector implements EventSubscriberInter
 
         $content = $request->getContent();
 
-        $sessionMetadata = [];
-        $sessionAttributes = [];
-        $flashes = [];
-        if (!$request->attributes->getBoolean('_stateless') && $request->hasSession()) {
-            $session = $request->getSession();
-            if ($session->isStarted()) {
-                $sessionMetadata['Created'] = date(\DATE_RFC822, $session->getMetadataBag()->getCreated());
-                $sessionMetadata['Last used'] = date(\DATE_RFC822, $session->getMetadataBag()->getLastUsed());
-                $sessionMetadata['Lifetime'] = $session->getMetadataBag()->getLifetime();
-                $sessionAttributes = $session->all();
-                $flashes = $session->getFlashBag()->peekAll();
-            }
-        }
+        [$sessionMetadata, $sessionAttributes, $flashes] = $this->sessionData[$request] ?? $this->collectSessionData($request);
+        unset($this->sessionData[$request]);
 
         $statusCode = $response->getStatusCode();
 
@@ -137,7 +132,7 @@ class RequestDataCollector extends DataCollector implements EventSubscriberInter
                 continue;
             }
             if ('request_headers' === $key || 'response_headers' === $key) {
-                $this->data[$key] = array_map(static fn ($v) => isset($v[0]) && !isset($v[1]) ? $v[0] : $v, $value);
+                $this->data[$key] = \array_map(static fn ($v) => isset($v[0]) && !isset($v[1]) ? $v[0] : $v, $value);
             }
         }
 
@@ -183,6 +178,7 @@ class RequestDataCollector extends DataCollector implements EventSubscriberInter
     {
         parent::reset();
         $this->controllers = new \SplObjectStorage();
+        $this->sessionData = new \SplObjectStorage();
         $this->sessionUsages = [];
     }
 
@@ -276,7 +272,7 @@ class RequestDataCollector extends DataCollector implements EventSubscriberInter
 
     public function isJsonRequest(): bool
     {
-        return 1 === preg_match('{^application/(?:\w+\++)*json$}i', $this->data['request_headers']['content-type']);
+        return 1 === preg_match('{^application/(?:[\w.-]++\+)*json\s*+(?:;|$)}i', $this->data['request_headers']['content-type'] ?? '');
     }
 
     public function getPrettyJson(): ?string
@@ -379,8 +375,14 @@ class RequestDataCollector extends DataCollector implements EventSubscriberInter
             return;
         }
 
-        if ($event->getRequest()->cookies->has('sf_redirect')) {
-            $event->getRequest()->attributes->set('_redirected', true);
+        $request = $event->getRequest();
+
+        if ($request->cookies->has('sf_redirect')) {
+            $request->attributes->set('_redirected', true);
+        }
+
+        if ($request->hasSession(true)) {
+            $this->sessionData[$request] = $this->collectSessionData($request);
         }
     }
 
@@ -388,7 +390,8 @@ class RequestDataCollector extends DataCollector implements EventSubscriberInter
     {
         return [
             KernelEvents::CONTROLLER => 'onKernelController',
-            KernelEvents::RESPONSE => 'onKernelResponse',
+            // run before AbstractSessionListener saves the session
+            KernelEvents::RESPONSE => ['onKernelResponse', -999],
         ];
     }
 
@@ -498,6 +501,36 @@ class RequestDataCollector extends DataCollector implements EventSubscriberInter
         return \is_string($controller) ? $controller : 'n/a';
     }
 
+    private function collectSessionData(Request $request): array
+    {
+        $sessionMetadata = [];
+        $sessionAttributes = [];
+        $flashes = [];
+        if (!$request->attributes->getBoolean('_stateless') && $request->hasSession()) {
+            $session = $request->getSession();
+            if ($session->isStarted()) {
+                if ($session instanceof Session) {
+                    $usageIndexValue = $usageIndexReference = &$session->getUsageIndex();
+                    $usageIndexReference = \PHP_INT_MIN;
+                }
+
+                try {
+                    $sessionMetadata['Created'] = date(\DATE_RFC822, $session->getMetadataBag()->getCreated());
+                    $sessionMetadata['Last used'] = date(\DATE_RFC822, $session->getMetadataBag()->getLastUsed());
+                    $sessionMetadata['Lifetime'] = $session->getMetadataBag()->getLifetime();
+                    $sessionAttributes = $session->all();
+                    $flashes = $session->getFlashBag()->peekAll();
+                } finally {
+                    if (isset($usageIndexValue)) {
+                        $usageIndexReference = $usageIndexValue;
+                    }
+                }
+            }
+        }
+
+        return [$sessionMetadata, $sessionAttributes, $flashes];
+    }
+
     private function computeCurlCommand(Request $request, ?string $content): string
     {
         $command = ['curl', '--compressed'];
@@ -521,7 +554,7 @@ class RequestDataCollector extends DataCollector implements EventSubscriberInter
         }
 
         if ($cookies = $this->flattenCookieArrayForCurl($request->cookies->all())) {
-            $command[] = '--cookie '.$this->escapeArgument(implode('; ', array_map(
+            $command[] = '--cookie '.$this->escapeArgument(implode('; ', \array_map(
                 static fn ($name, $value) => $name.'='.$value,
                 array_keys($cookies),
                 $cookies

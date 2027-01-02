@@ -3,6 +3,7 @@
 namespace App\Modules\Sales\Http\Requests;
 
 use App\Modules\Access\Enums\Permission;
+use App\Modules\Catalog\Rules\ExistingProduct;
 use App\Support\Http\Requests\FormRequest;
 
 class StoreStockReceiptRequest extends FormRequest
@@ -20,7 +21,7 @@ class StoreStockReceiptRequest extends FormRequest
             'note' => ['nullable', 'string', 'max:255'],
             'file' => ['nullable', 'file', 'mimes:csv,txt', 'max:2048'],
             'lines' => ['nullable', 'array', 'max:50'],
-            'lines.*.product_id' => ['nullable', 'exists:products,id'],
+            'lines.*.product_id' => ['nullable', new ExistingProduct('lines.*.product_id')],
             'lines.*.units' => ['nullable', 'numeric', 'gt:0', 'max:1000000'],
             'lines.*.unit_cost' => ['nullable', 'numeric', 'min:0'],
             'lines.*.batch_number' => ['nullable', 'string', 'max:50', 'required_with:lines.*.expiry_date'],
