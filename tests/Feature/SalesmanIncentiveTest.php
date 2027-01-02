@@ -66,7 +66,7 @@ class SalesmanIncentiveTest extends TestCase
         $rate = $this->gyn->rateOn(now()->toImmutable());
         $this->post(route('products.rates', $this->gyn), ['effective_from' => '2026-11-01'] + $changes + collect($rate->only([
             'exfp_price', 'trade_price', 'cost_price', 'sales_tax_rate', 'withholding_tax_rate', 'incentive_rate', 'bonus_buy', 'bonus_free',
-        ]))->map(fn ($v) => $v ?? 0)->all())->assertSessionHasNoErrors();
+        ]))->map(fn ($v) => $v ?? 0)->all())->assertRedirect()->assertSessionHasNoErrors()->assertSessionHas('status');
         $this->gyn->unsetRelation('rates');
     }
 
@@ -124,8 +124,10 @@ class SalesmanIncentiveTest extends TestCase
         $this->get('/payroll/pack-preview?period=2026-11')->assertOk()->assertSee('4 packs without a salesman rate');
 
         $this->rate(['salesman_per_pack' => 12.5]);
-        $this->rate([]);   // the row editor sends no salesman field
-        $this->assertEquals(12.5, $this->gyn->rateOn(now()->toImmutable())->salesman_per_pack);
+        $this->rate(['cost_price' => 17.25]);   // the row editor sends no salesman field
+        $saved = $this->gyn->rates()->whereDate('effective_from', '2026-11-01')->sole();
+        $this->assertEquals(17.25, $saved->cost_price);
+        $this->assertEquals(12.5, $saved->salesman_per_pack);
         $this->get('/inventory/products?period=2026-11')->assertOk()->assertSee('Salesman Rs 12.50');
     }
 

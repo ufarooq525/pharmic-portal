@@ -25,7 +25,9 @@ class AddProductRate extends Action
         if (! array_key_exists('target_packs', $rate)) {
             $rate += ['target_packs' => $current?->target_packs, 'target_amount' => $current?->target_amount];
         }
-        $saved = $product->rates()->updateOrCreate(['effective_from' => $rate['effective_from']], $rate);
+        // The date cast may store midnight on SQLite, while MySQL DATE stores just the day.
+        $saved = $product->rates()->whereDate('effective_from', CarbonImmutable::parse($rate['effective_from']))
+            ->updateOrCreate([], $rate);
         $this->log('Changed rates', "{$product->name} from {$rate['effective_from']}: ST {$rate['sales_tax_rate']}%, WHT {$rate['withholding_tax_rate']}%, TP {$rate['trade_price']}, Ex-FP {$rate['exfp_price']}, cost {$rate['cost_price']}, salesman per pack ".($rate['salesman_per_pack'] ?? 'none').($rate['target_packs'] ? ", target {$rate['target_packs']} boxes = Rs {$rate['target_amount']}" : ''));
 
         return $saved;
