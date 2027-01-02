@@ -80,25 +80,34 @@ class DistributorStockRepository
      * counted as unknown, never as zero. For display beside company stock only.
      *
      * @param  Collection<int, Distributor>  $distributors
-     * @return array{products: array<int, array{packs: float, reported: int, expected: int, unknown: int}>, distributors: int}
+     * @return array{products: array<int, array{packs: float, reported: int, expected: int, unknown: int}>, distributors: int,
+     *     breakdown: array<int, array<int, array{name: string, packs: ?float, source: string, missing: ?string}>>}
      */
     public function totals(Collection $distributors, CarbonImmutable $period): array
     {
-        $products = [];
-        foreach ($this->months($distributors, $period) as $month) {
+        $products = $breakdown = [];
+        $names = $distributors->pluck('name', 'id');
+        foreach ($this->months($distributors, $period) as $distributorId => $month) {
             foreach ($month['rows'] as $id => $row) {
                 $products[$id] ??= ['packs' => 0.0, 'reported' => 0, 'expected' => 0, 'unknown' => 0];
                 $packs = $row['actual'] ?? $row['closing'];
                 $products[$id]['packs'] += $packs ?? 0;
-                $products[$id][match (true) {
+                $source = match (true) {
                     $row['actual'] !== null => 'reported',
                     $row['closing'] !== null => 'expected',
                     default => 'unknown',
-                }]++;
+                };
+                $products[$id][$source]++;
+                $breakdown[$id][$distributorId] = [
+                    'name' => $names[$distributorId],
+                    'packs' => $packs,
+                    'source' => $source,
+                    'missing' => $packs !== null ? null : ($month['file'] ? 'Opening needed' : 'No confirmed file'),
+                ];
             }
         }
 
-        return ['products' => $products, 'distributors' => $distributors->count()];
+        return ['products' => $products, 'distributors' => $distributors->count(), 'breakdown' => $breakdown];
     }
 
     private function compute(Collection $products, CarbonImmutable $start, CarbonImmutable $period, Collection $files, Collection $openings,

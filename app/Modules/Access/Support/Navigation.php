@@ -32,6 +32,7 @@ class Navigation
         ],
         'Inventory' => [
             'inventory.index' => ['Stock on hand', 'box', P::StockView],
+            'inventory.combined' => ['Combined inventory', 'warehouse', [P::StockView, P::ImportsView]],
             'receive' => ['Receive stock', 'download', [P::StockView, P::StockReceive], 'inventory.index'],
             'inventory.receipts.index' => ['Stock received', 'file', P::StockView],
             'adjust' => ['Edit stock', 'pencil', [P::StockView, P::StockReceive], 'inventory.index', ['edit' => 1]],
@@ -76,6 +77,7 @@ class Navigation
     public const TABS = [
         'inventory' => [
             ['stock', 'inventory.index', 'Stock on hand', P::StockView],
+            ['combined', 'inventory.combined', 'Combined inventory', [P::StockView, P::ImportsView]],
             ['receipts', 'inventory.receipts.index', 'Stock received', P::StockView],
             ['products', 'products.index', 'Products & prices', P::ProductsView],
         ],
@@ -98,10 +100,8 @@ class Navigation
                 if (in_array($key, self::ALL_DISTRIBUTORS, true) && $user->visibleDistributorIds() !== null) {
                     continue;
                 }
-                foreach (is_array($item[2]) ? $item[2] : [$item[2]] as $permission) {
-                    if (! $user->hasPermission($permission)) {
-                        continue 2;
-                    }
+                if (! self::allowed($user, $item[2])) {
+                    continue;
                 }
                 if ($key === 'sales.analysis' && ! Route::has($key)) {
                     continue;
@@ -180,6 +180,7 @@ class Navigation
             $request->routeIs('ledger.rep-customer') => 'ledger.direct',
             $request->routeIs('suppliers.*') => 'suppliers.index',
             $request->routeIs('inventory.receipts.*') => 'inventory.receipts.index',
+            $request->routeIs('inventory.combined') => 'inventory.combined',
             $request->routeIs('inventory.index') && $request->boolean('batches') => 'batches',
             $request->routeIs('inventory.index') && $request->boolean('edit') && $request->user()->can('stock.receive') => 'adjust',
             $request->routeIs('inventory.*') => 'inventory.index',
@@ -201,7 +202,18 @@ class Navigation
     /** The tabs of a page ("inventory", "distributors") this person can open. */
     public static function tabs(string $page, User $user): array
     {
-        return array_values(array_filter(self::TABS[$page] ?? [], fn ($t) => $user->hasPermission($t[3])));
+        return array_values(array_filter(self::TABS[$page] ?? [], fn ($t) => self::allowed($user, $t[3])));
+    }
+
+    private static function allowed(User $user, P|array $required): bool
+    {
+        foreach (is_array($required) ? $required : [$required] as $permission) {
+            if (! $user->hasPermission($permission)) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     public static function home(User $user): ?string

@@ -17,6 +17,8 @@ Route::get('dashboard', DashboardPageController::class)->middleware(['auth', 'ho
 
 Route::middleware('auth')->group(function () {
     Route::get('inventory', [InventoryController::class, 'index'])->middleware('permission:stock.view')->name('inventory.index');
+    Route::get('inventory/combined', [InventoryController::class, 'combined'])
+        ->middleware(['permission:stock.view', 'permission:imports.view'])->name('inventory.combined');
     Route::get('inventory/receipts', [InventoryController::class, 'receipts'])->middleware('permission:stock.view')->name('inventory.receipts.index');
     Route::get('inventory/{product}/card', [InventoryController::class, 'card'])->middleware('permission:stock.view')->name('inventory.card');
     // A product's row saved from the table; the request checks the permission each field needs.
