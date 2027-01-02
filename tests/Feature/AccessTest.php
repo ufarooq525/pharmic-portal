@@ -6,11 +6,13 @@ use App\Models\User;
 use App\Modules\Access\Enums\Permission;
 use App\Modules\Access\Models\Role;
 use App\Modules\Distribution\Models\MedicalRep;
+use Database\Factories\UserFactory;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
+use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
 
 /** Users, roles and permissions: nobody's access changed in the switch, and the safety rules hold. */
@@ -29,10 +31,31 @@ class AccessTest extends TestCase
         return User::where('email', 'owner@example.com')->firstOrFail();
     }
 
+    public function test_my_account_and_web_sign_out(): void
+    {
+        $this->actingAs($this->owner())->get('/account')->assertOk()->assertViewIs('access::account');
+        $this->putJson('/account/password', [])->assertUnprocessable()->assertJsonValidationErrors(['current_password', 'password']);
+        $this->post('/logout')->assertRedirect(route('login'));
+        $this->assertGuest();
+        $this->get('/account')->assertRedirect(route('login'));
+    }
+
+    public function test_api_account_and_sign_out_use_the_current_session(): void
+    {
+        $this->postJson('/api/v1/auth/login', [])->assertUnprocessable()->assertJsonValidationErrors(['email', 'password']);
+        $this->getJson('/api/v1/auth/me')->assertUnauthorized();
+        $this->postJson('/api/v1/auth/logout')->assertUnauthorized();
+
+        $user = Sanctum::actingAs($this->owner());
+        $user->currentAccessToken()->shouldReceive('delete')->once();
+        $this->getJson('/api/v1/auth/me')->assertOk()->assertJsonFragment(['id' => $user->id, 'email' => $user->email]);
+        $this->postJson('/api/v1/auth/logout')->assertNoContent();
+    }
+
     private function role(string $name): Role
     {
         return match ($name) {
-            'Viewer', 'Data entry' => \Database\Factories\UserFactory::legacyRole($name === 'Viewer' ? 'viewer' : 'data_entry'),
+            'Viewer', 'Data entry' => UserFactory::legacyRole($name === 'Viewer' ? 'viewer' : 'data_entry'),
             default => Role::where('name', ['Owner' => 'Super admin', 'Accounts' => 'Accountant'][$name] ?? $name)->firstOrFail(),
         };
     }
