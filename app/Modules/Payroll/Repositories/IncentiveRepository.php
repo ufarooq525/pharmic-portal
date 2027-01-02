@@ -76,9 +76,9 @@ class IncentiveRepository
     }
 
     /** Target rows per product reached by one rep in the month, for the payslip. */
-    private function targetRows(Collection $lines, CarbonImmutable $period): array
+    private function targetRows(Collection $lines, CarbonImmutable $period, Collection $products): array
     {
-        return $this->targets->for($lines, $period->startOfMonth(), $period->endOfMonth())['rows']
+        return $this->targets->for($lines, $period->startOfMonth(), $period->endOfMonth(), $products)['rows']
             ->filter(fn ($r) => $r['earned'] > 0)
             ->map(fn ($r) => (object) ['basis' => 'target', 'name' => $r['name'], 'area' => 'Target '.fmt_num($r['target_packs']).' packs',
                 'invoices' => 0, 'units' => $r['packs'], 'sales' => 0.0, 'incentive' => round($r['earned'], 2)])
@@ -188,32 +188,61 @@ class IncentiveRepository
      */
     public function byAccount(CarbonImmutable $period, int $repId): array
     {
-        $percent = $this->lines($period, ['rep' => $repId])
+        return $this->accountsByRep($period, [$repId])[$repId];
+    }
+
+    /** Read account totals and product detail once for all unfrozen payslips at month close. */
+    public function accountsByRep(CarbonImmutable $period, array $repIds): array
+    {
+        if (! $repIds) {
+            return [];
+        }
+
+        $lines = $this->lines($period)->whereIntegerInRaw(DB::raw(InvoiceLineRepository::REP), $repIds)
+            ->groupByRaw(InvoiceLineRepository::REP)->selectRaw(InvoiceLineRepository::REP.' AS rep_id');
+        $accounts = (clone $lines)
             ->join('distributors as d', 'd.id', '=', 'i.distributor_id')
             ->leftJoin('customers as c', 'c.id', '=', 'i.customer_id')
             ->groupBy('i.distributor_id', 'i.customer_id', 'd.name', 'd.city', 'c.name', 'c.area')
             ->orderByRaw('SUM(il.incentive) DESC')
             ->selectRaw('i.distributor_id, i.customer_id, COALESCE(c.name, d.name) AS name, COALESCE(c.area, d.city) AS area, '.self::SUMS)
-            ->get();
+            ->get()->groupBy('rep_id');
         // How each account's incentive is worked out: per product and rate, units × Ex-FP × incentive %.
-        $products = $this->lines($period, ['rep' => $repId])
+        $products = $lines
             ->groupBy('i.distributor_id', 'i.customer_id', 'il.product_name', 'il.incentive_rate')
             ->orderBy('il.product_name')
             ->selectRaw('i.distributor_id, i.customer_id, il.product_name AS name, il.incentive_rate AS rate, COALESCE(SUM(il.units), 0) AS units,
                 COALESCE(SUM(il.units * il.exfp_price), 0) AS sales, COALESCE(SUM(il.incentive), 0) AS incentive')
-            ->get()->groupBy(fn ($p) => $p->distributor_id.':'.($p->customer_id ?? ''));
-        $percent = $percent->map(fn ($row) => (object) (['basis' => 'percent'] + array_diff_key((array) $row, ['distributor_id' => 1, 'customer_id' => 1]) + [
+            ->get()->groupBy('rep_id');
+
+        $targets = $this->anyTargets() ? $this->targets->products() : null;
+        $filters = ['rep' => count($repIds) === 1 ? $repIds[0] : null];
+        $packs = $targets !== null || IncentiveBasis::perPack($period)
+            ? $this->packLines($period, $filters)->groupBy('rep_id') : collect();
+        $result = [];
+        foreach ($repIds as $id) {
+            $result[$id] = $this->payslipLines($period, $accounts->get($id, collect()), $products->get($id, collect()),
+                $packs->get($id, collect()), $targets);
+        }
+
+        return $result;
+    }
+
+    private function payslipLines(CarbonImmutable $period, Collection $accounts, Collection $products, Collection $packLines, ?Collection $targetProducts): array
+    {
+        $products = $products->groupBy(fn ($p) => $p->distributor_id.':'.($p->customer_id ?? ''));
+        $percent = $accounts->map(fn ($row) => (object) (['basis' => 'percent'] + array_diff_key((array) $row, ['rep_id' => 1, 'distributor_id' => 1, 'customer_id' => 1]) + [
             'products' => $products->get($row->distributor_id.':'.($row->customer_id ?? ''), collect())
                 ->map(fn ($p) => ['name' => $p->name, 'units' => (float) $p->units, 'sales' => round((float) $p->sales, 2), 'rate' => (float) $p->rate, 'amount' => round((float) $p->incentive, 2)])
                 ->values()->all(),
         ]))->all();
-        $targets = $this->anyTargets() ? $this->targetRows($this->packLines($period, ['rep' => $repId]), $period) : [];
+        $targets = $targetProducts !== null ? $this->targetRows($packLines, $period, $targetProducts) : [];
         if (! IncentiveBasis::perPack($period)) {
             return [...$percent, ...$targets];
         }
 
         // Direct customers by name; distributor files by distributor.
-        $packs = $this->packLines($period, ['rep' => $repId])
+        $packs = $packLines
             ->groupBy(fn ($l) => $l['source'] === 'Direct' ? 'c:'.$l['customer_id'] : 'd:'.$l['distributor_id'])
             ->map(fn ($lines) => (object) ([
                 'basis' => 'pack',
