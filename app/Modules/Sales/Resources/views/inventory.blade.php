@@ -182,46 +182,10 @@
     </section>
 
     @if ($atDistributors && $atDistributors['distributors'])
-        @php $held = $atDistributors['products']; @endphp
-        @php $ours = $rows->sum('closing'); @endphp
-        @php $theirs = collect($held)->sum('packs'); @endphp
-        @php $gaps = collect($held)->sum('unknown'); @endphp
         <details class="card" @if (request()->boolean('print')) open @endif>
             <summary class="cursor-pointer font-bold">Our stock + distributors’ stock · end of {{ $period->format('F Y') }}</summary>
-            <div class="grid grid-cols-[repeat(auto-fit,minmax(190px,1fr))] gap-3.5">
-                <x-kpi label="Our stock" :value="fmt_num($ours)" note="closing packs" />
-                <x-kpi label="At distributors" :value="fmt_num($theirs)" :note="$atDistributors['distributors'].' '.str('distributor')->plural($atDistributors['distributors'])" />
-                <x-kpi label="Total in the market" :value="fmt_num($ours + $theirs)" :note="$gaps ? 'some distributor figures missing' : 'all packs, with bonus'" />
-            </div>
-            <div class="table-wrap">
-                <table class="data" data-cards="1 4">
-                    <thead><tr>
-                        <th scope="col">Product</th><th scope="col" class="r">Our stock</th><th scope="col" class="r">At distributors</th><th scope="col" class="r">Total</th><th scope="col">Distributor figures</th>
-                    </tr></thead>
-                    <tbody>
-                    @foreach ($rows as $r)
-                        @php $d = $held[$r['id']] ?? ['packs' => 0, 'reported' => 0, 'expected' => 0, 'unknown' => 0]; @endphp
-                        <tr>
-                            <td class="font-bold">{{ $r['name'] }}</td>
-                            <td class="r">{{ fmt_num($r['closing']) }}</td>
-                            <td class="r">{{ fmt_num($d['packs']) }}</td>
-                            <td class="r font-extrabold">{{ fmt_num($r['closing'] + $d['packs']) }}</td>
-                            <td class="text-[13px]">
-                                {{ collect(['reported' => 'from stock report', 'expected' => 'worked out'])->filter(fn ($l, $k) => $d[$k])->map(fn ($l, $k) => $d[$k].' '.$l)->join(' · ') ?: '–' }}
-                                @if ($d['unknown'])<x-chip tone="warn">{{ $d['unknown'] }} unknown</x-chip>@endif
-                            </td>
-                        </tr>
-                    @endforeach
-                    </tbody>
-                    <tfoot><tr><td>Total</td><td class="r">{{ fmt_num($ours) }}</td><td class="r">{{ fmt_num($theirs) }}</td><td class="r">{{ fmt_num($ours + $theirs) }}</td><td></td></tr></tfoot>
-                </table>
-            </div>
-            <p class="m-0 text-[13px] text-muted">
-                For each distributor: the closing count on its verified Sales &amp; Stock report, otherwise the closing worked out from its opening, our deliveries and its customer-wise file.
-                @if ($gaps) <b>Unknown</b> means a distributor has no opening or no confirmed file for the month, so its packs are not in the total. @endif
-                Shown here only: distributor stock never changes our stock.
-                <a href="{{ route('sales.stock', $q) }}">Distributor stock</a> shows each distributor.
-            </p>
+            <a class="btn self-start no-print" href="{{ route('inventory.combined', $q) }}">Filter by product or distributor</a>
+            @include('sales::_combined-stock', ['selected' => null])
         </details>
     @endif
 
