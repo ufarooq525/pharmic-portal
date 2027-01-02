@@ -23,6 +23,9 @@ class DirectStatementController
         $pdf = $request->query('format') === 'pdf';
         $scope = $request->user()->visibleDistributorIds();
         $data = $statement->page($scope, $range, $filters, $pdf ? null : PerPage::resolve('page', 25));
+        if (! $pdf && $request->boolean('choose_rep') && $data['rep'] === null) {
+            return view('ledger::rep-picker', compact('period', 'range') + $data);
+        }
         // A chosen rep also gets their sales: direct and from distributor files, apart and together.
         $data['repSales'] = $data['rep'] ? $repSales->for($data['rep'], $range->from, $range->to, $scope) : null;
         if ($pdf) {

@@ -35,6 +35,7 @@ function enhance(select) {
     sweep();
     // Keep the box exactly as wide as the plain dropdown it replaces, so nothing around it moves.
     const height = select.offsetHeight;
+    const label = select.getAttribute('aria-label') || select.labels?.[0]?.firstChild?.textContent.trim();
     const empty = [...select.options].find((o) => o.value === '');
     const salesFilter = select.closest('.sales-filter');
     // Auto-sized native selects take their width from the longest option.
@@ -47,7 +48,7 @@ function enhance(select) {
         create: false,
         closeAfterSelect: true,
         // Apply filter searches immediately so a queued refresh cannot reopen the menu after Escape.
-        refreshThrottle: salesFilter ? 0 : 80,
+        refreshThrottle: salesFilter || select.hasAttribute('data-search') ? 0 : 80,
         // Focus comes back to the box after a pick; don't pop the list open again.
         openOnFocus: false,
         placeholder: empty?.textContent.trim() || 'Choose…',
@@ -92,9 +93,13 @@ function enhance(select) {
                 });
             }
         }
-        const prompt = salesFilter && empty ? 'Search ' + empty.textContent.replace(/^All /, '') : 'Type to search';
+        const prompt = salesFilter && empty ? 'Search ' + empty.textContent.replace(/^All /, '') : label ? 'Search ' + label : 'Type to search';
         search.setAttribute('aria-label', prompt);
-        if (salesFilter) search.placeholder = prompt;
+        search.placeholder = prompt;
+        if (label && !ts.control.hasAttribute('aria-labelledby')) ts.control.setAttribute('aria-label', label);
+        for (const attr of ['aria-describedby', 'aria-invalid']) {
+            if (select.hasAttribute(attr)) ts.control.setAttribute(attr, select.getAttribute(attr));
+        }
     }
     return ts;
 }

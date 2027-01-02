@@ -19,9 +19,9 @@
     }
     $isTransfer = $chosenKind === InvoiceKind::TransferOut;
     $kindHelp = [
-        InvoiceKind::Invoice->value => 'Goods going out: stock out, account charged',
-        InvoiceKind::ReturnInvoice->value => 'Goods coming back: stock in, account credited',
-        InvoiceKind::TransferOut->value => 'Expired, old or damaged: stock out, no account or tax',
+        InvoiceKind::Invoice->value => 'An invoice takes stock out and charges the account.',
+        InvoiceKind::ReturnInvoice->value => 'A return brings stock back and credits the account.',
+        InvoiceKind::TransferOut->value => 'A transfer removes expired, old or damaged stock without billing an account. A reason is required.',
     ];
     $chosenAccount = old('account', $duplicate ? ($duplicate->customer_id ? 'c:'.$duplicate->customer_id : 'd:'.$duplicate->distributor_id) : ($filter?->key() ?? ($accounts->count() === 1 ? $accounts->first()->key() : null)));
     $accountId = (int) substr((string) $chosenAccount, 2);
@@ -81,7 +81,7 @@
                 ['receipt', 'Net invoices', fmt_rs($balances->sum('invoiced'), 2)],
                 ['wallet', 'Payments received', fmt_rs($balances->sum('received'), 2)],
                 ['book', 'Closing balance', fmt_rs($balances->sum('balance'), 2)],
-                ['file-search', 'Documents', fmt_num($month->total())],
+                ['file-search', $search !== '' || $filter ? 'Matching documents' : 'Documents', fmt_num($month->total())],
             ] as [$icon, $label, $amount])
                 <div><dt><i><x-icon :name="$icon" /></i>{{ $label }}</dt><dd>{{ $amount }}</dd></div>
             @endforeach
@@ -92,16 +92,18 @@
         <div class="card bill-list">
             <form method="get" class="bill-lookup" aria-label="Find an invoice">
                 <input type="hidden" name="period" value="{{ $period->format('Y-m') }}">
-                <label class="sr-only" for="bill-search">Find account or invoice</label>
-                <input class="field" id="bill-search" type="search" name="search" maxlength="100" value="{{ $search }}" placeholder="Find account or invoice">
-                <label for="f-account" class="sr-only">Filter by account</label>
+                <label class="label col-span-full" for="bill-search">Invoice number or account</label>
+                <div class="col-span-full flex min-w-0 gap-2">
+                    <input class="field min-w-0 flex-1" id="bill-search" enterkeyhint="search" type="search" name="search" maxlength="100" value="{{ $search }}" placeholder="Find account or invoice">
+                    <button class="btn">Search</button>
+                </div>
+                <label for="f-account" class="label">Account</label>
                 <select id="f-account" name="account" class="field" data-autosubmit data-search>
                     <option value="">All accounts</option>
                     @foreach ($accounts as $a)
                         <option value="{{ $a->key() }}" @selected($filter?->key() === $a->key())>{{ $a->name() }}{{ $a->isDirectCustomer() ? ' (direct)' : '' }}</option>
                     @endforeach
                 </select>
-                <noscript><button class="btn">Search</button></noscript>
             </form>
             @if ($search !== '' || $filter)
                 <div class="flex flex-wrap items-center justify-between gap-2 px-4 pb-3 text-sm text-muted">

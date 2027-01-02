@@ -6,6 +6,7 @@
 
 import './searchable-select.js';
 import './find.js';
+import { setSidebar, setupPages } from './sidebar.js';
 import { setupBusiness } from './business.js';
 import './product-reps.js';
 import './price-fields.js';
@@ -13,7 +14,7 @@ import { setupCards } from './phone.js';
 import { focusPicker, priceInvoice, setupInvoice } from './invoice.js';
 import './date-fields.js';
 import { refreshMatching } from './receipt-matching.js';
-import './inline-validation.js';
+import { clearFieldError, showFieldError, focusField } from './inline-validation.js';
 
 const THEME_KEY = 'pharmic-theme';
 
@@ -365,37 +366,6 @@ function setupUpload(form) {
 
 document.querySelectorAll('form[data-upload]').forEach(setupUpload);
 
-/* Sidebar on phones and tablets */
-const sidebar = document.getElementById('sidebar');
-function setSidebar(open) {
-    if (!sidebar) return;
-    sidebar.toggleAttribute('data-open', open);
-    document.querySelectorAll('[data-sidebar-open]').forEach(b => b.setAttribute('aria-expanded', String(open)));
-}
-document.addEventListener('click', (event) => {
-    if (event.target.closest('[data-sidebar-open]')) setSidebar(true);
-    else if (event.target.closest('[data-sidebar-close]')) setSidebar(false);
-});
-
-/* Collapse the sidebar to icons on wide screens; remembered on this device. */
-function syncCollapseButton() {
-    const collapsed = document.documentElement.classList.contains('sb-collapsed');
-    const button = document.querySelector('[data-sidebar-collapse]');
-    if (!button) return;
-    button.setAttribute('aria-pressed', String(collapsed));
-    button.title = collapsed ? 'Expand menu' : 'Collapse menu';
-    button.setAttribute('aria-label', button.title);
-}
-document.addEventListener('click', (event) => {
-    const toggle = event.target.closest('[data-sidebar-collapse]');
-    if (!toggle) return;
-    event.preventDefault();
-    const collapsed = document.documentElement.classList.toggle('sb-collapsed');
-    try { localStorage.setItem('pharmic-sidebar', collapsed ? 'collapsed' : 'open'); } catch (e) {}
-    syncCollapseButton();
-});
-syncCollapseButton();
-
 /*
  * Toasts: stack at the bottom, slide in, and leave on their own (errors stay longer).
  * Hovering or focusing one pauses its timer; the × closes it. The stack is a polite live region,
@@ -516,6 +486,10 @@ function openDrawer(section, title) {
     // The hidden original stays on the page, so give the copy's ids a prefix to keep labels working.
     copy.querySelectorAll('[id]').forEach((el) => { el.id = 'dw-' + el.id; });
     copy.querySelectorAll('label[for]').forEach((el) => { el.htmlFor = 'dw-' + el.htmlFor; });
+    copy.querySelectorAll('[aria-describedby]').forEach((el) => {
+        const ids = el.getAttribute('aria-describedby').split(/\s+/);
+        el.setAttribute('aria-describedby', ids.map(id => copy.querySelector('#dw-' + CSS.escape(id)) ? 'dw-' + id : id).join(' '));
+    });
     copy.querySelectorAll('[list]').forEach((el) => el.setAttribute('list', 'dw-' + el.getAttribute('list')));
     // Fields in a table row belong to the row's form through form="…": keep them pointing at the renamed form.
     copy.querySelectorAll('[form]').forEach((el) => el.setAttribute('form', 'dw-' + el.getAttribute('form')));
@@ -536,7 +510,12 @@ function openDrawer(section, title) {
 }
 
 // Typing in the drawer marks it as changed, so closing it by accident asks first.
-drawerBody?.addEventListener('input', () => { drawerDirty = true; });
+drawerBody?.addEventListener('input', event => {
+    if (!event.target.matches('.dropdown-input')) drawerDirty = true;
+});
+drawerBody?.addEventListener('change', event => {
+    if (event.target.matches('select')) drawerDirty = true;
+});
 
 async function closeDrawer({ force = false } = {}) {
     if (!drawer || drawer.hidden) return;
@@ -552,6 +531,7 @@ async function closeDrawer({ force = false } = {}) {
 
     // The link that opened the drawer may have been replaced by a refresh; fall back to the page heading.
     let target = drawerReturnFocus?.isConnected ? drawerReturnFocus : document.querySelector('#main h1');
+    if (target?.closest('#sidebar[inert]')) target = document.querySelector('[data-sidebar-open]');
     if (target && !drawerReturnFocus?.isConnected) target.setAttribute('tabindex', '-1');
     target?.focus({ preventScroll: true });
 }
@@ -619,7 +599,12 @@ function swapPage(doc, url, afterApply, animate = true) {
     const apply = () => {
         document.getElementById('main').replaceWith(main);
         const nav = doc.querySelector('#sidebar nav');
-        if (nav) document.querySelector('#sidebar nav')?.replaceWith(nav);
+        const previous = document.querySelector('#sidebar nav');
+        if (nav && previous) {
+            const scrollTop = previous.querySelector('[data-menu-scroll]')?.scrollTop;
+            previous.replaceWith(nav);
+            setupPages(nav, scrollTop);
+        }
         // Keep working month and shortcuts in sync after background navigation.
         doc.querySelectorAll('[data-swap]').forEach((el) => document.querySelector(`[data-swap="${el.dataset.swap}"]`)?.replaceWith(el));
         document.title = doc.title;
@@ -628,6 +613,7 @@ function swapPage(doc, url, afterApply, animate = true) {
         setupCards(main);
         setupBusiness(main);
         applyStatementDetails(main);
+        restoreLedgerColumns(main);
         if (savedMark) {
             main.querySelector(`[data-saved-mark="${CSS.escape(savedMark)}"]`)?.insertAdjacentHTML('beforeend', '<span class="saved-tick" role="status">✓ Saved</span>');
             savedMark = null;
@@ -669,7 +655,9 @@ document.addEventListener('click', async (event) => {
     // A row's own view or edit button opens under the row, inside the table (not from inside a panel).
     const row = link.closest('table tbody tr');
     if (row && !link.hasAttribute('data-force-drawer') && !matchMedia('(max-width: 639px)').matches && !link.closest('.row-panel, #drawer')) { toggleRowPanel(link, row); return; }
-    drawerReturnFocus = link;
+    // A popover closes when an action is picked. Its trigger stays reachable by keyboard.
+    const menu = link.closest('.row-menu[popover]');
+    drawerReturnFocus = menu ? document.querySelector(`[popovertarget="${CSS.escape(menu.id)}"]`) : link;
     const selector = link.dataset.drawer;
     const href = link.getAttribute('href') || '';
 
@@ -780,6 +768,7 @@ drawer?.addEventListener('submit', (event) => {
 
 let savedMark = null;
 async function backgroundSubmit(form, inDrawer = false) {
+    form.querySelectorAll('input, select, textarea').forEach(clearFieldError);
     form.querySelectorAll('.field-error, [data-form-problem]').forEach((el) => el.remove());
     form.querySelectorAll('[aria-invalid]').forEach((el) => el.removeAttribute('aria-invalid'));
     lockButtons(form, true);
@@ -802,19 +791,17 @@ async function backgroundSubmit(form, inDrawer = false) {
 
         if (response.status === 422 && response.headers.get('content-type')?.includes('json')) {
             const body = JSON.parse(doc.body.textContent || '{}');
-            let placed = false;
+            let first;
+            const unplaced = [];
             Object.entries(body.errors || {}).forEach(([name, messages]) => {
                 const key = name.replace(/\.(\w+)/g, '[$1]');
                 const input = form.querySelector(`[name="${key}"], [name="${key}[]"]`);
-                if (inDrawer && input) {
-                    input.setAttribute('aria-invalid', 'true');
-                    (input.closest('div, fieldset') || input).appendChild(Object.assign(document.createElement('p'), { className: 'field-error', textContent: messages[0] }));
-                    placed = true;
-                }
+                if (inDrawer && input && showFieldError(input, messages[0])) first ??= input;
+                else unplaced.push(messages[0]);
             });
-            if (!placed) return fail(Object.values(body.errors || {}).flat()[0] || body.message || 'Please check the form.');
-            lockButtons(form, false);
-            form.querySelector('[aria-invalid]')?.focus();
+            if (!first || unplaced.length) fail(unplaced[0] || body.message || 'Please check the form.');
+            else lockButtons(form, false);
+            if (first) focusField(first);
             return;
         }
         if (!response.ok) {
@@ -1407,7 +1394,7 @@ document.addEventListener('change', (event) => {
         const isCustom = event.target.value === 'custom';
         custom.hidden = !isCustom;
         custom.querySelectorAll('input').forEach((input) => { input.disabled = !isCustom; });
-        if (isCustom) { custom.querySelector('input')?.focus(); return; }
+        if (isCustom) { custom.querySelector('input:not([type=hidden])')?.focus(); return; }
     } else if (!custom?.contains(event.target)) {
         return;
     }
@@ -1426,6 +1413,7 @@ function syncPaymentMethod(type) {
     const collector = type.form.elements.collected_by;
     if (collector) {
         collector.disabled = claim;
+        if (collector.tomselect) claim ? collector.tomselect.disable() : collector.tomselect.enable();
         collector.parentElement.hidden = claim;
     }
     refreshMatching(type.form);
@@ -1446,9 +1434,10 @@ document.addEventListener('input', (event) => {
     const out = box?.querySelector('[data-after]');
     if (!out) return;
     const amount = parseFloat(input.value);
-    if (!amount) { out.textContent = ''; return; }
+    if (!amount || !input.validity.valid) { out.textContent = ''; return; }
     const after = parseFloat(box.dataset.balance) - amount;
-    out.textContent = `After this: Rs ${Math.abs(after).toLocaleString('en-US', { maximumFractionDigits: 2 })} ${after < 0 ? 'Cr (paid in advance)' : 'Dr'}`;
+    const balance = Math.abs(after).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    out.textContent = after === 0 ? 'After saving · Settled' : `After saving · Rs ${balance} ${after < 0 ? 'paid in advance' : 'outstanding'}`;
 });
 
 
@@ -1514,6 +1503,18 @@ document.addEventListener('change', (event) => {
     box.closest('[data-stmt]')?.classList.toggle('stmt-compact', !box.checked);
 });
 applyStatementDetails();
+
+// Keep the directory layout when search, pagination or Back replaces the page.
+function restoreLedgerColumns(root = document) {
+    const box = root.querySelector('.book-more input');
+    if (!box) return;
+    const key = 'pharmic-ledger-columns';
+    try { box.checked = localStorage.getItem(key) === 'expanded'; } catch { /* storage unavailable */ }
+    box.addEventListener('change', () => {
+        try { localStorage.setItem(key, box.checked ? 'expanded' : 'compact'); } catch { /* optional preference */ }
+    });
+}
+restoreLedgerColumns();
 
 // Company settings: show the chosen logo before saving.
 document.addEventListener('change', (event) => {

@@ -6,7 +6,7 @@
         <select id="l-{{ $i }}-p" name="lines[{{ $i }}][product_id]" class="field min-h-10 py-1.5" data-search>
             <option value="">Choose a product…</option>
             @foreach ($products as $p)
-                <option value="{{ $p->id }}" @selected((string) ($line['product_id'] ?? '') === (string) $p->id)>{{ $p->name }}</option>
+                <option value="{{ $p->id }}" @selected((string) ($line['product_id'] ?? '') === (string) $p->id)>{{ $p->name }} · {{ $p->code }}</option>
             @endforeach
         </select>
         @if ($dummy ?? false)
@@ -52,7 +52,7 @@
     </td>
     <td data-account-only @if ($noBonus) hidden @endif>
         <label for="l-{{ $i }}-d">Discount %</label>
-        <input id="l-{{ $i }}-d" name="lines[{{ $i }}][discount_percent]" type="number" min="0" max="100" step="0.01" inputmode="decimal" value="{{ $line['discount_percent'] ?? '' }}" @disabled($noBonus) class="field num min-h-10 py-1.5 text-right" placeholder="All lines" data-line-discount>
+        <input id="l-{{ $i }}-d" name="lines[{{ $i }}][discount_percent]" type="number" min="0" max="100" step="0.01" inputmode="decimal" value="{{ $line['discount_percent'] ?? '' }}" @disabled($noBonus) class="field num min-h-10 py-1.5 text-right" placeholder="Default" data-line-discount>
     </td>
     <td class="text-right">
         <button type="button" class="icon-btn" data-remove-row aria-label="Remove this line" title="Remove this line"><x-icon name="x" :size="16" /></button>

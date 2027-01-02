@@ -1,41 +1,99 @@
-{{-- Sales overview: every sale of the month in one place (our invoices and the distributors' files). --}}
 @php
-    $q = request()->except(['view', 'page']);
-    $notes = [
-        'distributors' => 'Monthly difference compares invoiced units after returns and credit notes with units reported sold. It excludes opening stock and bonus packs. A negative number can mean the distributor sold earlier stock.',
-        'direct' => 'Your own direct customers, from the invoices you issued them, less returns and credit notes. The medical rep is the one chosen on the invoice.',
-    ];
+    $analysis = $view === 'analysis';
+    $title = $analysis ? 'Sales analysis' : 'Sales overview';
+    $month = ['period' => $period->format('Y-m')];
+    $q = $month + request()->only(['distributor', 'product', 'rep', 'per_page']);
+    // An explicit All overrides a previously remembered distributor when leaving analysis.
+    $comparison = $analysis ? $q + ['distributor' => 0] : $q;
+    $options = array_filter([
+        'distributor' => $view === 'direct' ? null : ['Distributor', $distributors],
+        'product' => ['Product', $products],
+        'rep' => ['Medical rep', $reps],
+    ]);
+    $active = collect($options)->filter(fn ($option, $key) => $filters[$key])
+        ->map(fn ($option, $key) => $option[0].' · '.$option[1]->firstWhere('id', $filters[$key])?->name);
+    $sub = $period->format('F Y').' · '.($analysis ? 'Company invoices, distributor files and stock cover' : 'Monthly sales at trade price');
 @endphp
-<x-layouts.app title="Sales overview" description="Every sale in {{ $period->format('F Y') }}: by distributor and to direct customers.">
-    <x-page-header title="Sales overview" sub="Every sale in {{ $period->format('F Y') }} in one place, at trade price. Money in rupees.">
-        <a class="btn" href="{{ route('reports.show', ['period' => $period->format('Y-m')]) }}">All reports</a>
-        <x-print-export :export="route('sales.export', ['view' => $view] + request()->query())" />
+<x-layouts.app :title="$title" :description="$sub">
+    <x-page-header :title="$title" :sub="$sub">
+        <a class="btn" href="{{ route('reports.show', $month) }}">All reports</a>
+        @if ($analysis)
+            <a href="{{ request()->fullUrlWithQuery(['print' => 1]) }}" target="_blank" rel="noopener" class="btn"><x-icon name="printer" :size="16" /> Print / PDF</a>
+        @else
+            <x-print-export :export="route('sales.export', ['view' => $view] + $q)" />
+        @endif
     </x-page-header>
 
-    <div class="grid grid-cols-[repeat(auto-fit,minmax(190px,1fr))] gap-3.5">
-        <x-kpi label="Sales total" :value="fmt_rs($headline['sales'])" note="direct + distributor customers" />
-        <x-kpi label="Direct customers" :value="fmt_rs($headline['to_direct'])" note="our invoices" />
-        <x-kpi label="Distributor customers" :value="fmt_rs($headline['files_net'])" :note="'their files, '.fmt_rs($headline['by_distributors']).' less '.\App\Modules\Sales\Support\DistributorDiscount::PERCENT.'%'" />
-        <x-kpi label="Shipped to distributors" :value="fmt_rs($headline['to_distributors'])" note="our invoices, not in sales" />
+    <div class="sales-tools no-print">
+        <nav class="tabs" aria-label="Sales overview">
+            @foreach ($views as $key => $label)
+                <a href="{{ route('sales.index', ['view' => $key] + ($key === 'direct' ? \Illuminate\Support\Arr::except($q, 'distributor') : $comparison)) }}" class="tab" @if ($view === $key) aria-current="page" @endif>{{ $label }}</a>
+            @endforeach
+            <a class="tab" href="{{ route('sales.analysis', $q) }}" @if ($analysis) aria-current="page" @endif>Sales analysis</a>
+            @can('imports.view')
+                <a class="tab" href="{{ route('sales.stock', $month + ['distributor' => $filters['distributor'] ?: null]) }}">Distributor stock</a>
+            @endcan
+        </nav>
+        <button class="btn register-filter-toggle" type="button" aria-controls="register-filters" aria-expanded="false">
+            Filters @if ($active->isNotEmpty()) ({{ $active->count() }}) @endif <span aria-hidden="true">▾</span>
+        </button>
+        <x-filter-bar id="register-filters" :filters="$filters" :keep="$analysis ? $month : $month + ['view' => $view]" :options="$options" :show-scope="false" />
+        @if ($active->isNotEmpty())
+            <div class="sales-active">
+                <span>{{ $active->join(' / ') }}</span>
+                <a href="{{ request()->fullUrlWithQuery(['distributor' => 0, 'product' => null, 'rep' => null, 'page' => null]) }}">Clear filters</a>
+            </div>
+        @endif
     </div>
+    @if ($active->isNotEmpty())
+        <p class="hidden print:block">{{ $active->join(' / ') }}</p>
+    @endif
 
-    <nav class="tabs" aria-label="Sales overview">
-        @foreach ($views as $key => $label)
-            <a href="{{ route('sales.index', ['view' => $key] + ($key === 'direct' ? \Illuminate\Support\Arr::except($q, 'distributor') : $q)) }}" class="tab" @if ($view === $key) aria-current="page" @endif>{{ $label }}</a>
-        @endforeach
-        @can('imports.view')
-            <a class="tab" href="{{ route('sales.stock', ['period' => $period->format('Y-m'), 'distributor' => $filters['distributor'] ?: null]) }}">Distributor stock</a>
-        @endcan
-    </nav>
+    @if ($analysis)
+        @include('sales::_overview', $analytics)
+    @else
+        <section class="sales-summary" aria-label="Monthly sales at trade price">
+            <div class="sales-total">
+                <span>Sales total</span>
+                <strong>{{ fmt_rs($headline['sales'], 2) }}</strong>
+                <small>Direct + net distributor sales</small>
+            </div>
+            <div>
+                <span>Direct customers</span>
+                <strong>{{ fmt_rs($headline['to_direct'], 2) }}</strong>
+                <small>Invoices less returns and credit notes</small>
+            </div>
+            <div>
+                <span>Distributor customers</span>
+                <strong>{{ fmt_rs($headline['files_net'], 2) }}</strong>
+                <small>Files {{ fmt_rs($headline['by_distributors'], 2) }} less {{ \App\Modules\Sales\Support\DistributorDiscount::PERCENT }}%</small>
+            </div>
+            <div class="sales-shipped">
+                <x-icon name="truck" :size="17" />
+                <span>Shipped to distributors</span>
+                <b>{{ fmt_rs($headline['to_distributors'], 2) }}</b>
+                <small>Excluded from the sales total</small>
+            </div>
+        </section>
 
-    <section class="card flex flex-col gap-4" aria-labelledby="ov-h">
-        <div class="flex flex-wrap items-end justify-between gap-3">
-            <h2 id="ov-h" class="card-title card-title-icon"><span class="card-icon" style="--tone: var(--sky-c2)"><x-icon name="chart" /></span>{{ $views[$view] }}</h2>
-            <x-filter-bar :filters="$filters" :keep="['period' => $period->format('Y-m'), 'view' => $view]" :options="array_filter(['distributor' => $view === 'direct' ? null : ['Distributor', $distributors], 'product' => ['Product', $products], 'rep' => ['Medical rep', $reps]])" />
-        </div>
-
-        <p class="text-[13px] text-muted">{{ $notes[$view] }}</p>
-        @include('sales::_report-table', ['empty' => 'No sales match these filters for '.$period->format('F Y').'.'])
-    </section>
-    @include('sales::_overview', $analytics)
+        <section class="card sales-comparison" aria-labelledby="ov-h">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <h2 id="ov-h" class="card-title">{{ $views[$view] }}</h2>
+                @if ($view === 'distributors')
+                    @can('imports.view')
+                        <a class="font-bold text-accent-text no-print" href="{{ route('imports.index', $month + ['distributor' => $filters['distributor']]) }}">Check distributor files →</a>
+                    @endcan
+                @endif
+            </div>
+            @if ($view === 'distributors')
+                <p class="text-[13px] text-muted">Reported sales here are before the {{ \App\Modules\Sales\Support\DistributorDiscount::PERCENT }}% discount. The difference is units invoiced minus units sold, excluding bonus. Distributors may sell earlier stock.</p>
+            @else
+                <p class="text-[13px] text-muted">Direct invoices less returns and credit notes. The medical rep comes from the invoice.</p>
+            @endif
+            @include('sales::_report-table', [
+                'empty' => 'No sales match these filters for '.$period->format('F Y').'.',
+                'cardColumns' => $view === 'direct' ? '1 2 7' : '1 3 5',
+            ])
+        </section>
+    @endif
 </x-layouts.app>

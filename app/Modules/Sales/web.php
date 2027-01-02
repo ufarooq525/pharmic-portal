@@ -26,6 +26,7 @@ Route::middleware('auth')->group(function () {
         Route::get('sales-overview', [SalesOverviewController::class, 'index'])->name('workspace.sales');
         Route::get('month-end', DashboardPageController::class)->name('workspace.close');
         Route::get('sales', [SalesOverviewController::class, 'index'])->name('sales.index');
+        Route::get('sales/analysis', [SalesOverviewController::class, 'index'])->name('sales.analysis');
         Route::middleware('permission:imports.view')->group(function () {
             Route::get('sales/distributor-stock', [DistributorStockController::class, 'index'])->name('sales.stock');
             Route::post('sales/distributor-stock/{distributor}', [DistributorStockController::class, 'store'])->middleware('permission:imports.upload')->name('sales.stock.save');

@@ -1,0 +1,73 @@
+/* Single-account ledger. Keep the printed totals in ledger.css. */
+@media screen {
+    .statement-head > div:first-child { flex: 1 1 400px; }
+    .statement-head .book-actions:not(:has(.btn)) { display: none; }
+    #account-actions { max-height: min(245px, 60vh); overflow-y: auto; }
+    #account-actions .menu-item { min-height: 42px; }
+    .statement-panel .statement-tools {
+        display: flex; flex-direction: row; align-items: center;
+        gap: 12px; padding: 12px 16px; background: var(--sky-surface);
+        border: 1px solid var(--sky-line); border-radius: 16px;
+    }
+    .statement-tools h2 { flex: 1 1 auto; margin: 0; }
+    .statement-tools .menu { order: 1; }
+    .statement-tools .field { min-height: 42px; min-width: 0; width: 100%; }
+    .statement-tools [data-period-custom] > div { flex: 1; min-width: 0; }
+    .statement-today {
+        display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 14px;
+        color: var(--sky-muted); font-size: 13px; padding: 0 4px;
+    }
+    .statement-today b { color: var(--sky-ink); font-size: 15px; }
+    .statement-today a { margin-left: auto; font-weight: 750; }
+    .statement-panel .book-totals { grid-template-columns: 1.6fr repeat(3, minmax(0, 1fr)); }
+    .statement-panel .book-totals > div { padding: 9px 14px; gap: 2px; }
+    .statement-panel .book-focus { grid-row: span 2; grid-column: 1; justify-content: center; }
+    .statement-panel .book-focus strong { font-size: clamp(19px, 1.6vw, 26px); }
+    .statement-panel .book-info a { display: inline-block; }
+    .statement-panel summary { cursor: pointer; }
+    [data-matching] [data-match-info].text-warn { color: var(--sky-warn-fg); font-weight: 700; }
+    .receipt-fields .field, [data-matching] .field, [data-record-receipt] { min-height: 44px; }
+}
+@media screen and (max-width: 1100px) {
+    .statement-tools .menu { order: 0; }
+    .statement-tools [data-period-form] { flex: 1 0 100%; }
+    .statement-tools [data-period-form] > div { flex: 1; min-width: 0; }
+    .statement-tools [data-period-form] > [data-period-custom] { flex: 2; }
+}
+@media screen and (max-width: 760px) {
+    .statement-panel .statement-tools { padding: 12px; gap: 10px; }
+    .statement-tools .menu { margin-left: auto; }
+    .statement-tools [data-period-form] > [data-period-custom] { order: 1; flex-basis: 100%; }
+    .statement-tools .field { font-size: 14px; padding-left: 8px; padding-right: 26px; }
+    .statement-panel .book-totals { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .statement-panel .book-focus { grid-row: auto; grid-column: 1/-1; flex-flow: row wrap; align-items: center; justify-content: space-between; }
+    .statement-panel .book-totals > div { padding: 7px 10px; }
+    .statement-panel .book-totals strong { font-size: 15px; }
+    .statement-panel .book-focus strong { font-size: 19px; }
+    .statement-today { display: grid; grid-template-columns: 1fr auto; }
+    .statement-today span { grid-area: 2 / 1 / auto / -1; }
+    .statement-today a { grid-area: 1 / 2; }
+}
+@media screen and (max-width: 639px) {
+    .statement-panel { gap: 12px; }
+    .statement-tools h2 { flex-basis: 100%; }
+    .statement-tools .register-filter-toggle { flex: 1; order: 1; }
+    .statement-tools .menu { order: 2; }
+    .statement-tools [data-period-form] { order: 3; }
+    .statement-tools .btn { min-height: 44px; }
+    .statement-today a { padding-block: 5px; }
+    .receipt-fields .field, [data-matching] .field { font-size: 16px; }
+    [data-record-receipt] { width: 100%; }
+    /* Each posting has only a debit or a credit. Give the running balance the other half. */
+    .statement-panel .stmt-table tbody tr { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .statement-panel .stmt-table tbody td[data-label]:empty { display: none; }
+    .statement-panel .stmt-table tbody td[data-label="Balance"] { grid-column: 2; }
+    .statement-panel .stmt-table tfoot td[data-label] {
+        grid-column: 1/-1; display: flex; justify-content: space-between; gap: 8px;
+    }
+}
+@media screen and (max-width: 480px) {
+    .statement-tools [data-period-form] > div { flex-basis: 100%; }
+    .statement-tools .field { min-height: 44px; font-size: 16px; }
+    .statement-head .btn { min-height: 44px; }
+}

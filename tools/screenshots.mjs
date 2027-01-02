@@ -3,6 +3,7 @@
 // Each page is captured three ways: desktop light, desktop dark, and a 390 px phone (light).
 import { chromium } from 'playwright';
 import fs from 'node:fs';
+import { checkLedgerControls } from './ledger-controls.mjs';
 
 const BASE = process.env.BASE || 'http://127.0.0.1:8000';
 const OUT = process.env.OUT || 'shots';
@@ -10,12 +11,20 @@ const P = 'period=2026-11';
 const pages = [
     ['dashboard', `/dashboard?${P}`],
     ['sales-overview', `/sales?${P}`],
+    ['sales-direct', `/sales?view=direct&${P}`],
+    ['sales-analysis', `/sales/analysis?${P}`],
     ['invoices', `/invoices?${P}`],
     ['invoice-print', `/invoices/1/print`],
     ['inventory', `/inventory?${P}`],
     ['products', `/inventory/products?${P}`],
+    ['accounts-ledger', `/ledger?${P}`],
+    ['distributor-accounts', `/ledger?type=distributor&${P}`],
     ['ledger', `/ledger?account=d:2&${P}`],
+    ['ledger-payments', `/ledger?account=d:2&${P}&entry=payment&from=2026-11-01&to=2026-11-30`],
     ['reports-sales', `/reports/sales?${P}`],
+    ['rep-ledger', `/ledger/direct?rep=1&${P}`],
+    ['rep-activity', `/ledger/direct?rep=1&view=activity&${P}`],
+    ['rep-sales', `/ledger/direct?rep=1&view=sales&${P}`],
     ['reports-summary', `/reports/summary?${P}&range=year`],
     ['reports-customers', `/reports/accounts?${P}&range=year`],
     ['reports-aging', `/reports/aging?${P}&range=year`],
@@ -25,7 +34,15 @@ const pages = [
     ['uploads', `/imports?${P}`],
     ['customers', `/customers?${P}`],
     ['customers-filtered', `/customers?${P}&product=1`],
+    ['supplier-ledger', `/ledger/suppliers?${P}`],
+    ['salesman-cash', `/ledger/cash?${P}`],
+    ['stock-edit', `/inventory?edit=1&${P}`],
+    ['invoice-entry', `/invoices?new=1&${P}`],
+    ['invoice-return', `/invoices?kind=return&${P}`],
+    ['transfer-out', `/invoices?kind=transfer_out&${P}`],
 ];
+
+import { checkWorkflowControls } from './workflow-controls.mjs';
 
 fs.mkdirSync(OUT, { recursive: true });
 const browser = await chromium.launch();
@@ -40,6 +57,7 @@ for (const [mode, viewport, theme] of [['light', { width: 1440, height: 900 }, '
     await page.click('form[action$="/login"] button.btn-primary');
     await page.waitForURL((url) => !url.pathname.endsWith('/login'), { timeout: 30000 });
 
+    await checkWorkflowControls(page, BASE, P);
     for (const [name, path] of pages) {
         try {
             const response = await page.goto(BASE + path, { waitUntil: 'networkidle' });
@@ -50,6 +68,7 @@ for (const [mode, viewport, theme] of [['light', { width: 1440, height: 900 }, '
             console.log(mode, name, 'FAILED', e.message.split('\n')[0]);
         }
     }
+    await checkLedgerControls(page, BASE, P);
     await context.close();
 }
 await browser.close();

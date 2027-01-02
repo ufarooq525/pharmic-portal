@@ -169,7 +169,7 @@ vendor/bin/pint                  # code style
 ## Live state (as of 29 Dec 2026)
 
 - **Data:** real use since the September 2026 go-live.
-- **Deployed:** `main` up to #107 (production build `51e9047`, 1 January 2027). All migrations have run on production.
+- **Deployed:** `main` up to #110 (production build `0409277`, 1 January 2027). All migrations have run on production.
 - **Merged PRs:**
   - #3–#11: UI/UX audit fixes, Company settings, go-live changes, Reports redesign.
   - #12–#48: Lotvia UI and phases 1–6 (direct customers, per-pack preview, payroll and PF, payment
@@ -238,6 +238,13 @@ vendor/bin/pint                  # code style
     when last month is closed (outside the product's starting month), with a note to count in Closing or reopen.
   - #107: Inventory → Edit stock has a folded "How to correct stock" note (In/Out/Closing, why Opening is grey;
     for `months.close` users, reopen last month via its Closing checklist link, fix Opening, close again).
+  - #109: owner decision 1 Jan 2027: the **Owner only** may change **inventory stock** in a closed month without
+    reopening it, with a required reason (`closed_reason`). The month stays closed; the movement note carries the
+    reason ("… · after closing: reason") and the log entry is "Changed closed month stock" with old → new
+    figures. Staff still see Opening locked; invoices, payments, payroll and files stay locked for everyone.
+  - #110: supplier ledger: each payment row has Edit (`ledger.remove`): correct date, amount, reference, or
+    remove it (`EditSupplierPayment`). Old and new months must be open; logged as "Edited supplier payment" /
+    "Removed supplier payment" with the old figures.
 - **Still open:**
   - Rep target eligibility for incentive (a rep earns incentive only on reaching the Rs target at Ex-FP):
     raised in December 2026, questions not answered yet. Not started.

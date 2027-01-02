@@ -2,6 +2,13 @@
 {{-- 24px stroke icons (Lucide style). Decorative: always aria-hidden; the text beside them carries the meaning. --}}
 @php
     $paths = [
+        'home' => '<rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/>',
+        'rep' => '<circle cx="12" cy="7.5" r="3.5"/><path d="M5 20c.9-3.6 3.6-5.5 7-5.5s6.1 1.9 7 5.5"/><path d="M12 14.5v3"/>',
+        'company' => '<path d="M4 21V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v16"/><path d="M16 9h2a2 2 0 0 1 2 2v10"/><path d="M8 7h4M8 11h4M8 15h4M3 21h18"/>',
+        'lock' => '<rect x="4" y="10" width="16" height="11" rx="3"/><path d="M7 10V7a5 5 0 0 1 10 0v3m-5 5v2"/>',
+        'offline' => '<rect x="5" y="2" width="14" height="20" rx="3"/><path d="M10 18h4M12 6v7m-3-3 3 3 3-3"/>',
+        'search' => '<circle cx="10" cy="10" r="6.5"/><path d="m15 15 6 6"/>',
+        'chevron' => '<path d="m9 6 6 6-6 6"/>',
         'box' => '<path d="M21 8 12 3 3 8v8l9 5 9-5V8Z"/><path d="m3 8 9 5 9-5"/><path d="M12 13v8"/>',
         'trend' => '<path d="m3 17 6-6 4 4 8-8"/><path d="M14 7h7v7"/>',
         'profit' => '<circle cx="12" cy="12" r="9"/><path d="M15 9.5c-.6-1-1.7-1.5-3-1.5-1.7 0-3 .9-3 2.2 0 3 6 1.6 6 4.6 0 1.3-1.3 2.2-3 2.2-1.4 0-2.5-.6-3-1.6M12 6.5V8m0 8v1.5"/>',

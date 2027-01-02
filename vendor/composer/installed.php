@@ -3,7 +3,7 @@
         'name' => 'pharmic-lh/portal',
         'pretty_version' => 'dev-main',
         'version' => 'dev-main',
-        'reference' => '0409277c8b400b9bf03050a5a42ec94903be4d4a',
+        'reference' => 'e605d38e18c9aca6bbaa687f3036aa72e20c7f50',
         'type' => 'project',
         'install_path' => __DIR__ . '/../../',
         'aliases' => array(),
@@ -556,7 +556,7 @@
         'pharmic-lh/portal' => array(
             'pretty_version' => 'dev-main',
             'version' => 'dev-main',
-            'reference' => '0409277c8b400b9bf03050a5a42ec94903be4d4a',
+            'reference' => 'e605d38e18c9aca6bbaa687f3036aa72e20c7f50',
             'type' => 'project',
             'install_path' => __DIR__ . '/../../',
             'aliases' => array(),
